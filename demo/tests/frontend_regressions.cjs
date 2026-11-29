@@ -448,7 +448,38 @@ async function quickStartSendsTheConfirmedPoints() {
   assert.deepEqual(changed, ['change']);
 }
 
-const cases = {anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+async function pageChangeDoesNotReplayEntryAnimations() {
+  const e = environment(), ended = [];
+  let animations = [], changeHash;
+  e.context.document.addEventListener = (type, fn) => { if (type === 'animationend') ended.push(fn); };
+  e.context.document.getAnimations = () => animations;
+  e.context.document.body = new Element('body');
+  e.context.addEventListener = (type, fn) => { if (type === 'hashchange') changeHash = fn; };
+  e.context.scrollTo = () => {};
+  e.context.history = {replaceState() {}};
+  e.context.location = {hash: '#workbench'};
+  e.context.MutationObserver = class { observe() {} };
+  e.$('topic').options = [];
+  e.load('navigation.js');
+  const animation = (animationName, endTime = 200) => {
+    const made = {animationName, finished: false, effect: {target: new Element(), getComputedTiming: () => ({endTime})}};
+    made.finish = () => { made.finished = true; };
+    return made;
+  };
+  const seen = animation('rise-in'), unseen = animation('rise-in'), tab = animation('fade-in'),
+    arrive = animation('page-arrive'), waiting = animation('shimmer', Infinity);
+  for (const one of [seen, arrive, waiting]) for (const fn of ended) fn({target: one.effect.target});
+  animations = [seen, unseen, tab, arrive, waiting];
+  const go = hash => { e.context.location.hash = hash; changeHash(); };
+  go('#records');
+  assert.deepEqual(animations.map(one => one.finished), [true, false, true, false, false],
+    'a change of page ends what has played and the tab fade; new content, the page rise and spinners go on');
+  for (const one of animations) one.finished = false;
+  go('#records/quizzes');
+  assert.ok(animations.every(one => !one.finished), 'switching a tab inside a page keeps its fade');
+}
+
+const cases = {pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');
