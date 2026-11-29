@@ -107,10 +107,16 @@ body:is([data-page="settings"], [data-page="records"]) .context-bar { display: n
 @keyframes next-in { from { opacity: 0; transform: translateY(-8px) scale(.94); } }
 
 /* ---- Colour and application menus ---- */
+/* Both hang just below the button that opens them, right edges in line. theme.css's .menu anchors
+   them there, so an inset given here would be added on top of that. */
 .menu.theme-menu, .menu.app-menu {
-  position: fixed; inset: calc(var(--top-h) - 4px) 10px auto auto; margin: 0; padding: 12px; overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; margin: 6px 0; padding: 12px; overflow-y: auto; overscroll-behavior: contain;
   border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--fg); box-shadow: var(--shadow-3);
   max-block-size: calc(100dvh - var(--top-h) - 12px);
+}
+/* A browser without anchor positioning: the window's top right corner. */
+@supports not (position-area: block-end) {
+  .menu.theme-menu, .menu.app-menu { inset: calc(var(--top-h) - 4px) 10px auto auto; margin: 0; }
 }
 .menu.theme-menu:popover-open, .menu.app-menu:popover-open { display: block; }
 .menu.theme-menu { inline-size: 272px; }
