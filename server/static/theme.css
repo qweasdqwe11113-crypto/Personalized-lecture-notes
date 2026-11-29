@@ -1,0 +1,264 @@
+/* Shared visual rules, loaded after page styles. */
+:root {
+  color: var(--fg);
+  background: var(--bg);
+}
+body { line-height: 1.65; }
+
+a { color: var(--accent); text-underline-offset: 3px; }
+button, input, select, textarea { font-family: inherit; }
+button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
+:is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--brand-300);
+  outline-offset: 3px;
+}
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+.panel, .paper { border: 1px solid var(--line); border-radius: var(--r-3); box-shadow: none; }
+.panel { padding: 24px; }
+.section-heading { gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.section-heading h2 { font-size: var(--fs-16); color: var(--gray-800); line-height: 1.5; }
+.helper, .profile, .evidence, .strategy { font-size: var(--fs-13); line-height: 1.75; color: var(--muted); }
+.helper { margin: 9px 0 14px; }
+.primary, .secondary {
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: var(--r-2);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background-color var(--d-1), border-color var(--d-1), color var(--d-1);
+}
+.primary { min-height: 42px; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); box-shadow: none; font-weight: 600; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.secondary { background: var(--surface); color: var(--gray-600); border: 1px solid var(--gray-200); box-shadow: none; }
+.secondary:hover:not(:disabled) { background: var(--gray-50); border-color: var(--gray-300); color: var(--accent); }
+.primary:disabled { opacity: 1; color: var(--gray-500); background: var(--gray-100); border-color: var(--gray-200); box-shadow: none; }
+.secondary:disabled { opacity: 1; color: var(--gray-400); background: var(--gray-25); border-color: var(--gray-100); }
+.section-heading .primary, .trace-actions .primary, .section-save-actions .primary { width: auto; margin: 0; }
+.section-heading .secondary { flex-shrink: 0; }
+:is(select, textarea, input[type=text], input[type=number], input[type=url], input[type=password], input:not([type])) {
+  min-height: 40px; font-size: var(--fs-14); color: var(--gray-800); background-color: var(--surface); border: 1px solid var(--gray-200); border-radius: var(--r-2); padding: 9px 12px; max-width: 100%;
+}
+:is(select, textarea, input):disabled { color: var(--gray-400); background-color: var(--gray-50); }
+textarea::placeholder, input::placeholder { color: var(--gray-400); opacity: 1; }
+.setup label, .context-selector label { font-size: var(--fs-13); }
+
+.page-intro { background: var(--surface); border-color: var(--line); padding: 20px 24px; gap: 14px; margin-bottom: 20px; }
+.page-intro h2 { color: var(--gray-800); font-size: var(--fs-18); }
+.page-intro p { color: var(--muted); font-size: var(--fs-13); }
+.intro-icon { width: 38px; height: 38px; background: var(--accent-soft); border-radius: var(--r-2); }
+.intro-icon .icon { inline-size: 20px; block-size: 20px; }
+.student-card { padding: 20px; transition: border-color var(--d-1), background-color var(--d-1); }
+.student-card:hover { border-color: var(--gray-300); background: var(--gray-25); }
+.student-card strong { font-size: var(--fs-16); }
+.student-card-action { margin-top: 14px; }
+#course-list-page > .panel + .panel { margin-top: 20px; }
+.record-tabs { gap: 4px; padding: 4px; background: var(--gray-100); border: 1px solid var(--gray-100); border-radius: var(--r-2); width: fit-content; max-width: 100%; }
+.record-tabs a { padding: 9px 18px; color: var(--gray-600); border-radius: var(--r-1); }
+.record-tabs a[aria-selected=true] { color: var(--accent); background: var(--raised); box-shadow: var(--shadow-1); }
+:is(.history, .quiz-history, #grading-history) button { color: var(--gray-700); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2); padding: 14px 16px; font-size: var(--fs-13); line-height: 1.7; }
+:is(.history, .quiz-history, #grading-history) button:hover:not(:disabled) { background: var(--gray-25); border-color: var(--gray-300); }
+.error { background: var(--bad-soft); border-color: var(--bad-line); color: var(--danger); font-size: var(--fs-13); }
+.run-failed, [data-state=error] { color: var(--danger); }
+.run-succeeded, [data-state=success] { color: var(--success); }
+.badge.mastered { background: var(--success-soft); color: var(--success); }
+.badge.needs_support, .badge.partial { background: var(--warning-soft); color: var(--warning); }
+
+.empty { background: var(--surface); }
+.visual-picker > summary, .scope-box { background: var(--gray-25); border-color: var(--line); }
+#quiz-form input[type=number], #course-manager input:not([type=checkbox]), .model-config-fields input:not([type=checkbox]) { background: var(--surface); border-color: var(--gray-200); min-height: 40px; font-size: var(--fs-14); }
+#grading-form input[type=file] { background: var(--gray-25); border-color: var(--gray-300); padding: 12px; font-size: var(--fs-13); }
+input[type=file]::file-selector-button { background: var(--surface); color: var(--gray-600); border: 1px solid var(--gray-200); border-radius: var(--r-1); padding: 7px 10px; margin-right: 10px; font: inherit; cursor: pointer; }
+.grading-question { border-color: var(--line); padding: 20px; margin: 14px 0; }
+.grading-question h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--fs-16); }
+.grading-score { display: inline-block; padding: 3px 10px; border-radius: var(--r-1); font-size: var(--fs-13); font-weight: 600; color: var(--accent); background: var(--accent-soft); }
+.grading-correct .grading-score { color: var(--success); background: var(--success-soft); }
+.grading-pending { border-color: var(--warn-line); background: var(--gray-25); }
+.grading-pending .grading-score, .grading-incorrect .grading-score { color: var(--warning); background: var(--warning-soft); }
+.grading-question details { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.grading-question summary { color: var(--gray-600); font-size: var(--fs-13); cursor: pointer; }
+.grading-question summary:hover { color: var(--accent); }
+.grading-question details p:last-child { margin-bottom: 0; }
+#grading-summary { padding: 12px 14px; border-radius: var(--r-2); background: var(--gray-50); color: var(--gray-600); }
+#grading-status:not(:empty) { display: inline-block; border-radius: var(--r-1); padding: 6px 10px; background: var(--accent-soft); }
+#grading-status[data-status=completed] { color: var(--success); background: var(--success-soft); }
+#grading-status[data-status=failed] { color: var(--danger); background: var(--bad-soft); }
+.upload-guidance { margin: 10px 0 18px; font-size: var(--fs-12); color: var(--muted); }
+.upload-guidance summary { cursor: pointer; }
+.upload-guidance p { margin: 8px 0; }
+/* Icons: Lucide shapes from vendor/lucide/icons.svg (made by ui.icon in ui.js), drawn in the text colour. */
+.icon { inline-size: 1.15em; block-size: 1.15em; flex: none; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:where(a:not(.primary, .secondary), .link-button) > .icon:first-child:not(:only-child) { margin-inline-end: .3em; }
+:where(a:not(.primary, .secondary)) > .icon:last-child:not(:only-child) { inline-size: 1em; block-size: 1em; margin-inline-start: .2em; vertical-align: -.12em; }
+:where(.primary, .secondary) > .icon { inline-size: 16px; block-size: 16px; }
+.steps > .icon { inline-size: 14px; block-size: 14px; color: var(--gray-400); }
+
+.student-page-link { display: inline-flex; align-items: center; gap: 6px; }
+.student-page-link .icon { margin: 0; }
+/* Selects: one arrow, the same border and height as the other fields. */
+select:not([multiple]):not([size]) {
+  appearance: none; padding-inline-end: 34px; text-overflow: ellipsis; cursor: pointer;
+  background-image: url(/static/vendor/lucide/chevron-down-muted.svg); background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
+  transition: border-color var(--d-1);
+}
+select:not([multiple]):not([size]):hover:not(:disabled) { border-color: var(--line-2); }
+select:disabled { cursor: not-allowed; }
+/* Drawn select lists (Chromium 135+, the desktop client): the same look on Windows and Linux, options
+   with a hover and a tick, and a note under an option when it has one (data-note). Other browsers
+   keep the system list. The arrow stays the background image above. */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]), ::picker(select) { appearance: base-select; }
+  select:not([multiple]):not([size]) { display: inline-flex; align-items: center; }
+  select::picker-icon { display: none; }
+  ::picker(select) {
+    margin-block: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-2);
+    background: var(--surface); color: var(--fg); box-shadow: var(--shadow-3); max-block-size: min(360px, 60vh);
+  }
+  option { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 7px 10px; border-radius: var(--r-1); font-size: var(--fs-14); }
+  option:hover, option:focus-visible { background: var(--accent-softer); outline: none; }
+  option:checked { color: var(--accent); font-weight: 600; }
+  option::checkmark { order: 2; margin-inline-start: auto; content: ''; inline-size: 14px; block-size: 14px; background: currentColor;
+    mask: url(/static/vendor/lucide/check.svg) center / contain no-repeat; }
+  option:not(:checked)::checkmark { visibility: hidden; }
+  option[data-note]::after { content: attr(data-note); order: 3; flex-basis: 100%; font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+  option:disabled { color: var(--gray-400); }
+  optgroup { padding-block-start: 4px; font-size: var(--fs-12); color: var(--muted); }
+}
+
+/* Disclosure: one chevron that turns when open, and the content slides open. */
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ''; display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: .35em; vertical-align: -.14em;
+  background-color: currentColor; opacity: .55; mask: url(/static/vendor/lucide/chevron-right.svg) center / contain no-repeat;
+  transition: rotate var(--d-2) var(--ease-out);
+}
+details[open] > summary::before { rotate: 90deg; }
+/* Summaries laid out as rows of their own keep their own markers. */
+:is(.knowledge-chapter, .knowledge-picker-group, .class-point) > summary::before { content: none; }
+details { interpolate-size: allow-keywords; }
+details::details-content { block-size: 0; overflow-y: clip; overflow-clip-margin: 6px; transition: block-size var(--d-3) var(--ease-out), content-visibility var(--d-3) allow-discrete; }
+details[open]::details-content { block-size: auto; }
+
+/* Numbers that change or stand in columns keep one width per digit. */
+
+/* Headings break into even lines; paragraphs avoid a lone last character. */
+:is(h1, h2, h3, h4) { text-wrap: balance; }
+:is(p, li, dd, figcaption, .helper) { text-wrap: pretty; }
+
+/* Tab lists with a sliding highlight (ui.js): the highlight replaces the selected tab's own background. */
+.has-indicator { position: relative; isolation: isolate; }
+.has-indicator > [role="tab"] { position: relative; z-index: 1; }
+.has-indicator > [role="tab"][aria-selected="true"] { background: transparent; box-shadow: none; }
+.tab-indicator {
+  position: absolute; left: 0; top: 0; inline-size: var(--w, 0); block-size: var(--h, 0);
+  transform: translate(var(--x, 0), var(--y, 0)); border-radius: var(--r-1); background: var(--raised); box-shadow: var(--shadow-1); pointer-events: none;
+}
+
+/* The page navigation uses the same sliding highlight (ui.js). */
+
+/* Lecture toolbar: the three preparation actions stay in view; review and export open as menus
+   under their buttons (popover, placed with anchor positioning). */
+
+.menu-button { display: inline-flex; align-items: center; gap: 4px; }
+.menu-chevron { inline-size: 14px; block-size: 14px; }
+.menu {
+  inset: auto; position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline;
+  margin: 6px 0; padding: 6px; min-inline-size: 210px; border: 1px solid var(--line); border-radius: var(--r-2);
+  background: var(--surface); color: var(--fg); box-shadow: var(--shadow-3);
+}
+.menu:popover-open { display: grid; gap: 2px; }
+.menu-label { padding: 4px 10px 6px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+
+.menu > select { margin: 0 4px 6px; inline-size: auto; }
+.menu-export { min-inline-size: 240px; }
+
+/* Citation card: the source of [M1] under the pointer, placed above it (citations.js). */
+.cite-card {
+  inset: auto; position-anchor: --cite; position-area: block-start; position-try-fallbacks: flip-block;
+  margin: 6px; inline-size: min(340px, calc(100vw - 24px)); padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: var(--r-2); background: var(--surface); color: var(--fg); box-shadow: var(--shadow-3); font-size: var(--fs-13); line-height: 1.6;
+}
+.cite-card-head { display: flex; align-items: baseline; gap: 8px; }
+.cite-card-head strong { font-size: var(--fs-14); color: var(--fg-strong); }
+.cite-card-id { flex: none; padding: 0 .4em; border-radius: var(--r-1); background: var(--accent-softer); color: var(--accent); font-size: var(--fs-12); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cite-card p { margin: 6px 0 0; }
+.cite-card-text { color: var(--fg-2); }
+.cite-card-origin, .cite-card-hint { font-size: var(--fs-12); color: var(--muted); }
+
+/* 系统设置 → 外观 */
+.appearance-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-block-end: 18px; }
+.appearance-panel h3 { margin: 0 0 4px; font-size: var(--fs-16); }
+.appearance-panel .helper { margin: 0; }
+.appearance-options { display: inline-flex; padding: 3px; border-radius: var(--r-2); background: var(--gray-100); }
+.appearance-options label { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: var(--r-1); font-size: var(--fs-13); color: var(--fg-2); cursor: pointer; }
+.appearance-options input { position: absolute; opacity: 0; pointer-events: none; }
+.appearance-options label:has(input:checked) { background: var(--raised); color: var(--accent); font-weight: 600; box-shadow: var(--shadow-1); }
+.appearance-options label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Generation steps above the paper (live.js): done, current, waiting, and a thin bar that advances
+   by stage and by finished section. */
+.gen-steps { position: relative; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px var(--paper-padding, 28px) 4px; padding: 0 0 12px; list-style: none; font-size: var(--fs-13); color: var(--muted); }
+.gen-steps::before, .gen-steps::after { content: ''; position: absolute; inset: auto 0 0; block-size: 3px; border-radius: var(--r-pill); background: var(--line); }
+.gen-steps::after { background: var(--accent); transform-origin: left; transform: scaleX(var(--gen, 0)); }
+.gen-step { display: flex; align-items: center; gap: 6px; }
+.gen-mark { display: grid; place-items: center; inline-size: 16px; block-size: 16px; border: 1.5px solid var(--line-2); border-radius: 50%; background: var(--surface); }
+.gen-mark .icon { inline-size: 11px; block-size: 11px; stroke-width: 3; vertical-align: 0; }
+.gen-done { color: var(--fg-2); }
+.gen-done .gen-mark { border-color: var(--ok); background: var(--ok); color: var(--on-accent); }
+.gen-current { color: var(--fg-strong); font-weight: 600; }
+.gen-current .gen-mark { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 3px, transparent 3.5px); }
+.live-chip .icon { inline-size: 13px; block-size: 13px; margin-inline-end: 3px; stroke-width: 2.5; }
+
+/* Waiting for the first words: grey bars in the shape of a lecture instead of a spinner. */
+.loading-paper { max-inline-size: 56rem; margin-inline: auto; padding: 14px var(--paper-padding, 28px) 24px; }
+.skeleton-paper { gap: 12px; }
+.skeleton-paper .skeleton-title { inline-size: 52%; block-size: 22px; margin-block-end: 6px; }
+.skeleton-paper .skeleton-heading { inline-size: 30%; block-size: 16px; margin-block-start: 12px; }
+.loading-paper > .helper { margin-block-start: 18px; }
+
+/* While a lecture is written section by section, the generate button fills from the left (live.js). */
+#generate { position: relative; overflow: hidden; }
+#generate::after { content: ''; position: absolute; inset: auto 0 0; block-size: 3px; background: var(--accent); transform-origin: left; transform: scaleX(var(--progress, 0)); }
+
+/* A finished action on its own button: a tick and the result, for two seconds. */
+.primary.is-done { background: var(--ok); border-color: var(--ok); color: var(--on-accent); }
+
+/* Skeleton rows stand where a list is loading. */
+.skeleton { display: grid; gap: 10px; padding: 6px 0; }
+.skeleton-line {
+  display: block; inline-size: 82%; block-size: 12px; border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--skeleton) 25%, var(--skeleton-hi) 50%, var(--skeleton) 75%); background-size: 200% 100%;
+}
+.skeleton-line:nth-child(3n) { inline-size: 94%; }
+.skeleton-line:nth-child(3n+1) { inline-size: 60%; }
+
+/* Toast: one line of feedback at the bottom of the window, in the top layer above dialogs. */
+.toast {
+  position: fixed; inset: auto 0 28px; margin: 0 auto; inline-size: max-content; max-inline-size: min(560px, calc(100vw - 32px));
+  padding: 10px 16px 10px 12px; border: 0; border-radius: var(--r-2); background: var(--toast-bg); color: var(--toast-fg);
+  box-shadow: var(--shadow-3); font-size: var(--fs-13); line-height: 1.5; overflow: visible;
+}
+.toast:popover-open { display: flex; align-items: center; gap: 10px; }
+.toast-icon { inline-size: 18px; block-size: 18px; color: var(--toast-ok); }
+.toast[data-tone="error"] .toast-icon { color: #ffb0a8; }
+.toast-action { min-block-size: 0; padding: 2px 4px; border: 0; background: none; color: var(--toast-link); font: inherit; font-weight: 600; cursor: pointer; }
+
+@media(max-width:760px) {
+
+  .panel { padding: 18px; }
+
+  .record-tabs a { padding: 8px 12px; }
+  .grading-question { padding: 16px; }
+  :is(select, textarea, input[type=text], input[type=number], input[type=url], input[type=password], input:not([type])) { font-size: var(--fs-16); }
+}
+@media(prefers-reduced-motion:reduce) { .primary, .secondary, .student-card { transition: none; } }
+@media print {
+  .grading-question details:not([open]) > :not(summary) { display: block; }
+  .grading-question details::details-content { block-size: auto; content-visibility: visible; }
+}

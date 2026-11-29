@@ -1,5 +1,5 @@
 'use strict';
-/* The Python service (demo/init_db.py, then demo/app.py) with its data folder and the database
+/* The Python service (server/init_db.py, then server/app.py) with its data folder and the database
    address passed through the environment. ZHIYE_EDITION=release tells it that it runs in the client:
    the database starts empty, without the demonstration data the development setup carries. */
 const fs = require('node:fs');
@@ -55,7 +55,7 @@ class Backend extends EventEmitter {
 
   check() {
     if (!fs.existsSync(this.python)) throw new Error('找不到随附的 Python 运行环境，安装可能不完整，请重新安装。');
-    if (!fs.existsSync(path.join(this.root, 'demo', 'app.py'))) throw new Error('找不到服务程序文件，安装可能不完整，请重新安装。');
+    if (!fs.existsSync(path.join(this.root, 'server', 'app.py'))) throw new Error('找不到服务程序文件，安装可能不完整，请重新安装。');
     fs.mkdirSync(this.workspace, {recursive: true});
   }
 
@@ -63,7 +63,7 @@ class Backend extends EventEmitter {
   async migrate(databaseUrl) {
     this.check();
     const env = serviceEnv({...this.settings(), databaseUrl, port: 0});
-    const {code, output} = await run(this.python, [path.join('demo', 'init_db.py')],
+    const {code, output} = await run(this.python, [path.join('server', 'init_db.py')],
       {cwd: this.root, env, log: this.log, source: 'init_db', timeout: 300000});
     if (code !== 0) throw Object.assign(new Error('数据库结构初始化失败。'), {output});
   }
@@ -73,7 +73,7 @@ class Backend extends EventEmitter {
     this.stopping = false;
     this.port = port;
     const env = serviceEnv({...this.settings(), databaseUrl, port});
-    const child = spawn(this.python, [path.join('demo', 'app.py')], {cwd: this.root, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+    const child = spawn(this.python, [path.join('server', 'app.py')], {cwd: this.root, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
     this.child = child;
     child.stdout.on('data', chunk => this.log.write('service', chunk));
     child.stderr.on('data', chunk => this.log.write('service', chunk));

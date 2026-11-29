@@ -1,82 +1,105 @@
-/* Start-up screen. Colours follow the workspace page (theme.css) so the hand-over is seamless. */
+/* Start-up screen. Colours follow the workspace page (server/static/tokens.css) and its chosen preset,
+   so the hand-over is seamless; the mark is the page's own (server/static/brand.css). */
 :root {
-  --accent: #365bd6;
-  --accent-hover: #294bbd;
-  --accent-soft: #edf2ff;
-  --ink: #1d2b44;
-  --text: #34445f;
-  --muted: #64748b;
-  --line: #e2e8f0;
-  --success: #237653;
-  --success-soft: #edf8f1;
-  --danger: #b23e38;
-  --danger-soft: #fff3f2;
+  --base: #0b7a6e;
+  --accent: var(--base);
+  --accent-soft: color-mix(in srgb, var(--base) 12%, #fff);
+  --ink: #15181e;
+  --text: #3a404b;
+  --muted: #636a76;
+  --line: #e5e8ec;
+  --surface: #fff;
+  --bg: color-mix(in srgb, var(--base) 2%, #f7f8fa);
+  --success: #087443;
+  --danger: #af3d36;
+  --danger-soft: #fff2f0;
+  --danger-line: #f2c9c4;
   font-family: Inter, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
   color: var(--text);
-  background: #f5f7fa;
+  background: var(--bg);
+}
+:root[data-accent="blue"] { --base: #2563c4; }
+:root[data-accent="violet"] { --base: #6a4bd1; }
+:root[data-accent="rose"] { --base: #bd3a66; }
+:root[data-accent="amber"] { --base: #a9550f; }
+:root[data-accent="graphite"] { --base: #414a5a; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: color-mix(in srgb, var(--base) 52%, #fff);
+  --accent-soft: color-mix(in srgb, var(--base) 30%, #15171c);
+  --ink: #f3f4f7;
+  --text: #c9ced6;
+  --muted: #969dab;
+  --line: #2c3038;
+  --surface: #1c1e24;
+  --bg: color-mix(in srgb, var(--base) 3%, #121418);
+  --success: #5fd08f;
+  --danger: #ff8f86;
+  --danger-soft: #2e1716;
+  --danger-line: #5a2a27;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; }
-body { min-height: 100vh; background: #f5f7fa; }
-/* The gradient sits on its own layer so it can fade out with the card, leaving the workspace's
-   plain #f5f7fa underneath: the hand-over to the workspace page does not flash. */
-body::before {
-  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(60rem 40rem at 85% -10%, #e4ebff 0%, rgba(228, 235, 255, 0) 60%),
-    radial-gradient(50rem 36rem at -10% 110%, #eaf3ff 0%, rgba(234, 243, 255, 0) 55%);
-  transition: opacity 250ms cubic-bezier(.4, 0, 1, 1);
-}
+[hidden] { display: none !important; }
+html, body { margin: 0; block-size: 100%; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; background: var(--bg); user-select: none; }
 button { font: inherit; }
+button:focus-visible, summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 2px; }
 
-.stage { min-height: 100vh; display: grid; place-content: center; gap: 18px; padding: 32px 16px; }
-.card {
-  position: relative; overflow: hidden;
-  inline-size: min(560px, calc(100vw - 32px));
-  padding: 36px 40px 26px;
-  background: #fff; border: 1px solid var(--line); border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(27, 53, 82, .04), 0 18px 48px rgba(27, 53, 82, .08);
-}
-.progress { position: absolute; inset: 0 0 auto; block-size: 3px; background: #eef2f8; }
-.progress i { display: block; block-size: 100%; inline-size: 0; background: linear-gradient(90deg, #6d8ff0, var(--accent)); transition: inline-size .45s ease; }
-body[data-phase=failed] .progress i { background: var(--danger); }
+/* The window has no system title bar: this strip moves it and holds our own buttons. */
+.drag { display: flex; justify-content: flex-end; align-items: center; block-size: 52px; padding-inline: 10px; -webkit-app-region: drag; app-region: drag; }
+.window-controls { display: flex; gap: 4px; -webkit-app-region: no-drag; app-region: no-drag; }
+.window-controls button { display: inline-grid; place-items: center; inline-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.window-controls svg { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.window-controls button:hover { background: var(--accent-soft); color: var(--accent); }
+.window-controls #win-close:hover { background: #e5484d; color: #fff; }
+.window-controls .win-restore, body.maximized .win-max { display: none; }
+body.maximized .win-restore { display: block; }
 
-.brand { display: flex; align-items: center; gap: 14px; }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; padding: 12px 20px; text-align: center; }
+
+/* ---- The mark ---- */
 .mark {
-  inline-size: 48px; block-size: 48px; border-radius: 13px; display: grid; place-items: center;
-  color: #fff; font-size: 25px; font-weight: 700; background: linear-gradient(145deg, #4a6fe3, #2e4fc4);
-  box-shadow: 0 6px 16px rgba(54, 91, 214, .28);
+  display: inline-grid; flex: none; place-items: center; inline-size: 104px; block-size: 104px; border-radius: 29%; overflow: hidden;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--base) 70%, #fff), var(--base) 55%, color-mix(in srgb, var(--base) 78%, #000));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 18px 44px color-mix(in srgb, var(--base) 28%, transparent);
 }
-.brand h1 { margin: 0; font-size: 24px; letter-spacing: 3px; color: var(--ink); line-height: 1.2; }
-.brand p { margin: 3px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-
-.lead { margin: 26px 0 14px; font-size: 15px; font-weight: 600; color: var(--ink); }
-
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.steps:empty { display: none; }
-.step { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 12px; align-items: center; padding: 8px 0; font-size: 14px; }
-.step-icon { inline-size: 18px; block-size: 18px; border-radius: 50%; border: 2px solid #d5dce8; position: relative; }
-.step-label { color: #8a95a8; }
-.step-detail { grid-column: 2; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.step-detail:empty { display: none; }
-.step[data-state=running] .step-label { color: var(--ink); font-weight: 600; }
-.step[data-state=running] .step-icon { border-color: #d7e1fb; border-top-color: var(--accent); animation: spin .8s linear infinite; }
-.step[data-state=done] .step-label { color: var(--text); }
-.step[data-state=done] .step-icon { border-color: var(--success); background: var(--success); }
-.step[data-state=done] .step-icon::after {
-  content: ''; position: absolute; inset-inline-start: 4px; inset-block-start: 1px; inline-size: 4px; block-size: 8px;
-  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+.mark svg { inline-size: 100%; block-size: 100%; overflow: visible; }
+.leaf { transform-box: view-box; transform-origin: 24px 41px; fill: #fff; }
+.leaf-l { opacity: .42; transform: rotate(-27deg); }
+.leaf-r { opacity: .66; transform: rotate(27deg); }
+.fold { fill: var(--base); opacity: .32; }
+.line { fill: none; stroke: var(--base); stroke-width: 2.2; stroke-linecap: round; opacity: .85; }
+/* Working: the pages turn one after another. */
+body[data-phase="starting"] .mark, body[data-phase="maintenance"] .mark, body[data-phase="stopping"] .mark, body[data-phase="opening"] .mark { animation: breathe 2.1s ease-in-out infinite; }
+body:is([data-phase="starting"], [data-phase="maintenance"], [data-phase="stopping"], [data-phase="opening"]) .leaf { animation: turn 2.1s cubic-bezier(.45, .05, .35, 1) infinite both; }
+body .leaf-l { animation-delay: -1.4s; }
+body .leaf-r { animation-delay: -.7s; }
+@keyframes turn {
+  0% { opacity: 0; transform: rotate(-46deg); }
+  18% { opacity: .6; transform: rotate(-27deg); }
+  50% { opacity: 1; transform: rotate(0deg); }
+  82% { opacity: .6; transform: rotate(27deg); }
+  100% { opacity: 0; transform: rotate(46deg); }
 }
-.step[data-state=failed] .step-label { color: var(--danger); font-weight: 600; }
-.step[data-state=failed] .step-icon { border-color: var(--danger); background: var(--danger); }
-.step[data-state=failed] .step-icon::before, .step[data-state=failed] .step-icon::after {
-  content: ''; position: absolute; inset-inline-start: 6px; inset-block-start: 2px; inline-size: 2px; block-size: 10px; background: #fff; border-radius: 1px;
-}
-.step[data-state=failed] .step-icon::before { transform: rotate(45deg); }
-.step[data-state=failed] .step-icon::after { transform: rotate(-45deg); }
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 50% { transform: scale(.95); } }
 
-.problem { margin-block-start: 18px; padding: 16px 18px; border: 1px solid #f2cfcb; border-radius: 12px; background: var(--danger-soft); }
+h1 { margin: 22px 0 0; font-size: 26px; font-weight: 750; letter-spacing: 6px; text-indent: 6px; color: var(--ink); }
+.lead { margin: 8px 0 0; min-block-size: 1.6em; font-size: 14px; color: var(--muted); }
+.progress { flex: none; inline-size: 220px; block-size: 4px; margin-block-start: 22px; overflow: hidden; border-radius: 4px; background: var(--accent-soft); }
+.progress i { display: block; inline-size: 0; block-size: 100%; border-radius: 4px; background: var(--accent); transition: inline-size .45s ease; }
+body[data-phase="failed"] .progress { display: none; }
+
+/* Only the step under way is named; the bar shows how far along the start-up is. */
+.steps { margin: 12px 0 0; padding: 0; min-block-size: 22px; list-style: none; font-size: 12px; color: var(--muted); }
+.step { display: none; }
+.step[data-state="running"] { display: block; animation: step-in .3s ease both; }
+.step-detail:not(:empty)::before { content: " · "; }
+@keyframes step-in { from { opacity: 0; transform: translateY(6px); } }
+body[data-phase="failed"] .steps { display: none; }
+body[data-phase="failed"] .mark { inline-size: 64px; block-size: 64px; }
+body[data-phase="failed"] h1 { margin-block-start: 12px; font-size: 20px; }
+
+.problem { inline-size: min(560px, 100%); margin-block-start: 18px; padding: 18px 20px; border: 1px solid var(--danger-line); border-radius: 14px; background: var(--surface); text-align: start; user-select: text; }
 .problem h2 { margin: 0; font-size: 15px; color: var(--danger); }
 .problem-message { margin: 6px 0 0; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
 .problem-hint { margin: 6px 0 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
@@ -84,58 +107,28 @@ body[data-phase=failed] .progress i { background: var(--danger); }
 .problem details { margin-block-start: 10px; }
 .problem summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 .problem pre {
-  margin: 8px 0 0; max-block-size: 180px; overflow: auto; padding: 10px 12px; border-radius: 8px;
+  margin: 8px 0 0; max-block-size: 160px; overflow: auto; padding: 10px 12px; border-radius: 8px;
   background: #1f2937; color: #e5e7eb; font: 12px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
-.actions button {
-  min-block-size: 36px; padding: 6px 14px; border-radius: 8px; font-size: 13px; cursor: pointer;
-  color: #475569; background: #fff; border: 1px solid #d7dfe9;
-}
-.actions button:hover { color: var(--accent); border-color: #b6c6e7; background: #f8faff; }
-.actions .primary { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
-.actions .primary:hover { color: #fff; background: var(--accent-hover); border-color: var(--accent-hover); }
+.actions button { min-block-size: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
+.actions button:hover { border-color: var(--accent); color: var(--accent); }
+.actions .primary, .actions .primary:hover { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+:root[data-theme="dark"] .actions .primary { color: #0b0d10; }
 .actions button:disabled { opacity: .6; cursor: progress; }
-button:focus-visible { outline: 3px solid #9db5fa; outline-offset: 2px; }
+.data-dir { margin: 12px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 
-.meta { display: flex; justify-content: space-between; gap: 12px; margin-block-start: 26px; padding-block-start: 14px; border-block-start: 1px solid #eef2f7; font-size: 12px; color: #8a95a8; }
-.data-dir { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: end; max-inline-size: 70%; }
-.note { margin: 0; text-align: center; font-size: 12px; color: #8a95a8; max-inline-size: 560px; justify-self: center; }
+.meta { padding: 12px; text-align: center; font-size: 12px; color: var(--muted); }
 
-@media (max-width: 520px) {
-  .card { padding: 28px 22px 20px; }
-  .meta { flex-direction: column; }
-  .data-dir { max-inline-size: 100%; text-align: start; }
-}
+/* Service ready: everything fades (250 ms) before the main process opens the workspace, which
+   starts from the same background. */
+.stage, .meta { transition: opacity 250ms cubic-bezier(.4, 0, 1, 1), scale 250ms cubic-bezier(.4, 0, 1, 1); }
+body[data-phase="opening"] .stage, body[data-phase="opening"] .meta { opacity: 0; }
+body[data-phase="opening"] .stage { scale: .96; }
+
 @media (prefers-reduced-motion: reduce) {
+  .mark, .leaf, .step { animation: none !important; }
   .progress i { transition: none; }
-  .step[data-state=running] .step-icon { animation: none; border-color: var(--accent); }
-}
-
-/* Service ready: the card shrinks and fades (250 ms) before the main process opens the workspace. */
-.card, .note { transition: opacity 250ms cubic-bezier(.4, 0, 1, 1), scale 250ms cubic-bezier(.4, 0, 1, 1); }
-body[data-phase=opening]::before, body[data-phase=opening] .card, body[data-phase=opening] .note { opacity: 0; }
-body[data-phase=opening] .card { scale: .96; }
-@media (prefers-reduced-motion: reduce) {
-  .card, .note, body::before { transition-duration: 100ms; }
-  body[data-phase=opening] .card { scale: none; }
-}
-
-/* Dark system theme: the same dark colours as the workspace (tokens.css), so the hand-over still
-   does not flash. The start-up screen follows the system; the workspace may override it. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --accent: #7b9bff; --accent-hover: #93adff; --accent-soft: #1d2a4a;
-    --ink: #f1f4f9; --text: #c3ccd9; --muted: #8d9bb0; --line: #2a3443;
-    --success: #5fd08f; --success-soft: #132a1f; --danger: #ff8f86; --danger-soft: #2e1716;
-    background: #10161f;
-  }
-  body { background: #10161f; }
-  body::before { opacity: .12; }
-  .card { background: #18202b; box-shadow: 0 1px 2px rgb(0 0 0 / .35), 0 18px 48px rgb(0 0 0 / .45); }
-  .progress { background: #222c3a; }
-  .actions button { color: #c3ccd9; background: #18202b; border-color: #3a4657; }
-  .actions button:hover { background: #1d2a4a; border-color: #3b5291; }
-  .actions .primary, .actions .primary:hover { color: #0d1530; }
+  .stage, .meta { transition-duration: 100ms; }
+  body[data-phase="opening"] .stage { scale: none; }
 }

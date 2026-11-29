@@ -1,0 +1,35 @@
+/* Usability layer loaded last: groups lecture actions, surfaces checks, and keeps phone chrome compact. */
+
+/* Lecture toolbar: nothing to act on until a lecture is shown. */
+
+/* Program checks stay visible above a long lecture. */
+.quality-jump { display: block; width: calc(100% - 50px); margin: 10px 25px 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--gray-25); color: var(--gray-700); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; }
+.quality-jump.has-warning { border-color: var(--warn-line); background: var(--warning-soft); color: var(--warning); }
+.quality-jump:hover { filter: brightness(.98); }
+
+/* Empty workbench: recent lectures are one click away. */
+
+.history-date { display: block; margin-top: 2px; font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+
+/* Workflow strip shows where the teacher is. */
+
+/* Grading: one explicit answer source. */
+.grading-answer-source { border: 1px solid var(--line); border-radius: var(--r-2); margin: 18px 0 4px; padding: 10px 14px 12px; display: grid; gap: 8px; }
+.grading-answer-source legend { font-size: var(--fs-14); font-weight: 600; padding: 0 4px; }
+.grading-answer-source label { display: flex !important; align-items: flex-start; gap: 10px; margin: 0 !important; padding: 6px 4px; border-radius: var(--r-1); cursor: pointer; }
+.grading-answer-source label:has(input:checked) { background: var(--accent-soft); }
+.grading-answer-source input[type=radio] { flex: none; width: auto; margin: 3px 0 0; }
+.grading-answer-source .choice { display: grid; gap: 2px; min-width: 0; }
+.grading-answer-source .choice strong { font-size: var(--fs-13); font-weight: 600; color: var(--gray-800); }
+.grading-answer-source .choice small { font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+#grading-answer-quiz select { width: 100%; }
+
+@media (max-width: 760px) {
+  /* One scrollable row instead of two rows of tabs pinned over the content. */
+
+  /* Preparation stays fully visible; review and export become one scrollable row each. */
+
+  .quality-jump { width: calc(100% - 32px); margin-inline: 16px; }
+
+}
+@media print { .quality-jump { display: none !important; } }

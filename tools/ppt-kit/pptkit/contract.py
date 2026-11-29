@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""契约校验：把 DESIGN.rules.md 里的硬门禁变成可执行的检查。
+"""契约校验：版式的硬性要求做成可执行的检查。
 
 用法：
     from pptkit.contract import validate

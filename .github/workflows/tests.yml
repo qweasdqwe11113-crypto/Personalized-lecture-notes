@@ -7,7 +7,7 @@ on:
     branches: [main]
   pull_request:
     paths:
-      - 'demo/**'
+      - 'server/**'
       - 'tools/ppt-kit/**'
       - 'assets/ppt-templates/**'
       - 'requirements.txt'
@@ -56,7 +56,7 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
-      # The frontend behaviour regressions (demo/tests/test_frontend.py) run under Node.js.
+      # The frontend behaviour regressions (server/tests/test_frontend.py) run under Node.js.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -68,10 +68,10 @@ jobs:
         run: python -m pip install -r requirements.txt -r requirements-dev.txt
 
       - name: Lint（语法错误、未使用的导入、未定义的名字）
-        run: ruff check demo tools
+        run: ruff check server tools
 
       - name: 初始化数据库
-        run: python demo/init_db.py
+        run: python server/init_db.py
 
       - name: 测试
-        run: python -m unittest discover -s demo/tests
+        run: python -m unittest discover -s server/tests

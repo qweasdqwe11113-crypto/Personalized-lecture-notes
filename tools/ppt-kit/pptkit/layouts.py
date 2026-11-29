@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """10 个版式函数。每个函数只负责一页的几何排布，不做校验、不做页脚。
 
-契约字段说明见 RULES/LAYOUTS.md。函数签名统一 (slide, spec, theme)。
+函数签名统一 (slide, spec, theme)。
 """
 from typing import Optional
 

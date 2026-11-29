@@ -2,7 +2,7 @@
 /* Backups before an upgrade. The data folder remembers which client version last ran it
    (last-version.json). When a newer client finds a database there, it copies the stopped data into
    <data folder>/升级前备份-<previous version>-<time> before PostgreSQL starts and init_db.py changes
-   the tables; the copy is an ordinary backup that 「服务 → 从备份恢复」 accepts. Only the newest
+   the tables; the copy is an ordinary backup that 「从备份恢复」 accepts. Only the newest
    KEEP such copies are kept. Data last run by a newer client is not opened by an older one. */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -181,7 +181,7 @@ function backupFailed(error) {
   const reason = REASONS[error.code] ? `${REASONS[error.code]}（${error.code}）` : error.message;
   return Object.assign(new Error(`升级前备份没有完成：${reason}。为保护现有数据，没有继续升级。`), {
     title: '升级前备份没有完成',
-    hint: '现有数据没有改动。请释放磁盘空间或关闭占用数据目录的程序后点「重试」；也可以先用菜单「服务 → 备份数据」备份到其他磁盘。',
+    hint: '现有数据没有改动。请释放磁盘空间或关闭占用数据目录的程序后点「重试」；也可以先点「备份数据」备份到其他磁盘。',
     cause: error,
   });
 }
@@ -189,7 +189,7 @@ function backupFailed(error) {
 function downgradeRefused(previous, current) {
   return Object.assign(new Error(`数据目录中的数据上次由知页 ${previous} 打开，比当前的 ${current} 新。旧版本可能读错或改坏新版本的数据，因此没有启动。`), {
     title: '数据来自更新的版本',
-    hint: `请安装知页 ${previous} 或更新的版本后再打开。确实要使用 ${current}：可以用菜单「服务 → 从备份恢复」恢复由 ${current} 或更早版本做的备份（例如数据目录中的「升级前备份-…」文件夹，恢复后回到备份时的数据），或「更换数据目录」从空白数据开始。`,
+    hint: `请安装知页 ${previous} 或更新的版本后再打开。确实要使用 ${current}：可以点「从备份恢复」，恢复由 ${current} 或更早版本做的备份（例如数据目录中的「升级前备份-…」文件夹，恢复后回到备份时的数据），或「更换数据目录」从空白数据开始。`,
     code: 'ZHIYE_DOWNGRADE',
   });
 }

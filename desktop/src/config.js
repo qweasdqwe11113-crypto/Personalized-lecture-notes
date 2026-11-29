@@ -4,8 +4,9 @@
    leave half a file behind. */
 const fs = require('node:fs');
 const path = require('node:path');
+const policy = require('./policy');
 
-const DEFAULTS = Object.freeze({dataDir: null, bounds: null, lastVersion: null, autoCheckUpdates: true, skippedVersion: null});
+const DEFAULTS = Object.freeze({dataDir: null, bounds: null, lastVersion: null, autoCheckUpdates: true, skippedVersion: null, look: null});
 
 function load(file) {
   try {
@@ -18,6 +19,7 @@ function load(file) {
       // Only an explicit "off" turns the start-up check off.
       autoCheckUpdates: value.autoCheckUpdates !== false,
       skippedVersion: typeof value.skippedVersion === 'string' && value.skippedVersion ? value.skippedVersion : null,
+      look: value.look ? policy.look(value.look.accent, value.look.theme) : null,
     };
   } catch {
     return {...DEFAULTS};

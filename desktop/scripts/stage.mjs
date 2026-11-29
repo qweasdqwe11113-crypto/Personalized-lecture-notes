@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {copyBackend} from './backend-files.mjs';
 import {pruneStdlib} from './prune.mjs';
 
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,10 +29,6 @@ const PYTHON = {
     sha256: 'aac5d331fc3307343f95928fdbea4583f0d53973d08c7e1d081884fbd229a0e1',
   },
 };
-
-// The service reads only these; everything else in the repository stays out of the installer.
-const BACKEND = ['demo/prompts', 'demo/static', 'demo/templates', 'assets/ppt-templates', 'tools/ppt-kit/pptkit'];
-const BACKEND_FILES = /^(.+\.py|schema\.sql|render_ppt_slides\.ps1)$/;
 
 function log(message) { console.log(`[stage] ${message}`); }
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -83,26 +80,13 @@ async function stagePython() {
   fs.writeFileSync(marker, want);
 }
 
-function copyTree(from, to, keep = () => true) {
-  for (const entry of fs.readdirSync(from, {withFileTypes: true})) {
-    if (entry.name === '__pycache__' || entry.name === '.DS_Store') continue;
-    const source = path.join(from, entry.name), target = path.join(to, entry.name);
-    if (entry.isDirectory()) copyTree(source, target, keep);
-    else if (keep(entry.name)) { fs.mkdirSync(to, {recursive: true}); fs.copyFileSync(source, target); }
-  }
-}
-
 function stageBackend() {
   const target = path.join(out, 'backend');
   fs.rmSync(target, {recursive: true, force: true});
-  for (const name of fs.readdirSync(path.join(repo, 'demo'))) {
-    if (BACKEND_FILES.test(name)) { fs.mkdirSync(path.join(target, 'demo'), {recursive: true}); fs.copyFileSync(path.join(repo, 'demo', name), path.join(target, 'demo', name)); }
-  }
-  for (const dir of BACKEND) copyTree(path.join(repo, dir), path.join(target, dir));
-  fs.copyFileSync(path.join(repo, 'LICENSE'), path.join(target, 'LICENSE'));
-  log('复制服务代码（不含演示数据）');
+  copyBackend(repo, target);
+  log('复制服务代码（不含测试和演示数据）');
   // Compile now: the installed program folder may be read-only at run time.
-  execFileSync(pythonBinary(path.join(out, 'python')), ['-m', 'compileall', '-q', '-j', '0', path.join(target, 'demo'), path.join(target, 'tools')], {stdio: 'inherit'});
+  execFileSync(pythonBinary(path.join(out, 'python')), ['-m', 'compileall', '-q', '-j', '0', path.join(target, 'server'), path.join(target, 'tools')], {stdio: 'inherit'});
 }
 
 /**

@@ -1,0 +1,135 @@
+/* 首页: the next step in large, the four phases of preparing a lesson with where the teacher
+   stands, the latest lectures and a few shortcuts. Fits one window; drawn by guide.js. */
+#page-home .home { display: grid; flex: 1 0 auto; grid-template-rows: auto auto minmax(220px, 1fr); gap: 14px; inline-size: 100%; max-inline-size: 1180px; margin: 0 auto; }
+
+/* ---- Next step ---- */
+.home-hero {
+  position: relative; display: flex; align-items: center; gap: 24px; overflow: hidden; padding: 22px 30px; border-radius: 18px;
+  color: #fff; background: linear-gradient(125deg, color-mix(in srgb, var(--base) 88%, #000), var(--base) 55%, color-mix(in srgb, var(--base) 72%, #fff));
+}
+.home-hero::before, .home-hero::after { content: ""; position: absolute; border-radius: 50%; background: rgb(255 255 255 / .08); pointer-events: none; }
+.home-hero::before { inline-size: 260px; block-size: 260px; inset: -150px auto auto 38%; animation: drift 11s ease-in-out infinite alternate; }
+.home-hero::after { inline-size: 200px; block-size: 200px; inset: auto -40px -120px auto; animation: drift 9s ease-in-out infinite alternate-reverse; }
+@keyframes drift { to { transform: translate(40px, 24px) scale(1.12); } }
+.home-hero-text { position: relative; z-index: 1; flex: 1; min-inline-size: 0; }
+.home-hello { margin: 0; font-size: var(--fs-13); opacity: .82; }
+.home-hero h2 { margin: 4px 0 0; font-size: 26px; font-weight: 750; line-height: 1.35; color: #fff; }
+.home-next-text { max-inline-size: 40em; min-block-size: 1.7em; margin: 6px 0 0; font-size: var(--fs-14); line-height: 1.7; opacity: .9; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 10px; min-block-size: 40px; margin-block-start: 14px; }
+.home-actions button { inline-size: auto; margin: 0; padding: 0 20px; border-radius: var(--r-pill); font-size: var(--fs-14); }
+.home-actions .primary, .home-actions .primary:hover:not(:disabled) { gap: 8px; border-color: #fff; background: #fff; color: color-mix(in srgb, var(--base) 80%, #000); }
+.home-actions .primary:hover:not(:disabled) { box-shadow: 0 6px 20px rgb(0 0 0 / .2); transform: translateY(-1px); }
+.home-actions .primary .icon { transition: translate var(--d-2) var(--ease-spring); }
+.home-actions .primary:hover .icon { translate: 4px 0; }
+.home-actions .secondary, .home-actions .secondary:hover:not(:disabled) { border-color: rgb(255 255 255 / .55); background: rgb(255 255 255 / .1); color: #fff; }
+.home-actions .secondary:hover:not(:disabled) { background: rgb(255 255 255 / .2); }
+.home-hero-art { position: relative; z-index: 1; flex: none; padding-inline-end: 12px; }
+.home-hero-art .zy-logo { --size: 116px; background: rgb(255 255 255 / .16); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 18px 40px rgb(0 0 0 / .18); animation: zy-tile .7s var(--ease-spring) both, float 5s ease-in-out 1.4s infinite; }
+@keyframes float { 50% { transform: translateY(-7px); } }
+
+/* ---- Cards ---- */
+.home-card { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; padding: 16px 20px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-1); }
+.home-card .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
+.home-card h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--fg-strong); }
+.card-note { margin: 0; font-size: var(--fs-12); color: var(--muted); }
+.card-link { font-size: var(--fs-12); text-decoration: none; }
+.card-link:hover { text-decoration: underline; }
+
+/* ---- 备课流程 ---- */
+.flow { display: grid; grid-template-columns: 5fr 2.6fr 3fr 1.8fr; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.phase { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 30px auto; gap: 8px 10px; align-content: start; align-items: center; }
+.phase-mark { display: grid; place-items: center; inline-size: 30px; block-size: 30px; border: 2px solid var(--line-2); border-radius: 50%; font-size: var(--fs-13); font-weight: 700; color: var(--muted); }
+.phase-mark .icon { inline-size: 15px; block-size: 15px; }
+.phase.is-current .phase-mark { border-color: var(--accent); background: var(--accent); color: var(--on-accent); animation: halo 2.2s ease-out infinite; }
+.phase.is-done .phase-mark { border-color: var(--accent); color: var(--accent); }
+@keyframes halo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--base) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
+.phase h3 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--fs-14); font-weight: 700; color: var(--fg-strong); white-space: nowrap; }
+/* The line on to the next phase, in the theme colour once this one is done. */
+.phase:not(:last-child) h3::after { content: ""; flex: 1; block-size: 2px; margin-inline-end: -4px; border-radius: 2px; background: var(--line); }
+.phase.is-done:not(:last-child) h3::after { background: var(--accent); }
+.phase-steps { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flow-step {
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 30px; margin: 0; padding: 3px 11px 3px 7px; border: 1px solid var(--line);
+  border-radius: var(--r-pill); background: var(--surface); color: var(--fg-2); font: inherit; font-size: var(--fs-12); cursor: pointer;
+  transition: border-color var(--d-1), background-color var(--d-1), transform var(--d-2) var(--ease-spring);
+}
+.flow-step:hover { border-color: var(--accent); transform: translateY(-2px); }
+.flow-dot { display: grid; place-items: center; inline-size: 14px; block-size: 14px; border: 1.5px solid var(--line-2); border-radius: 50%; }
+.flow-step.is-done { color: var(--fg); }
+.flow-step.is-done .flow-dot { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.flow-step.is-done .flow-dot .icon { inline-size: 10px; block-size: 10px; stroke-width: 3.5; }
+.flow-step.is-current { border-color: var(--accent); background: var(--accent-soft); color: var(--brand-700); font-weight: 650; }
+.flow-step.is-current .flow-dot { border-color: var(--accent); }
+.flow-step small { font-size: 11px; color: var(--muted); }
+
+/* ---- Recent lectures and shortcuts ---- */
+.home-lower { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; min-block-size: 0; }
+.home-recent { display: flex; flex: 1 1 0; flex-direction: column; gap: 2px; min-block-size: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.recent-row { display: flex; align-items: center; gap: 12px; inline-size: 100%; margin: 0; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: inherit; text-align: start; cursor: pointer; }
+.recent-row:hover { background: var(--accent-softer); }
+.recent-row > .icon { flex: none; inline-size: 18px; block-size: 18px; color: var(--accent); }
+.recent-text { display: grid; flex: 1; min-inline-size: 0; }
+.recent-text strong { overflow: hidden; font-size: var(--fs-13); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.recent-text small { font-size: var(--fs-12); color: var(--muted); }
+.home-empty { display: grid; flex: 1; place-items: center; padding: 16px; border: 1px dashed var(--line-2); border-radius: 12px; font-size: var(--fs-13); line-height: 1.8; color: var(--muted); text-align: center; }
+/* Side by side with the recent lectures the card takes their row height, so its tiles can ask for it. */
+@media (min-width: 861px) { .home-quick { container: quick / size; } }
+.quick-grid { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
+.quick-tile {
+  display: flex; align-items: center; gap: 12px; min-inline-size: 0; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--fg); font: inherit; text-align: start; text-decoration: none; cursor: pointer;
+  transition: border-color var(--d-1), box-shadow var(--d-2), transform var(--d-2) var(--ease-spring);
+}
+.quick-tile:hover { border-color: var(--brand-300); box-shadow: var(--shadow-2); transform: translateY(-2px); }
+.quick-tile > .icon { flex: none; box-sizing: content-box; inline-size: 18px; block-size: 18px; padding: 9px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); transition: transform var(--d-3) var(--ease-spring); }
+.quick-tile:hover > .icon { transform: rotate(-8deg) scale(1.08); }
+.quick-tile span { display: grid; min-inline-size: 0; }
+.quick-tile strong { font-size: var(--fs-13); font-weight: 650; }
+.quick-tile small { font-size: var(--fs-12); line-height: 1.5; color: var(--muted); }
+
+/* With height to spare the tiles stack icon over text instead of stretching around one line. */
+@container quick (min-height: 290px) {
+  .quick-tile { flex-direction: column; justify-content: center; gap: 10px; text-align: center; }
+  .quick-tile > .icon { inline-size: 24px; block-size: 24px; padding: 12px; border-radius: 14px; }
+  .quick-tile strong { font-size: var(--fs-14); }
+}
+
+/* First visit of a page load: the parts arrive one after another. */
+html:not(.entered) #page-home .home > *, html:not(.entered) .home-lower > * { animation: rise-in var(--d-3) var(--ease-out) both; }
+html:not(.entered) #page-home .home > :nth-child(2) { animation-delay: 90ms; }
+html:not(.entered) #page-home .home > :nth-child(3) { animation-delay: 180ms; }
+
+@media (max-width: 1180px) {
+  .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phase h3::after { display: none; }
+  .quick-tile small { display: none; }
+}
+@media (max-height: 740px) {
+  #page-home .home { grid-template-rows: auto auto minmax(180px, 1fr); gap: 10px; }
+  .home-hero { padding: 12px 22px; }
+  .home-hello { display: none; }
+  .home-hero h2 { margin: 0; font-size: 20px; }
+  .home-next-text { margin-block-start: 2px; font-size: var(--fs-13); }
+  .home-actions { min-block-size: 34px; margin-block-start: 8px; }
+  .home-actions button { min-height: 34px; }
+  .home-hero-art .zy-logo { --size: 72px; }
+  .home-card { padding: 10px 14px 12px; }
+  .home-card .card-head { margin-block-end: 8px; }
+  .phase { grid-template-rows: 26px auto; row-gap: 6px; }
+  .phase-mark { inline-size: 26px; block-size: 26px; }
+  .flow { row-gap: 8px; }
+  .flow-step { min-block-size: 26px; padding-block: 2px; }
+  .quick-tile { padding: 6px 10px; gap: 8px; }
+  .quick-tile > .icon { padding: 6px; }
+  .quick-tile small { display: none; }
+  .recent-row { padding-block: 5px; }
+}
+@media (max-width: 860px) {
+  .home-hero-art { display: none; }
+  .home-lower { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .home-recent { flex: none; max-block-size: 260px; }
+}
+@media (max-width: 700px) { .flow { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-hero::before, .home-hero::after, .home-hero-art .zy-logo, .phase.is-current .phase-mark { animation: none !important; }
+}

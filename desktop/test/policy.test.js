@@ -51,3 +51,17 @@ test('a skipped version is left out of the start-up check only', () => {
 test('pages may only use clipboard writing and full screen', () => {
   assert.deepEqual([...policy.ALLOWED_PERMISSIONS].sort(), ['clipboard-sanitized-write', 'fullscreen']);
 });
+
+test('every entry of the page menu is one the client knows', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const template = fs.readFileSync(path.join(__dirname, '..', '..', 'server', 'templates', 'index.html'), 'utf8');
+  const asked = [...template.matchAll(/data-app="([a-z-]+)"/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(asked)].sort(), [...policy.MENU_ACTIONS].sort());
+});
+
+test('only known colours are kept for the start-up screen', () => {
+  assert.deepEqual(policy.look('rose', 'light'), {accent: 'rose', theme: 'light'});
+  assert.equal(policy.look('pink', 'light'), null);
+  assert.equal(policy.look('rose', 'auto'), null);
+});
