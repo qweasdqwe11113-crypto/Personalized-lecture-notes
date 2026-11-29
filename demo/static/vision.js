@@ -46,7 +46,7 @@ async function showUploadImages(uploadId) {
       button.disabled = true; output.textContent = '视觉模型正在识读，请稍候…';
       try {
         const result = await api('/api/vision/images/' + image.id + '/analyse', {method: 'POST'});
-        output.textContent = result.analysis.content + '\n\n解析已保存，可在讲义工作台选择；仍需教师核对。';
+        output.textContent = result.analysis.content + '\n\n解析已保存，可在生成讲义时选择；仍需教师核对。';
         await refreshVisualEvidence();
       } catch (e) { output.textContent = e.message; }
       finally { button.disabled = false; }

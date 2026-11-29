@@ -33,7 +33,7 @@
 .knowledge-point-main .helper { margin: 2px 0 0; }
 .knowledge-point-meta { margin: 4px 0 0; font-size: var(--fs-12); color: var(--gray-400); }
 .knowledge-sources { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block-start: 4px; }
-.knowledge-source { font-size: var(--fs-12); color: var(--blue-500); text-decoration: none; overflow-wrap: anywhere; }
+.knowledge-source { font-size: var(--fs-12); color: var(--brand-500); text-decoration: none; overflow-wrap: anywhere; }
 .knowledge-source:hover { text-decoration: underline; }
 .knowledge-point-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .knowledge-point-edit { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px 12px; align-items: end; }

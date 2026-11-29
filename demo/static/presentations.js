@@ -3,7 +3,7 @@
 const dialog = $('ppt-dialog');
 const openButton = el('button', '生成授课 PPT', 'secondary');
 openButton.id = 'open-ppt'; openButton.type = 'button'; openButton.disabled = true;
-$('lecture-prep-status').before(openButton);
+$('outputs-slides-actions').append(openButton);
 const labels = {queued:'排队中', running:'生成中', succeeded:'课件已生成', failed:'失败', interrupted:'已中断', cancelled:'已取消'};
 const kinds = {cover:'封面', concept:'概念讲解', example:'例题', question:'课堂练习', summary:'总结'};
 let source = null, working = false, session = 0;
@@ -96,13 +96,13 @@ function resetPreview() {
   $('ppt-edit-instruction').value = '';
 }
 function sourceLabel(item) {
-  return `依据讲义 #${item.lecture_id} / ${version(item.base_revision)}；源版本保存时状态：${item.source_status}；模板：${item.template_name || '旧版简洁版式'}。`;
+  return `依据${version(item.base_revision)}；源版本保存时状态：${item.source_status}；模板：${item.template_name || '旧版简洁版式'}。`;
 }
 async function refreshList(lectureId, token) {
   const data = await api(`/api/lectures/${lectureId}/presentations`);
   if(token !== session) return;
   $('ppt-history').replaceChildren(...data.presentations.map(item => {
-    const b = el('button', `#${item.run_id} · ${version(item.source.base_revision)} · ${item.source.slide_count} 页 · ${labels[item.status]}`, 'secondary');
+    const b = el('button', `${version(item.source.base_revision)} · ${item.source.slide_count} 页 · ${labels[item.status]}`, 'secondary');
     b.type = 'button'; b.onclick = () => watchPresentationJob(item.id); return b;
   }));
   if(!data.presentations.length) $('ppt-history').append(el('p', '这份讲义尚无课件记录。', 'helper'));
@@ -166,7 +166,7 @@ function drawDeck(data, changedPage = null) {
     $('ppt-preview').children[changedPage-1].replaceWith(renderSlide(data.deck.slides[changedPage-1], changedPage-1, data.deck.slides.length));
   } else $('ppt-preview').replaceChildren(...data.deck.slides.map((slide, index) => renderSlide(slide, index, data.deck.slides.length)));
   $('ppt-edit-panel').hidden = false;
-  $('ppt-edit-version').textContent = `当前课件 #${data.id}` + (data.edit ? ` · 由 #${data.edit.parent_run_id} 微调第 ${data.edit.page} 页` : '');
+  $('ppt-edit-version').textContent = data.edit ? `当前课件 · 微调过第 ${data.edit.page} 页` : '当前课件';
   $('ppt-edit-page').replaceChildren(...data.deck.slides.map((slide, index) => { const option = el('option', `第 ${index+1} 页 · ${slide.title}`); option.value = String(index+1); return option; }));
   selectEditPage(changedPage || 1); editStatus('选择一页，填写要求后生成修改稿。');
   $('ppt-download').hidden = false;
@@ -203,7 +203,7 @@ async function watchPresentationJob(id) {
       return;
     }
     while(token === session) {
-      message(`${labels[job.status]} · 输入记录 #${job.run_id}` + (job.status === 'queued' ? ` · 等待位置 ${job.queue_position}` : '') + '。关闭窗口后可从后台任务恢复。');
+      message(`${labels[job.status]}` + (job.status === 'queued' ? ` · 等待位置 ${job.queue_position}` : '') + '。关闭窗口后可从后台任务恢复。');
       if(job.confirmation_pending) throw new Error('任务结束状态尚未确认，请核查生成记录并重启本地服务。');
       if(job.status === 'succeeded') {
         const data = await api('/api/presentations/' + job.run_id);
@@ -229,7 +229,7 @@ openButton.onclick = async () => {
   const token = ++session;
   source = {id:lastResult.id, revision_number:lastResult.revision_number || 0};
   working = false; $('ppt-submit').disabled = false; resetPreview();
-  $('ppt-source').textContent = `依据当前阅读的讲义 #${source.id} / ${version(source.revision_number)}。`;
+  $('ppt-source').textContent = `依据当前阅读的版本：${version(source.revision_number)}。`;
   message('先设置页数，再生成课件。网页显示内容预览；实际字体与分页请在 PowerPoint 中复核。');
   $('ppt-history').replaceChildren();
   const designed = Boolean(lastResult.context?.lesson_design);
@@ -321,8 +321,8 @@ async function decideEdit(action) {
       const data = await api('/api/presentations/' + candidate.id);
       if(token !== editToken) return;
       drawDeck(data, candidate.page); $('ppt-edit-instruction').value = '';
-      editStatus(`已保存为课件 #${data.id}，仅第 ${candidate.page} 页更新，原版 #${candidate.parent_run_id} 保留。`);
-      window.ui?.toast(`已保存为课件 #${data.id}`);
+      editStatus(`已另存为新课件，仅第 ${candidate.page} 页更新，原版保留。`);
+      window.ui?.toast('已保存为新课件');
       refreshList(source.id, session).catch(() => {});
     } else { clearCandidate(); $('ppt-trace').onclick = () => openTrace(currentDeck.id); editStatus('已放弃这次修改，原课件保持不变。'); }
   } catch(e) { if(token === editToken) editStatus(e.message); }

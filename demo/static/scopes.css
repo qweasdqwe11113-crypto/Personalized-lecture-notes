@@ -7,19 +7,6 @@
 }
 
 /* Switcher at the top of every page that follows the scope. */
-.context-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
-  margin-block-end: 18px; padding: 8px 12px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3);
-}
-body[data-page=records] .context-bar, body[data-page=settings] .context-bar { display: none; }
-.context-pick { display: flex; align-items: center; gap: 8px; min-inline-size: 0; flex: 0 1 auto; }
-.context-pick-label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-13); color: var(--muted); white-space: nowrap; }
-.context-pick-label .icon { inline-size: 16px; block-size: 16px; color: var(--accent); }
-.context-pick select { inline-size: auto; min-inline-size: 10rem; max-inline-size: 22rem; font-weight: 600; background: var(--gray-25); }
-.context-sep { inline-size: 16px; block-size: 16px; flex: none; color: var(--gray-300); }
-.context-all { margin-inline-start: auto; font-size: var(--fs-13); text-decoration: none; white-space: nowrap; }
-.context-all:hover { text-decoration: underline; }
 
 /* Course and class homes. */
 .scope-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; margin-block-end: 18px; }
@@ -102,14 +89,10 @@ dialog.attach-dialog[open] { inline-size: min(34rem, calc(100vw - 32px)); block-
 .attach-dialog select { inline-size: 100%; }
 
 @media (max-width: 760px) {
-  .context-bar { padding: 8px 10px; }
-  .context-pick { flex: 1 1 100%; }
-  .context-pick select { flex: 1; max-inline-size: none; min-inline-size: 0; }
-  .context-sep { display: none; }
-  .context-all { margin-inline-start: 0; }
+
   .scope-header { grid-template-columns: 1fr; }
   .scope-header > .trace-actions { justify-content: flex-start; }
   .class-point > summary { grid-template-columns: 1fr; }
   .scope-empty { flex-direction: column; }
 }
-@media print { .context-bar { display: none !important; } }
+

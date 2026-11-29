@@ -4,12 +4,12 @@
   background: var(--bg);
 }
 body { line-height: 1.65; }
-main { padding-top: 28px; }
+
 a { color: var(--accent); text-underline-offset: 3px; }
 button, input, select, textarea { font-family: inherit; }
 button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
 :is(button, a, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--blue-300);
+  outline: 3px solid var(--brand-300);
   outline-offset: 3px;
 }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
@@ -47,14 +47,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 :is(select, textarea, input):disabled { color: var(--gray-400); background-color: var(--gray-50); }
 textarea::placeholder, input::placeholder { color: var(--gray-400); opacity: 1; }
 .setup label, .context-selector label { font-size: var(--fs-13); }
-.app-sidebar { padding-top: 26px; }
-.app-sidebar .brand-icon { box-shadow: none; border-radius: var(--r-2); }
-.workspace-label { margin-top: 32px; color: var(--gray-500); }
-.app-nav { gap: 4px; }
-.app-nav a { min-height: 44px; color: var(--gray-600); border-radius: var(--r-2); }
-.app-nav a[aria-current=page] { background: var(--accent-soft); color: var(--accent); }
-.sidebar-note { background: var(--gray-25); }
-.sidebar-user div > span, .sidebar-note p { color: var(--gray-500); }
+
 .page-intro { background: var(--surface); border-color: var(--line); padding: 20px 24px; gap: 14px; margin-bottom: 20px; }
 .page-intro h2 { color: var(--gray-800); font-size: var(--fs-18); }
 .page-intro p { color: var(--muted); font-size: var(--fs-13); }
@@ -67,7 +60,7 @@ textarea::placeholder, input::placeholder { color: var(--gray-400); opacity: 1; 
 #course-list-page > .panel + .panel { margin-top: 20px; }
 .record-tabs { gap: 4px; padding: 4px; background: var(--gray-100); border: 1px solid var(--gray-100); border-radius: var(--r-2); width: fit-content; max-width: 100%; }
 .record-tabs a { padding: 9px 18px; color: var(--gray-600); border-radius: var(--r-1); }
-.record-tabs a[aria-selected=true] { color: var(--accent); background: var(--surface); box-shadow: var(--shadow-1); }
+.record-tabs a[aria-selected=true] { color: var(--accent); background: var(--raised); box-shadow: var(--shadow-1); }
 :is(.history, .quiz-history, #grading-history) button { color: var(--gray-700); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2); padding: 14px 16px; font-size: var(--fs-13); line-height: 1.7; }
 :is(.history, .quiz-history, #grading-history) button:hover:not(:disabled) { background: var(--gray-25); border-color: var(--gray-300); }
 .error { background: var(--bad-soft); border-color: var(--bad-line); color: var(--danger); font-size: var(--fs-13); }
@@ -75,9 +68,7 @@ textarea::placeholder, input::placeholder { color: var(--gray-400); opacity: 1; 
 .run-succeeded, [data-state=success] { color: var(--success); }
 .badge.mastered { background: var(--success-soft); color: var(--success); }
 .badge.needs_support, .badge.partial { background: var(--warning-soft); color: var(--warning); }
-.paper-toolbar { gap: 12px; }
-.paper-actions { row-gap: 8px; }
-.paper-actions button, .paper-actions select { min-height: 36px; font-size: var(--fs-12); }
+
 .empty { background: var(--surface); }
 .visual-picker > summary, .scope-box { background: var(--gray-25); border-color: var(--line); }
 #quiz-form input[type=number], #course-manager input:not([type=checkbox]), .model-config-fields input:not([type=checkbox]) { background: var(--surface); border-color: var(--gray-200); min-height: 40px; font-size: var(--fs-14); }
@@ -106,7 +97,7 @@ input[type=file]::file-selector-button { background: var(--surface); color: var(
 :where(a:not(.primary, .secondary)) > .icon:last-child:not(:only-child) { inline-size: 1em; block-size: 1em; margin-inline-start: .2em; vertical-align: -.12em; }
 :where(.primary, .secondary) > .icon { inline-size: 16px; block-size: 16px; }
 .steps > .icon { inline-size: 14px; block-size: 14px; color: var(--gray-400); }
-.sidebar-toggle .icon { inline-size: 16px; block-size: 16px; }
+
 .student-page-link { display: inline-flex; align-items: center; gap: 6px; }
 .student-page-link .icon { margin: 0; }
 /* Selects: one arrow, the same border and height as the other fields. */
@@ -155,7 +146,7 @@ details::details-content { block-size: 0; overflow-y: clip; overflow-clip-margin
 details[open]::details-content { block-size: auto; }
 
 /* Numbers that change or stand in columns keep one width per digit. */
-:is(table, time, .count, .badge, .history-date, .workflow-number, #progress, .live-count, .lecture-meta, .start-progress, .tour-count, .grading-score, .trace-metadata, .model-config-number, .knowledge-index, .class-bar-seg) { font-variant-numeric: tabular-nums; }
+
 /* Headings break into even lines; paragraphs avoid a lone last character. */
 :is(h1, h2, h3, h4) { text-wrap: balance; }
 :is(p, li, dd, figcaption, .helper) { text-wrap: pretty; }
@@ -166,17 +157,14 @@ details[open]::details-content { block-size: auto; }
 .has-indicator > [role="tab"][aria-selected="true"] { background: transparent; box-shadow: none; }
 .tab-indicator {
   position: absolute; left: 0; top: 0; inline-size: var(--w, 0); block-size: var(--h, 0);
-  transform: translate(var(--x, 0), var(--y, 0)); border-radius: var(--r-1); background: var(--surface); box-shadow: var(--shadow-1); pointer-events: none;
+  transform: translate(var(--x, 0), var(--y, 0)); border-radius: var(--r-1); background: var(--raised); box-shadow: var(--shadow-1); pointer-events: none;
 }
 
 /* The page navigation uses the same sliding highlight (ui.js). */
-.app-nav.has-indicator > a { position: relative; z-index: 1; }
-.app-nav.has-indicator > a[aria-current="page"], .app-nav.has-indicator > a[aria-current="page"]:hover { background: transparent; }
-.app-nav > .tab-indicator { background: var(--accent-soft); box-shadow: none; border-radius: var(--r-2); }
 
 /* Lecture toolbar: the three preparation actions stay in view; review and export open as menus
    under their buttons (popover, placed with anchor positioning). */
-.paper-menus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+
 .menu-button { display: inline-flex; align-items: center; gap: 4px; }
 .menu-chevron { inline-size: 14px; block-size: 14px; }
 .menu {
@@ -186,8 +174,7 @@ details[open]::details-content { block-size: auto; }
 }
 .menu:popover-open { display: grid; gap: 2px; }
 .menu-label { padding: 4px 10px 6px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
-.paper-actions .menu > button { justify-content: flex-start; text-align: start; border-color: transparent; background: transparent; box-shadow: none; }
-.paper-actions .menu > button:hover:not(:disabled) { background: var(--accent-softer); color: var(--accent); }
+
 .menu > select { margin: 0 4px 6px; inline-size: auto; }
 .menu-export { min-inline-size: 240px; }
 
@@ -211,7 +198,7 @@ details[open]::details-content { block-size: auto; }
 .appearance-options { display: inline-flex; padding: 3px; border-radius: var(--r-2); background: var(--gray-100); }
 .appearance-options label { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: var(--r-1); font-size: var(--fs-13); color: var(--fg-2); cursor: pointer; }
 .appearance-options input { position: absolute; opacity: 0; pointer-events: none; }
-.appearance-options label:has(input:checked) { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: var(--shadow-1); }
+.appearance-options label:has(input:checked) { background: var(--raised); color: var(--accent); font-weight: 600; box-shadow: var(--shadow-1); }
 .appearance-options label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* Generation steps above the paper (live.js): done, current, waiting, and a thin bar that advances
@@ -263,11 +250,9 @@ details[open]::details-content { block-size: auto; }
 .toast-action { min-block-size: 0; padding: 2px 4px; border: 0; background: none; color: var(--toast-link); font: inherit; font-weight: 600; cursor: pointer; }
 
 @media(max-width:760px) {
-  main { padding: 20px 16px; }
+
   .panel { padding: 18px; }
-  .app-sidebar { padding: 10px 14px; }
-  .app-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .app-nav a { font-size: var(--fs-12); min-height: 48px; }
+
   .record-tabs a { padding: 8px 12px; }
   .grading-question { padding: 16px; }
   :is(select, textarea, input[type=text], input[type=number], input[type=url], input[type=password], input:not([type])) { font-size: var(--fs-16); }

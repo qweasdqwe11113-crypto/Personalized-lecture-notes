@@ -1,0 +1,188 @@
+/* Page layouts. Each page fills the window below the title bar; long content scrolls inside its own
+   part (a list, a result, a tab panel) and the settings beside it stay put. While a page has nothing
+   to show yet, its form takes the middle instead of sitting in a narrow column next to emptiness.
+   Loaded after the page styles and shell.css. */
+.workspace-page:not([hidden]) {
+  display: flex; flex-direction: column; gap: 14px; inline-size: 100%; margin: 0; padding: 16px 22px 20px;
+  overflow: auto; overscroll-behavior: contain;
+}
+.workspace-page > * { flex: none; }
+.workspace-page > .panel, .workspace-page > div > .panel { margin: 0; }
+.workspace-page .panel { box-shadow: var(--shadow-1); }
+
+/* ---- Head: what the page is for, and where in its steps the teacher is ---- */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.page-head-text { flex: 1 1 260px; min-inline-size: 0; }
+.page-head h2 { margin: 0; font-size: 20px; font-weight: 750; color: var(--fg-strong); }
+.page-head p { margin: 2px 0 0; font-size: var(--fs-13); color: var(--muted); }
+.mini-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; counter-reset: mini; list-style: none; }
+.mini-steps li { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 5px; border-radius: var(--r-pill); font-size: var(--fs-12); color: var(--muted); counter-increment: mini; transition: background-color var(--d-2), color var(--d-2); }
+.mini-steps li::before { content: counter(mini); display: grid; place-items: center; inline-size: 19px; block-size: 19px; border: 1px solid var(--line-2); border-radius: 50%; font-size: 11px; font-weight: 600; transition: background-color var(--d-2), border-color var(--d-2), color var(--d-2); }
+.mini-steps li + li { position: relative; margin-inline-start: 12px; }
+.mini-steps li + li::after { content: ""; position: absolute; inset-inline-start: -14px; inline-size: 10px; block-size: 1px; background: var(--line-2); }
+.mini-steps li.is-current { background: var(--accent-soft); color: var(--brand-700); font-weight: 600; }
+.mini-steps li.is-current::before { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.mini-steps li.is-done::before { content: "✓"; border-color: var(--accent); color: var(--accent); }
+
+/* ---- Two-column forms ---- */
+.form-col { min-inline-size: 0; }
+.form-col > :first-child, .form-col > .label-row:first-child + * { margin-block-start: 0; }
+.form-col > label:first-child { margin-block-start: 0 !important; }
+.form-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
+.form-foot .helper { flex: 1 1 200px; margin: 0; }
+.form-foot .primary { inline-size: auto; min-inline-size: 180px; margin: 0; }
+.label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 6px; }
+.label-row label { margin: 0 !important; }
+
+/* ---- 出题 and 阅卷 ---- */
+#page-quizzes .quiz-layout, #page-grading .grading-layout {
+  display: grid; flex: 1; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  gap: 14px; align-items: stretch; min-block-size: 0;
+}
+.quiz-settings, .grading-entry, .quiz-main, .grading-main { min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+.quiz-main, .grading-main { display: flex; flex-direction: column; gap: 14px; }
+.quiz-main > *, .grading-main > * { flex: none; }
+.quiz-main > .panel:only-child, .grading-main > .panel:only-of-type { flex: 1 0 auto; }
+#quiz-form, #grading-form { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+#quiz-form .label-row label, #quiz-form .form-col > label, #quiz-form .quiz-form-pair label, #grading-form .form-col > label { display: block; margin: 12px 0 6px; font-size: var(--fs-13); font-weight: 600; }
+#quiz-form fieldset { margin: 14px 0; }
+#quiz-form :is(select, textarea, input[type=number]), #grading-form :is(select, textarea) { inline-size: 100%; }
+
+/* Nothing on screen yet: the settings in two columns in the middle of the page. */
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) .quiz-layout,
+#page-grading:not(:has(#grading-results > *, #grading-status:not(:empty), #grading-evidence:not([hidden]))) .grading-layout {
+  display: block; overflow: auto;
+}
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) .quiz-main,
+#page-grading:not(:has(#grading-results > *, #grading-status:not(:empty), #grading-evidence:not([hidden]))) .grading-main { display: none; }
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) .quiz-settings,
+#page-grading:not(:has(#grading-results > *, #grading-status:not(:empty), #grading-evidence:not([hidden]))) .grading-entry {
+  max-inline-size: 940px; margin: 0 auto; padding: 22px 26px; overflow: visible; animation: compose-in var(--d-3) var(--ease-out) both;
+}
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) #quiz-form,
+#page-grading:not(:has(#grading-results > *, #grading-status:not(:empty), #grading-evidence:not([hidden]))) #grading-form {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; align-items: start;
+}
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) .form-foot,
+#page-grading:not(:has(#grading-results > *, #grading-status:not(:empty), #grading-evidence:not([hidden]))) .form-foot { grid-column: 1 / -1; }
+@keyframes compose-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* File choices as drop areas. */
+#grading-form input[type=file] { padding: 18px 14px; border: 1.5px dashed var(--line-2); border-radius: var(--r-3); background: var(--surface-2); cursor: pointer; transition: border-color var(--d-1), background-color var(--d-1); }
+#grading-form input[type=file]:hover { border-color: var(--accent); background: var(--accent-softer); }
+#grading-form input[type=file]::file-selector-button { margin-inline-end: 12px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface); color: var(--fg); font: inherit; font-size: var(--fs-13); cursor: pointer; }
+
+/* ---- 记录 ---- */
+#page-records .record-tabs { margin: 0; }
+#page-records [role="tabpanel"]:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
+#page-records [role="tabpanel"] > .panel { flex: 1; min-block-size: 0; margin: 0; overflow: auto; }
+.records-columns { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 14px; min-block-size: 0; }
+.records-columns > .panel { display: flex; flex-direction: column; min-block-size: 0; overflow: auto; padding: 16px 16px 18px; }
+.records-columns .history { max-block-size: none; overflow: visible; }
+.records-columns .section-heading { margin-block-end: 10px; }
+
+/* ---- 设置 ---- */
+.settings-layout { display: grid; flex: 1; grid-template-columns: 188px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; min-block-size: 0; }
+.settings-nav { display: flex; flex-direction: column; gap: 3px; align-self: start; }
+.settings-nav button {
+  display: flex; align-items: center; gap: 10px; min-block-size: 38px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--fg-2); font: inherit; font-size: var(--fs-14); text-align: start; cursor: pointer;
+}
+.settings-nav button .icon { inline-size: 17px; block-size: 17px; }
+.settings-nav button:hover { background: var(--frame-hover); color: var(--fg-strong); }
+.settings-nav button[aria-selected="true"] { background: var(--frame-active); color: var(--brand-700); font-weight: 650; }
+.settings-nav.has-indicator > button[aria-selected="true"] { background: transparent; }
+.settings-nav > .tab-indicator { background: var(--frame-active); box-shadow: none; border-radius: 10px; }
+.settings-body { min-block-size: 0; overflow: auto; overscroll-behavior: contain; padding-inline-end: 4px; }
+.settings-body > *, #model-settings-form > * { max-inline-size: 820px; }
+.settings-body .panel { margin: 0 0 14px; }
+.settings-body .model-settings-toolbar { margin: 0 0 10px; }
+#page-settings:is([data-section="appearance"], [data-section="service"]) #model-settings-form { display: none; }
+#model-settings-form [data-settings]:not([hidden]) { animation: compose-in var(--d-2) var(--ease-out) both; }
+#health-summary { white-space: pre-wrap; line-height: 2; }
+#version-status:empty { display: none; }
+#page-quizzes > .need-card { align-self: center; inline-size: 100%; max-inline-size: 940px; margin: 0; }
+.appearance-panel { display: block; }
+.appearance-panel h2 { margin-block-end: 18px; }
+.appearance-panel .swatches { max-inline-size: 440px; margin-block-end: 22px; }
+.appearance-panel .swatch i { inline-size: 40px; block-size: 40px; }
+
+/* ---- 课程 and 班级 ---- */
+#page-materials > div:not([hidden]), #page-profiles > div:not([hidden]) { display: flex; flex-direction: column; gap: 14px; min-inline-size: 0; }
+#page-materials > div:not([hidden]) > *, #page-profiles > div:not([hidden]) > * { flex: none; margin: 0; }
+#page-materials > #course-home-page:not([hidden]), #page-profiles > #class-home-page:not([hidden]) { flex: 1; min-block-size: 0; }
+#course-home-page > [role="tabpanel"]:not([hidden]), #class-home-page > [role="tabpanel"]:not([hidden]) {
+  flex: 1 1 0; min-block-size: 240px; overflow: auto; overscroll-behavior: contain;
+}
+/* The course, class or student in one compact band, so the content below starts high. */
+.scope-header { align-items: center; margin: 0; padding: 12px 18px; gap: 6px 18px; }
+.scope-header-main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-inline-size: 0; }
+.scope-header-main .scope-kicker { padding: 1px 9px; border-radius: var(--r-pill); background: var(--accent-soft); letter-spacing: 0; line-height: 1.7; }
+.scope-header h2 { font-size: var(--fs-18); margin: 0; }
+.scope-header .helper { margin: 0; }
+.scope-header .current-summary { flex-basis: 100%; max-block-size: 3.4em; margin: 2px 0 0; padding: 0; overflow: auto; background: transparent; line-height: 1.7; color: var(--muted); }
+.scope-header-main > :is(.current-summary, .helper):empty, .scope-header > [role=status]:empty { display: none; }
+#course-home-page .record-tabs, #class-home-page .record-tabs { margin: 0; align-self: flex-start; }
+
+/* 课程资料: upload on the left, the library scrolling beside it. */
+#course-panel-resources:not([hidden]) .resource-host, #class-panel-resources:not([hidden]) .resource-host { block-size: 100%; }
+.resource-workspace { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; block-size: 100%; min-block-size: 0; }
+.resource-workspace > * { min-block-size: 0; margin: 0; overflow: auto; }
+.resource-workspace .upload-grid { display: block; }
+.resource-workspace .upload-panel { margin: 0; }
+.resource-workspace .upload-panel .section-heading { margin-block-end: 10px; }
+.resource-workspace #upload-scope-badge { display: none; }
+.resource-workspace .upload-panel .helper { margin: 4px 0 0; }
+.resource-workspace .upload-tabs { margin-block: 0 10px; }
+.resource-workspace .upload-dropzone { min-block-size: 0; margin-block-start: 10px; padding: 14px; gap: 5px; }
+.resource-workspace #upload-file-selection { margin: 6px 0; }
+#class-panel-profile:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; overflow: hidden; }
+#class-panel-profile > .panel { min-block-size: 0; margin: 0; overflow: auto; }
+#class-panel-profile > .panel:first-child { grid-row: 1 / -1; }
+#class-panel-profile .class-point > summary { grid-template-columns: minmax(8rem, 1fr) minmax(7rem, 1.2fr); }
+#class-panel-profile .class-point-summary { grid-column: 1 / -1; }
+
+/* 备课编辑: the basics and the knowledge points side by side, saving always in reach. */
+#course-task-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; }
+#course-task-form .form-foot { position: sticky; inset-block-end: -20px; z-index: 2; grid-column: 1 / -1; margin-block-start: 16px; padding-block: 12px; background: var(--surface); }
+#course-task-form .course-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#course-task-form .knowledge-picker-groups { max-block-size: 300px; overflow: auto; }
+#student-create-page > .panel, #student-import-page > .panel, #new-student-form, #roster-import-form { max-inline-size: 880px; }
+#course-all-page > .panel { min-block-size: 0; }
+.scope-empty { max-inline-size: 720px; margin: 8vh auto 0 !important; padding: 28px; align-self: center; animation: compose-in var(--d-3) var(--ease-out) both; }
+
+/* ---- Developer records stay out of the installed client ---- */
+body[data-release="true"] .dev-only { display: none !important; }
+
+/* ---- Narrower windows ---- */
+@media (max-width: 1180px) {
+  .records-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(260px, 1fr); overflow: auto; }
+}
+@media (max-width: 940px) {
+  #page-quizzes .quiz-layout, #page-grading .grading-layout { display: flex; flex: none; flex-direction: column; }
+  .quiz-settings, .grading-entry, .quiz-main, .grading-main { overflow: visible; }
+  #page-quizzes:is(:not([data-shown]), [data-shown=""]) #quiz-form,
+  #page-grading:not(:has(#grading-results > *, #grading-status:not(:empty), #grading-evidence:not([hidden]))) #grading-form { grid-template-columns: minmax(0, 1fr); }
+  .resource-workspace { display: block; block-size: auto; }
+  .resource-workspace > * { margin-block-end: 14px; overflow: visible; }
+  #class-panel-profile:not([hidden]) { display: block; overflow: auto; }
+  #class-panel-profile > .panel { margin-block-end: 14px; overflow: visible; }
+  #course-task-form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .workspace-page:not([hidden]) { padding: 12px; overflow: visible; }
+  .settings-layout { display: block; }
+  .settings-nav { flex-direction: row; overflow-x: auto; margin-block-end: 12px; }
+  .settings-body { overflow: visible; }
+  .records-columns { display: block; }
+  .records-columns > .panel { margin-block-end: 14px; }
+  .page-head .mini-steps { display: none; }
+  #course-home-page > [role="tabpanel"]:not([hidden]), #class-home-page > [role="tabpanel"]:not([hidden]) { flex: none; overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-quizzes .quiz-settings, #page-grading .grading-entry, .scope-empty, #model-settings-form [data-settings] { animation: none !important; }
+}
+@media print {
+  .workspace-page:not([hidden]) { display: block; overflow: visible; padding: 0; }
+  .page-head { display: none; }
+}

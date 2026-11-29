@@ -7,6 +7,7 @@ let editorSession = 0, editorBase = 0, editorData = null, editorSaving = false;
 
 function drawQuality(report, origin, teacherRecord=null) {
   $('quality-panel').hidden=!report;$('quality-jump').hidden=!report;
+  window.drawHandoff?.(report, teacherRecord);
   if (!report) return;
   const warnings=report.automatic.filter(c=>c.status==='warning').length;
   // The full panel sits below a long lecture; this line keeps warnings visible above it.
@@ -59,7 +60,7 @@ function issueCards(issues, resolutions, container) {
 }
 function clearLectureReview(){
   reviewSession++;reviewLecture=null;lectureReviewData=null;selectedRevision=0;
-  $('edit-lecture').disabled=true;$('version-controls').hidden=true;$('quality-panel').hidden=true;$('quality-jump').hidden=true;
+  $('edit-lecture').disabled=true;$('version-controls').hidden=true;$('quality-panel').hidden=true;$('quality-jump').hidden=true;$('result-status').hidden=true;
   updateDownloadLabel();
 }
 function setReviewBusy(value){$('edit-lecture').disabled=value||!lectureReviewData;$('lecture-version').disabled=value;}
@@ -69,8 +70,12 @@ function drawVersionControls(){
   $('lecture-version').replaceChildren(original,...lectureReviewData.revisions.map(r=>{const o=el('option',`R${r.revision_number} · ${statusLabels[r.status]} · ${r.recorder}`);o.value=r.revision_number;return o;}));
   $('lecture-version').value=String(selectedRevision);$('version-controls').hidden=false;
   const version=currentReviewVersion();
+  // The chip in the bar: which version is being read and its state when it was saved.
+  const chip=$('result-status');chip.hidden=false;chip.dataset.status=version?.status||'unreviewed';
+  chip.textContent=`${selectedRevision?'R'+selectedRevision:'原稿'} · ${{draft:'草稿',needs_revision:'待修订',reviewed:'已审核'}[version?.status]||'未审核'}`;
   const pending=lectureReviewData.issues.filter(i=>!version?.resolutions?.some(r=>r.issue_id===i.id)).length;
-  $('version-status').textContent=`${selectedRevision===0?'模型原稿':`教师修订 R${selectedRevision}`} · ${statusLabels[version?.status] || '未审核'}（保存时记录） · ${pending} 条问题未在此版本说明处理；修订不改写生成输入。`;
+  // Which version and its state are named by the picker above and the chip in the bar.
+  $('version-status').textContent=pending?`${pending} 条问题还没写处理说明`:'';
   const handled=issue=>version?.resolutions?.some(r=>r.issue_id===issue.id);
   issueCards(lectureReviewData.issues.filter(issue=>!handled(issue)),version?.resolutions,$('lecture-issues'));
   issueCards(lectureReviewData.issues.filter(handled),version?.resolutions,$('resolved-lecture-issues'));
@@ -79,7 +84,7 @@ function drawVersionControls(){
 }
 async function loadLectureReview(result){
   const session=++reviewSession;reviewLecture=result;selectedRevision=0;lectureReviewData=null;
-  $('edit-lecture').disabled=true;$('version-controls').hidden=true;$('lecture-issues').replaceChildren(window.ui?.skeleton(3,'正在读取问题与版本…')||el('p','正在读取问题与版本…','helper'));
+  $('edit-lecture').disabled=true;$('version-controls').hidden=true;$('result-status').hidden=true;$('lecture-issues').replaceChildren(window.ui?.skeleton(3,'正在读取问题与版本…')||el('p','正在读取问题与版本…','helper'));
   drawQuality(result.quality_report || result.citation_check.quality_report,result.quality_report_origin || '生成时留存');
   try{
     const data=await api(`/api/lectures/${result.id}/review`);
@@ -93,7 +98,7 @@ function showReviewVersion(number){
   if(number){r.quality_report=version.quality_report;r.quality_report_origin='修订保存时检查';r.citation_check={has_citations:!!version.quality_report.citation_locations.length,quality_report:version.quality_report};}
   showResult(r,false);drawQuality(r.quality_report||r.citation_check.quality_report,r.quality_report_origin||'生成时留存',number?version:null);drawVersionControls();
   updateDownloadLabel();
-  if(number){$('lecture-meta').textContent=`教师修订 R${number} · ${statusLabels[version.status]}（保存时记录） · ${version.recorder} · ${new Date(version.created_at).toLocaleString('zh-CN')}`;$('review-note').textContent='审核状态和问题处理是记录者在该版本保存时的判断；程序检查不能证明内容正确，新增问题另行显示。';const trace=$('input-trace-note');trace.textContent+=' 当前正文为教师修订，生成输入对应模型原稿。';}
+  if(number){$('lecture-meta').textContent=`教师修订 R${number} · ${statusLabels[version.status]} · ${version.recorder} · ${new Date(version.created_at).toLocaleString('zh-CN')}`;$('review-note').textContent='审核状态和问题处理是记录者在该版本保存时的判断；程序检查不能证明内容正确，新增问题另行显示。';const trace=$('input-trace-note');trace.textContent+=' 当前正文为教师修订，生成输入对应模型原稿。';}
 }
 $('lecture-version').onchange=()=>showReviewVersion(Number($('lecture-version').value));
 
@@ -129,7 +134,7 @@ function drawResolutions(preserve=false){
 function drawEditor(preserve=false){
   const base=editorBase===0?editorData.original:editorData.revisions.find(r=>r.revision_number===editorBase);
   const newest=editorData.revisions[0]?.revision_number||0;
-  $('lecture-editor-title').textContent=`编辑与审核 · 讲义 #${reviewLecture.id}`;
+  $('lecture-editor-title').textContent='编辑与审核';
   $('lecture-editor-base').textContent=`本次基于 ${editorBase?`R${editorBase}`:'模型原稿'}；当前最新修订 ${newest?`R${newest}`:'尚无'}。另存新版本，保留原文与历史。`;
   $('issue-base-note').textContent=`问题位置对应已保存的 ${editorBase?`R${editorBase}`:'原稿'}；未保存的正文修改不能作为问题锚点。`;
   if(!preserve){

@@ -13,7 +13,7 @@
 .quiz-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .quiz-actions select {width:auto;max-width:100%}
 .quiz-actions a {text-decoration:none}
-.quiz-actions [aria-pressed=true] {background: var(--gray-100);color:var(--accent);border-color: var(--blue-300)}
+.quiz-actions [aria-pressed=true] {background: var(--gray-100);color:var(--accent);border-color: var(--brand-300)}
 #quiz-export {padding:15px 0;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:var(--fs-12)}
 .quiz-questions {min-height:180px;overflow-wrap:anywhere}
 .quiz-question {border-top:1px solid var(--line);padding:22px 0;line-height:1.85;font-size:var(--fs-14)}
@@ -36,13 +36,13 @@
 .record-tabs {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .record-tabs a {display:block;text-decoration:none;padding:10px 20px;border-radius:var(--r-2);font-size:var(--fs-14);color:var(--gray-500)}
 .record-tabs a[aria-selected=true] {background: var(--gray-100);color:var(--accent);font-weight:600}
-.record-tabs a:focus-visible {outline: 3px solid var(--blue-200);outline-offset:2px}
+.record-tabs a:focus-visible {outline: 3px solid var(--brand-200);outline-offset:2px}
 .quiz-history button {text-align:left;display:flex;flex-direction:column;gap:5px;padding:13px;background:var(--gray-25);border:1px solid var(--line);border-radius:var(--r-2);color:inherit}
 .quiz-history button[aria-current=true] {border-color:var(--accent)}
 #quiz-error {margin:16px 0 0}
 @media(max-width:1100px){.quiz-layout{grid-template-columns:minmax(0,1fr)}#quiz-form{max-width:800px}.quiz-settings{max-width:100%}}
 @media print{.quiz-settings,.quiz-actions,.quiz-history{display:none}}
-.quiz-lecture-link {display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 12px;border: 1px solid var(--blue-200);border-radius:var(--r-2);background:var(--accent-soft)}
+.quiz-lecture-link {display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 12px;border: 1px solid var(--brand-200);border-radius:var(--r-2);background:var(--accent-soft)}
 .quiz-lecture-link strong {font-size:var(--fs-13)}
 .quiz-lecture-link .helper {margin:4px 0 0}
 .quiz-lecture-link button {flex:none}

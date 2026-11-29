@@ -1,25 +1,25 @@
-/* 新手引导 (tour.js): a dimmed page with one lit area and a card beside it. */
+/* 新手引导 (tour.js): a dimmed window with one lit area and a card beside it. */
 .tour-layer { position: fixed; inset: 0; z-index: 1000; opacity: 0; transition: opacity var(--d-2) ease; }
 .tour-layer.is-open { opacity: 1; }
 
 .tour-hole {
   position: fixed; border-radius: var(--r-3); pointer-events: none;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 6px rgba(56, 85, 223, .45), 0 0 0 9999px rgba(15, 23, 42, .58);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 6px color-mix(in srgb, var(--base) 55%, transparent), 0 0 0 9999px rgb(14 16 22 / .58);
   transition: left var(--d-3) cubic-bezier(.4, 0, .2, 1), top var(--d-3) cubic-bezier(.4, 0, .2, 1),
               width var(--d-3) cubic-bezier(.4, 0, .2, 1), height var(--d-3) cubic-bezier(.4, 0, .2, 1), box-shadow var(--d-2);
 }
 .tour-hole::after {
-  content: ''; position: absolute; inset: -6px; border-radius: var(--r-3); border: 2px solid rgba(118, 145, 255, .9);
+  content: ''; position: absolute; inset: -6px; border-radius: var(--r-3); border: 2px solid color-mix(in srgb, var(--base) 60%, #fff);
   animation: tour-pulse 1.8s ease-out infinite;
 }
-.tour-hole.is-empty { box-shadow: 0 0 0 9999px rgba(15, 23, 42, .58); }
+.tour-hole.is-empty { box-shadow: 0 0 0 9999px rgb(14 16 22 / .58); }
 .tour-hole.is-empty::after { display: none; }
 @keyframes tour-pulse { 0% { opacity: .9; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.04); } }
 
 .tour-card {
   position: fixed; inline-size: min(360px, calc(100vw - 24px)); box-sizing: border-box;
   padding: 18px 20px 16px; border-radius: var(--r-3); background: var(--surface); color: var(--gray-800);
-  box-shadow: 0 20px 48px rgba(15, 23, 42, .3), 0 2px 6px rgba(15, 23, 42, .08);
+  box-shadow: var(--shadow-3);
   transition: left var(--d-3) cubic-bezier(.4, 0, .2, 1), top var(--d-3) cubic-bezier(.4, 0, .2, 1);
   animation: tour-card-in .26s ease-out;
 }
@@ -39,14 +39,11 @@
 .tour-skip { min-block-size: 32px; border: 0; background: none; padding: 4px 2px; color: var(--muted); font-size: var(--fs-13); }
 .tour-skip:hover { color: var(--gray-700); text-decoration: underline; text-underline-offset: 3px; }
 
-.tour-badge { display: none; }
+.tour-badge { display: none !important; }
 .tour-card.is-welcome { inline-size: min(400px, calc(100vw - 24px)); padding: 22px 24px 18px; text-align: center; }
 .tour-card.is-welcome .tour-head { justify-content: flex-end; }
 .tour-card.is-welcome .tour-count { display: none; }
-.tour-card.is-welcome .tour-badge {
-  display: grid; place-items: center; inline-size: 52px; block-size: 52px; margin: 2px auto 12px; border-radius: var(--r-3);
-  background: var(--accent); color: var(--on-accent); font-size: var(--fs-28); font-weight: 700; box-shadow: 0 8px 18px rgba(56, 85, 223, .3);
-}
+.tour-card.is-welcome .tour-badge { --size: 76px; display: grid !important; margin: 2px auto 14px; }
 .tour-card.is-welcome .tour-foot { flex-direction: column; gap: 14px; }
 
 .tour-title { margin: 10px 0 0; font-size: var(--fs-16); font-weight: 650; letter-spacing: .2px; color: var(--gray-900); }
@@ -56,7 +53,7 @@
 .tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 16px; }
 .tour-dots { display: flex; gap: 5px; }
 .tour-dots i { inline-size: 6px; block-size: 6px; border-radius: var(--r-pill); background: var(--gray-200); transition: inline-size var(--d-2), background-color var(--d-2); }
-.tour-dots i.is-past { background: var(--blue-300); }
+.tour-dots i.is-past { background: var(--brand-300); }
 .tour-dots i.is-current { inline-size: 18px; background: var(--accent); }
 .tour-actions { display: flex; gap: 8px; margin-inline-start: auto; }
 .tour-card.is-welcome .tour-actions { margin-inline: auto; }
@@ -70,15 +67,6 @@
   .tour-hole::after { animation: none; opacity: 0; }
 }
 
-/* The entry in the sidebar, above the workspace note. */
-.sidebar-tour {
-  display: flex; align-items: center; gap: 10px; margin: auto 8px 12px; padding: 8px 12px; min-block-size: 40px;
-  border: 1px dashed var(--gray-200); border-radius: var(--r-2); background: none; color: var(--gray-500); font-size: var(--fs-13); text-align: start;
-}
-.sidebar-tour:hover { border-color: var(--gray-300); color: var(--accent); background: var(--gray-25); }
-.sidebar-tour .icon { inline-size: 18px; block-size: 18px; color: var(--accent); }
-.sidebar-tour + .sidebar-note { margin-block-start: 0; }
-@media (max-width: 760px) { .sidebar-tour { display: none; } }
-/* Short windows: drop the decorative workspace note so the sidebar still fits. */
-@media (max-height: 700px) and (min-width: 761px) { .sidebar-tour + .sidebar-note { display: none; } .sidebar-tour { margin-block-end: 18px; } }
-@media print { .tour-layer, .sidebar-tour { display: none !important; } }
+/* The client's drag area must not swallow clicks on what lies over the title bar. */
+.desktop .tour-layer, .desktop .toast, .desktop .cite-card { -webkit-app-region: no-drag; app-region: no-drag; }
+@media print { .tour-layer { display: none !important; } }

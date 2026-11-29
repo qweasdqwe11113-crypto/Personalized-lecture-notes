@@ -18,7 +18,7 @@
     $('quiz-lecture-link').hidden=!linked;
     $('quiz-topic').disabled=Boolean(linked)||!Object.keys(catalog).length;$('quiz-student').disabled=Boolean(linked);
     if(linked){
-      $('quiz-lecture-label').textContent=`配套讲义 #${linked.id} · ${versionLabel(linked.revision)} · ${linked.student||'无画像对照'}`;
+      $('quiz-lecture-label').textContent=`配套讲义 · ${versionLabel(linked.revision)} · ${linked.student||'无画像对照'}`;
       $('quiz-lecture-hint').textContent=linked.designed?designedHint:plainHint;
     }
     previewPlan();
@@ -75,7 +75,8 @@
       isClass?'依据班级画像中各知识点的掌握分布安排分层题目；不发送学生姓名，班级资料只用于本班。':'依据所选学生的长期画像安排重点；未知状态不会自动当作薄弱点。';
   }
   function selectTopic(){
-    const topic=catalog[$('quiz-topic').value];if(!topic)return;
+    const topic=catalog[$('quiz-topic').value];
+    if(!topic){$('quiz-goal').textContent='';$('quiz-knowledge').replaceChildren();$('quiz-student').replaceChildren(option('','通用学生水平'));describeStudent();return;}
     $('quiz-goal').textContent='教学目标：'+topic.goal;
     const selected=$('quiz-student').value,cls=scope?.klass(),inClass=cls&&topic.course_id===scope.courseId();
     const members=inClass?new Set(cls.student_ids):null;
@@ -126,6 +127,8 @@
   function drawResult(){
     $('quiz-student-view').setAttribute('aria-pressed',String(!teacher));$('quiz-teacher-view').setAttribute('aria-pressed',String(teacher));
     drawDownload();$('quiz-questions').replaceChildren();
+    // Before a set is on screen the settings take the whole page (pages.css).
+    $('page-quizzes')?.setAttribute?.('data-shown',displayed?displayed.status:'');
     if(!displayed)return;
     $('quiz-retry').hidden=!['failed','interrupted'].includes(displayed.status);
     $('quiz-preview-title').textContent=displayed.context.topic.title+' · 练习题';
@@ -187,7 +190,7 @@
     $('quiz-history-error').hidden=true;
     (window.ui?.morph||((box,nodes)=>box.replaceChildren(...nodes)))($('quiz-history'),data.quizzes.map(q=>{
       const b=el('button');b.type='button';b.setAttribute('aria-current',String(q.id===displayed?.id));
-      b.append(el('strong',q.title),el('span',`${q.lecture_id?(q.lecture_deleted?'原讲义 #'+q.lecture_id+' 已删除 · ':'配套讲义 #'+q.lecture_id+' · '):''}${statusLabels[q.status]} · ${q.options.count} 题 · ${difficultyLabels[q.options.difficulty]} · ${new Date(q.created_at).toLocaleString('zh-CN')}`,'helper'));
+      b.append(el('strong',q.title),el('span',`${q.lecture_id?(q.lecture_deleted?'原讲义已删除 · ':'讲义配套题 · '):''}${statusLabels[q.status]} · ${q.options.count} 题 · ${difficultyLabels[q.options.difficulty]} · ${new Date(q.created_at).toLocaleString('zh-CN')}`,'helper'));
       b.onclick=()=>{openWorkspacePage('quizzes');watch(q.id).catch(e=>showError(e.message));};return b;
     }));
     if(!data.quizzes.length)$('quiz-history').append(el('p','还没有出题记录。','helper'));
@@ -226,7 +229,9 @@
   $('quiz-topic').onchange=selectTopic;
   $('quiz-lecture-clear').onclick=()=>{linked=null;drawLink();describeStudent();setStatus('已取消讲义关联，将按备课副本出题。');};
   const lectureButton=el('button','配套出题','secondary');lectureButton.id='open-lecture-quiz';lectureButton.type='button';lectureButton.disabled=true;
-  $('lecture-prep-status').before(lectureButton);
+  $('outputs-quiz-actions').append(lectureButton);
+  // The lecture page lists the quizzes made for a lecture and opens one here.
+  window.openQuiz=id=>{openWorkspacePage('quizzes');watch(id).catch(e=>showError(e.message));};
   window.addEventListener('lecture-version-changed',()=>{lectureButton.disabled=!lastResult||busy;});
   lectureButton.onclick=async()=>{
     if(!lastResult||busy)return;
@@ -242,7 +247,14 @@
   function historyError(e){$('quiz-history-error').textContent=e.message;$('quiz-history-error').hidden=false;}
   $('quiz-refresh-catalog').onclick=()=>refreshCatalog().catch(e=>showError(e.message));$('quiz-refresh-history').onclick=()=>refreshHistory().catch(historyError);
   window.addEventListener('quiz-history-open',()=>refreshHistory().catch(historyError));
-  window.addEventListener('scope-changed',event=>{if(!Object.keys(catalog).length)return;if(event.detail==='refresh')refreshCatalog().catch(()=>{});else drawTopics($('quiz-topic').value);});
+  // A set on screen belongs to its lesson's course; leaving that course puts it away (it stays in 出题记录).
+  function leaveOtherCourse(){
+    const course=scope?.courseId(),foreign=key=>course!=null&&catalog[key]&&catalog[key].course_id!==course;
+    if(linked&&foreign(linked.topic)){linked=null;}
+    if(!displayed||!foreign(displayed.topic_key))return;
+    watching++;displayed=null;teacher=false;localStorage.removeItem('activeQuizJob');drawResult();showError('');setStatus('');$('quiz-preview-title').textContent='题组预览';$('quiz-preview-note').textContent='';$('quiz-retry').hidden=true;
+  }
+  window.addEventListener('scope-changed',event=>{if(!Object.keys(catalog).length)return;if(event.detail==='refresh')refreshCatalog().catch(()=>{});else{leaveOtherCourse();drawTopics($('quiz-topic').value);}});
   allocation();const catalogReady=(scope?scope.ready.catch(()=>{}):Promise.resolve()).then(refreshCatalog);catalogReady.catch(e=>showError(e.message));refreshHistory().catch(historyError);
   const last=localStorage.getItem('activeQuizJob');if(last)watch(last).catch(()=>localStorage.removeItem('activeQuizJob'));
 })();

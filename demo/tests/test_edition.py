@@ -61,19 +61,22 @@ class EditionTests(ProfileDatabaseFixture):
             page = self.client.get('/').get_data(as_text=True)
         self.assertNotIn('record-tab-experiments', page)
         self.assertNotIn('evaluation.js', page)
-        self.assertIn('本机工作空间', page)
+        self.assertIn('data-release="true"', page)
         page = self.client.get('/').get_data(as_text=True)
         self.assertIn('record-tab-experiments', page)
-        self.assertIn('本地演示环境', page)
+        self.assertIn('data-release="false"', page)
+        # Neither edition labels the window as a workspace or a demonstration.
+        for words in ('本机工作空间', '本地演示环境', '教学工作空间'):
+            self.assertNotIn(words, page)
 
     def test_release_opens_the_tour_once_per_workspace(self):
         with patch.object(module, 'release', return_value=True):
             self.assertEqual(self.client.get('/api/onboarding').get_json()['tour'], {'seen': False, 'auto': True})
-            self.assertIn('id="tour-open"', self.client.get('/').get_data(as_text=True))
+            self.assertNotIn('id="tour-open"', self.client.get('/').get_data(as_text=True))
             done = self.client.post('/api/onboarding/tour', json={'outcome': 'skipped', 'step': 3})
             self.assertEqual(done.status_code, 200, done.get_json())
             self.assertEqual(self.client.get('/api/onboarding').get_json()['tour'], {'seen': True, 'auto': False})
-            # Watching it again from the sidebar records the new outcome and keeps it closed.
+            # A later report replaces the outcome and keeps the tour closed.
             self.assertEqual(self.client.post('/api/onboarding/tour', json={'outcome': 'finished', 'step': 8}).status_code, 200)
         with self.fixture_db() as conn:
             row = conn.execute("SELECT value FROM workspace_settings WHERE key='workspace_tour'").fetchone()
@@ -81,7 +84,6 @@ class EditionTests(ProfileDatabaseFixture):
 
     def test_demo_edition_never_opens_the_tour_by_itself(self):
         self.assertEqual(self.client.get('/api/onboarding').get_json()['tour'], {'seen': False, 'auto': False})
-        self.assertIn('id="tour-open"', self.client.get('/').get_data(as_text=True))
 
     def test_tour_outcome_is_checked(self):
         for body in ({}, {'outcome': 'closed', 'step': 1}, {'outcome': 'finished'}, {'outcome': 'finished', 'step': 0},

@@ -37,14 +37,14 @@
     if (!lecture || busy) return;
     try {
       const p = await api(`/api/lectures/${lecture.id}/delete-preview`);
-      const done = await confirmDeletion({title: `删除讲义 #${lecture.id}`, lines: [
+      const done = await confirmDeletion({title: `删除这份讲义`, lines: [
         `讲义「${p.title}」的原稿${p.revisions ? `和修订 ${p.revisions} 版` : ''}${p.issues ? `、问题记录 ${p.issues} 条` : ''}`,
         `生成记录 ${p.runs} 条（原稿、按章节调整和课件）`,
         p.quizzes_kept ? `配套题组 ${p.quizzes_kept} 份保留，标为「原讲义已删除」` : ''],
         action: () => postDelete(`/api/lectures/${lecture.id}/delete`)});
       if (!done) return;
       clearResult();
-      window.ui?.toast(`已删除讲义 #${lecture.id}`);
+      window.ui?.toast('已删除这份讲义');
       if (typeof refreshHistory === 'function') refreshHistory().catch(() => {});
     } catch (e) { error(e.message); }
   };

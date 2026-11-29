@@ -10,7 +10,7 @@ async function openEditor(){
  if(busy||!lastResult)return;
  const token=++session;lecture={...lastResult};bundle=null;clearProposal();message('');
  $('section-form').reset();$('section-select').replaceChildren();$('section-before').replaceChildren();
- $('section-base-note').textContent=`讲义 #${lecture.id} · 基于 ${lecture.revision_number?'R'+lecture.revision_number:'模型原稿'}`;
+ $('section-base-note').textContent=`基于 ${lecture.revision_number?'R'+lecture.revision_number:'模型原稿'}`;
  dialog.showModal();lock(true);
  try{
   const data=await api(`/api/lectures/${lecture.id}/sections?base_revision=${lecture.revision_number||0}`);
@@ -21,7 +21,7 @@ async function openEditor(){
 }
 function drawProposal(run){
  proposal=run;const edit=run.context.section_edit;
- $('section-base-note').textContent=`讲义 #${edit.lecture_id} · 基于 ${edit.base_revision?'R'+edit.base_revision:'模型原稿'} · ${edit.title}`;
+ $('section-base-note').textContent=`基于 ${edit.base_revision?'R'+edit.base_revision:'模型原稿'} · ${edit.title}`;
  $('section-before').replaceChildren(renderMarkdown(edit.base_content.slice(edit.start,edit.end)));
  $('section-after').replaceChildren(renderMarkdown(run.content||'未取得候选正文。'));
  $('section-trace').hidden=false;$('section-trace').onclick=()=>openTrace(run.id);
@@ -36,7 +36,7 @@ async function watchSectionJob(id){
   let job;
   while(token===session){
    job=await api('/api/jobs/'+id);
-   $('section-progress').textContent=`${labels[job.status]} · 输入记录 #${job.run_id}`+(job.status==='queued'?` · 等待位置 ${job.queue_position}`:'');
+   $('section-progress').textContent=`${labels[job.status]}`+(job.status==='queued'?` · 等待位置 ${job.queue_position}`:'');
    if(job.confirmation_pending)throw new Error('任务状态尚未确认，请从后台任务核查后恢复。');
    if(['succeeded','failed','interrupted','cancelled'].includes(job.status))break;
    await new Promise(resolve=>setTimeout(resolve,1000));

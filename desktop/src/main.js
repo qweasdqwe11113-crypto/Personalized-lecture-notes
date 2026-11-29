@@ -47,7 +47,7 @@ function resources() {
 // ---------------------------------------------------------------- start-up screen state
 
 function info() {
-  return {version: app.getVersion(), productName, dataDir: dataDir(), platform: process.platform};
+  return {version: app.getVersion(), productName, dataDir: dataDir(), platform: process.platform, look: settings.look};
 }
 
 function freshState(phase, lead) {
@@ -71,7 +71,7 @@ async function showLauncher(next) {
 const HINTS = {
   prepare: '数据目录无法写入。可以更换到有写入权限的文件夹。',
   database: '常见原因：数据目录所在磁盘已满、被安全软件拦截，或数据目录路径中含有系统无法识别的字符。可以重试，或更换数据目录。',
-  migrate: '数据库已启动，但数据表没有准备好。请查看日志；若是升级后出现，升级前的数据在数据目录的「升级前备份-…」文件夹中，可以用「服务 → 从备份恢复」找回。请保留数据目录并反馈问题。',
+  migrate: '数据库已启动，但数据表没有准备好。请查看日志；若是升级后出现，升级前的数据在数据目录的「升级前备份-…」文件夹中，可以点「从备份恢复」找回。请保留数据目录并反馈问题。',
   service: '教学服务没有启动成功。请查看日志中的最后几行。',
 };
 
@@ -95,7 +95,7 @@ function makeRuntime() {
     publish({steps: state.steps.map(s => (s.id === step.id ? {...s, state: step.state, detail: step.detail || ''} : s))});
   });
   // A long part of a step, such as the backup before an upgrade, gets the line under the title.
-  next.on('progress', text => publish({lead: text || '正在启动本机服务…'}));
+  next.on('progress', text => publish({lead: text || '正在打开…'}));
   next.on('service-exit', () => {
     if (quitting || busy) return;
     showLauncher({...freshState('failed', '教学服务意外停止'),
@@ -106,7 +106,7 @@ function makeRuntime() {
 
 async function boot() {
   busy = true;
-  await showLauncher(freshState('starting', '正在启动本机服务…'));
+  await showLauncher(freshState('starting', '正在打开…'));
   if (runtime) await runtime.stop().catch(() => {});
   runtime = makeRuntime();
   try {
@@ -126,7 +126,7 @@ async function boot() {
 
 async function openWorkspace(url) {
   if (!win || win.isDestroyed()) return;
-  publish({phase: 'opening', lead: '正在打开工作空间…'});
+  publish({phase: 'opening', lead: '马上就好…'});
   // The start-up card shrinks and fades first (launcher.css, 250 ms); the two pages have different
   // origins, so a cross-document view transition cannot join them.
   await new Promise(resolve => setTimeout(resolve, 260));
@@ -156,7 +156,7 @@ async function requestQuit() {
   quitting = true;
   saveBounds();
   if (runtime) {
-    await showLauncher({...freshState('stopping', '正在安全关闭数据库与服务…'), steps: []});
+    await showLauncher({...freshState('stopping', '正在安全关闭…'), steps: []});
     await runtime.stop().catch(() => {});
   }
   stopped = true;
@@ -256,8 +256,7 @@ async function restoreData() {
 function showAbout() {
   dialog.showMessageBox(win, {
     type: 'info', title: `关于${productName}`, message: `${productName} ${app.getVersion()}`,
-    detail: [`个性化讲义、出题与阅卷的教师备课工具。`, '', `数据目录：${dataDir()}`,
-      `Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · Node ${process.versions.node}`].join('\n'),
+    detail: [`个性化讲义、出题与阅卷的教师备课工具。`, '', `数据目录：${dataDir()}`].join('\n'),
   });
 }
 
@@ -286,7 +285,7 @@ async function checkUpdates({automatic = false} = {}) {
       type: 'info', buttons: ['前往下载', '以后再说', ...(automatic ? ['跳过这个版本'] : [])], defaultId: 0, cancelId: 1,
       title: '发现新版本', message: `新版本 ${release.tag_name} 可以下载。`,
       detail: automatic
-        ? '安装新版本会保留现有数据。选择「跳过这个版本」后，启动时不再提示它，仍可从「知页 → 检查更新」查看。'
+        ? '安装新版本会保留现有数据。选择「跳过这个版本」后，启动时不再提示它，仍可在右上角菜单的「检查更新」中查看。'
         : '安装新版本会保留现有数据。',
     });
     if (choice === 2) {
@@ -302,7 +301,7 @@ async function checkUpdates({automatic = false} = {}) {
   }
 }
 
-/** 知页 → 启动时检查更新 */
+/** 右上角菜单 → 启动时检查更新 */
 function setAutoCheck(item) {
   settings = {...settings, autoCheckUpdates: item.checked};
   try { config.save(configFile(), settings); } catch { /* not essential */ }
@@ -318,14 +317,20 @@ function saveBounds() {
 
 function createWindow() {
   const bounds = settings.bounds || {width: 1360, height: 880};
+  // No system title bar: the pages draw their own window buttons and application menu. The
+  // application menu is still set (buildMenu) for its keyboard shortcuts, without a menu bar.
   win = new BrowserWindow({
     ...bounds, minWidth: 960, minHeight: 640, show: false, title: productName, icon: ICON,
-    backgroundColor: '#f5f7fa', autoHideMenuBar: false,
+    backgroundColor: background(), frame: false, autoHideMenuBar: true,
     webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true,
       nodeIntegration: false, spellcheck: false, devTools: !packaged},
   });
+  win.setMenuBarVisibility(false);
   if (settings.bounds && settings.bounds.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
+  for (const change of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) {
+    win.on(change, () => { if (!win.isDestroyed()) win.webContents.send('window:changed', windowState()); });
+  }
   win.on('close', event => { if (!stopped) { event.preventDefault(); requestQuit(); } });
   const contents = win.webContents;
   contents.on('will-navigate', (event, url) => {
@@ -349,15 +354,68 @@ function createWindow() {
   });
 }
 
-/** 帮助 → 新手引导: the workspace page runs the tour; the start-up screen has none. */
-function showTour() {
-  if (win && !win.isDestroyed() && policy.isAppUrl(win.webContents.getURL(), appOrigin())) {
-    win.webContents.send('desktop:show-tour');
-  }
+const windowState = () => ({maximized: Boolean(win && win.isMaximized()), fullscreen: Boolean(win && win.isFullScreen())});
+const background = () => (settings.look && settings.look.theme === 'dark' ? '#121418' : '#f6f8f8');
+
+function toggleMaximize() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isFullScreen()) win.setFullScreen(false);
+  else if (win.isMaximized()) win.unmaximize();
+  else win.maximize();
+}
+
+const reload = () => { if (win && runtime && runtime.url && !busy) win.loadURL(runtime.url + '/'); };
+const openGuide = () => shell.openExternal(`https://github.com/${REPOSITORY}/blob/main/docs/user-guide.md`);
+const openFeedback = () => shell.openExternal(`https://github.com/${REPOSITORY}/issues`);
+const openBrowser = () => runtime && runtime.url && shell.openExternal(runtime.url + '/');
+const openLogs = () => shell.openPath(path.join(dataDir(), 'logs'));
+
+function zoom(step) {
+  if (!win || win.isDestroyed()) return;
+  const contents = win.webContents;
+  contents.setZoomLevel(step ? Math.max(-3, Math.min(4, contents.getZoomLevel() + step)) : 0);
+}
+
+/** What the page's application menu can ask for, one entry per name in policy.MENU_ACTIONS. */
+const MENU = {
+  backup: () => backupData(),
+  restore: () => restoreData(),
+  'open-data': () => shell.openPath(dataDir()),
+  'change-data': () => chooseDataDir(),
+  'zoom-out': () => zoom(-0.5),
+  'zoom-reset': () => zoom(0),
+  'zoom-in': () => zoom(0.5),
+  fullscreen: () => win && !win.isDestroyed() && win.setFullScreen(!win.isFullScreen()),
+  reload,
+  restart: () => restartService(),
+  browser: openBrowser,
+  logs: openLogs,
+  guide: openGuide,
+  feedback: openFeedback,
+  updates: () => checkUpdates(),
+  'auto-update': () => { setAutoCheck({checked: !settings.autoCheckUpdates}); buildMenu(); },
+  about: () => showAbout(),
+  quit: () => requestQuit(),
+};
+
+/** Started after the reply has gone back: several of these replace the page that asked. */
+function runMenu(action) {
+  if (!policy.MENU_ACTIONS.includes(action)) throw new Error('不支持的操作。');
+  setImmediate(() => Promise.resolve(MENU[action]()).catch(error => dialog.showErrorBox('操作没有完成', error.message)));
+  return true;
+}
+
+/** The colour chosen on the workspace page, kept so the start-up screen matches next time. */
+function setLook(accent, theme) {
+  const look = policy.look(accent, theme);
+  if (!look) return false;
+  settings = {...settings, look};
+  try { config.save(configFile(), settings); } catch { /* not essential */ }
+  if (win && !win.isDestroyed()) win.setBackgroundColor(background());
+  return true;
 }
 
 function buildMenu() {
-  const reload = () => { if (win && runtime && runtime.url && !busy) win.loadURL(runtime.url + '/'); };
   const template = [
     {label: productName, submenu: [
       {label: `关于${productName}`, click: showAbout},
@@ -380,19 +438,18 @@ function buildMenu() {
     ]},
     {label: '服务', submenu: [
       {label: '重启服务', click: restartService},
-      {label: '在浏览器中打开', click: () => runtime && runtime.url && shell.openExternal(runtime.url + '/')},
+      {label: '在浏览器中打开', click: openBrowser},
       {type: 'separator'},
       {label: '备份数据…', click: backupData},
       {label: '从备份恢复…', click: restoreData},
       {type: 'separator'},
       {label: '打开数据目录', click: () => shell.openPath(dataDir())},
-      {label: '查看日志', click: () => shell.openPath(path.join(dataDir(), 'logs'))},
+      {label: '查看日志', click: openLogs},
       {label: '更换数据目录…', click: chooseDataDir},
     ]},
     {label: '帮助', submenu: [
-      {label: '使用说明', click: () => shell.openExternal(`https://github.com/${REPOSITORY}/blob/main/docs/user-guide.md`)},
-      {label: '新手引导', click: showTour},
-      {label: '问题反馈', click: () => shell.openExternal(`https://github.com/${REPOSITORY}/issues`)},
+      {label: '使用说明', click: openGuide},
+      {label: '问题反馈', click: openFeedback},
       {type: 'separator'},
       {label: `关于${productName}`, click: showAbout},
     ]},
@@ -449,9 +506,18 @@ function registerIpc() {
   handle('desktop:restart-service', ['app'], () => restartService());
   handle('desktop:progress', ['app'], value => taskbarProgress(value));
   handle('desktop:notify', ['app'], (title, body) => notifyInBackground(title, body));
+  handle('desktop:menu', ['app'], action => runMenu(action));
+  handle('desktop:menu-state', ['app'], () => ({autoCheckUpdates: settings.autoCheckUpdates}));
+  handle('desktop:appearance', ['app'], (accent, theme) => setLook(accent, theme));
+  handle('window:minimize', ['launcher', 'app'], () => win && win.minimize());
+  handle('window:toggle-maximize', ['launcher', 'app'], toggleMaximize);
+  handle('window:close', ['launcher', 'app'], () => win && win.close());
+  handle('window:state', ['launcher', 'app'], windowState);
   handle('launcher:state', ['launcher'], () => state);
   handle('launcher:retry', ['launcher'], () => (state && state.error && state.error.step === 'service' && runtime && runtime.postgres.port ? restartService() : boot()));
   handle('launcher:choose-data', ['launcher'], () => chooseDataDir());
+  handle('launcher:backup', ['launcher'], () => backupData());
+  handle('launcher:restore', ['launcher'], () => restoreData());
 }
 
 function hardenSession() {
@@ -499,7 +565,7 @@ if (!app.requestSingleInstanceLock()) {
     await forgetOldPages();
     // Set by the Linux start script or scripts/dev.mjs where the system blocks Chromium's sandbox.
     noSandbox = app.commandLine.hasSwitch('no-sandbox');
-    state = freshState('starting', '正在启动本机服务…');
+    state = freshState('starting', '正在打开…');
     createWindow();
     await win.loadFile(LAUNCHER);
     await boot();

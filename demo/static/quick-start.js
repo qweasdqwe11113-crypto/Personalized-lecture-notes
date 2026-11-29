@@ -76,7 +76,7 @@ async function openQuickStart() {
   if (quick.scope?.course_id !== courseId || quick.scope?.class_id !== classId) quickReset();
   quick.scope = null; quick.library = [];
   quickSummary();
-  if (courseId == null) { $('quick-status').textContent = '请先在页面顶部选择课程。'; return; }
+  if (courseId == null) { $('quick-status').textContent = '请先在窗口顶部选择课程。'; return; }
   $('quick-status').textContent = '正在读取知识点库…';
   try {
     const query = new URLSearchParams({course_id: courseId});

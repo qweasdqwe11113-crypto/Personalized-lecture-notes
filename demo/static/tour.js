@@ -1,32 +1,27 @@
-/* 新手引导: a short tour of the workspace. The page is dimmed except for one area, and a card beside
-   it says what that area is for (上一步 / 下一步 / 跳过 , or ← → and Esc). The tour only points;
-   it stays on the workbench and changes nothing in the workspace.
+/* 新手引导: a short tour of the window. The page is dimmed except for one area, and a card beside it
+   says what that area is for (上一步 / 下一步 / 跳过 , or ← → and Esc). The tour only points; it
+   starts on the home page and changes nothing in the workspace.
    The desktop release opens it by itself once per data folder: the server records that it was
    finished or skipped (/api/onboarding), so a changed port or another browser does not bring it
-   back. It can be opened again from the sidebar (新手引导) or the client's 帮助 menu. */
+   back. */
 (() => {
-  const nav = page => document.querySelector(`.app-nav a[data-page="${page}"]`);
-  const desktopClient = () => Boolean(window.zhiyeDesktop);
-  let settingsWereCollapsed = false;
+  const one = selector => document.querySelector(selector);
 
   const STEPS = [
     {title: '欢迎使用知页', welcome: true,
-     text: () => `花一分钟认识一下界面。可以随时跳过，之后在左侧「新手引导」${desktopClient() ? '或「帮助」菜单' : ''}里重新查看。`},
-    {target: () => document.querySelector('.app-nav'), title: '功能都在左侧',
-     text: '备课、出题、阅卷、管理学生，都从这里进入。'},
+     text: () => '花半分钟认识一下界面，随时可以跳过。'},
+    {target: () => one('.app-nav'), title: '功能都在左侧',
+     text: '首页、讲义、出题、阅卷、课程、班级和记录，都从这里进入。'},
+    {target: () => [$('side-toggle'), one('.tb-history')], title: '收起侧栏，前进后退',
+     text: '侧栏可以收成一列图标，也可以展开带文字；旁边两个箭头在看过的页面间来回。'},
     {target: () => $('context-bar'), title: '当前课程与班级',
      text: '各页面都按这里选中的课程和班级显示内容，换课、换班都在这里切换。'},
-    {target: () => nav('settings'), title: '先连接语言模型',
-     text: '讲义、出题、阅卷都要用到模型。在这里填写服务地址、模型名称和密钥，测试通过后保存，再重启服务。'},
-    {target: () => [nav('materials'), nav('profiles')], title: '准备课程和学生',
-     text: '在「课程」中建立知识点库、上传教材讲义、新建班级和备课；在「班级与画像」中添加学生、记录学习情况。'},
-    {target: () => $('settings-column'), before: expandSettings, title: '在这里生成讲义',
-     text: '选好备课和讲义对象（全班或某名学生），设置时长和讲法，再点「生成个性化讲义」。结果都保存在「生成记录」里。'},
-    {target: () => [nav('quizzes'), nav('grading')], title: '出题与阅卷',
-     text: '按讲义出配套练习；上传学生作答自动阅卷，你确认后记入学生画像。'},
-    // Only while the checklist is showing: it hides itself once every step is done.
-    {target: () => $('getting-started'), optional: true, title: '从这里开始',
-     text: '按顺序完成这几步，就能生成第一份讲义。全部完成后，清单会自动隐藏。'},
+    {target: () => one('.home-flow'), title: '备课流程',
+     text: '做到哪一步一眼可见，点任意一步就能过去。第一次用，从连接语言模型开始。'},
+    {target: () => one('.home-hero'), title: '不知道做什么时看这里',
+     text: '首页写着现在该做的下一步；在其他页面，窗口顶部也会提示。'},
+    {target: () => $('theme-button'), title: '换一种颜色',
+     text: '主题色和深浅在这里切换，设置里也可以改。'},
   ];
 
   const GAP = 14, MARGIN = 12, PAD = 6;
@@ -78,22 +73,13 @@
     return {left, top, right, bottom, width: right - left, height: bottom - top};
   }
 
-  function expandSettings() {
-    const workspace = $('workspace'), toggle = $('sidebar-toggle');
-    if (workspace?.classList.contains('settings-collapsed') && shown(toggle)) {
-      settingsWereCollapsed = true;
-      toggle.click();
-    }
-  }
-
-  /** Bring a target that scrolls with the page into view; the sidebar is fixed and never needs it. */
+  /** Bring a target that scrolls with the page into view; the frame around it never needs it. */
   function reveal(nodes) {
-    const node = nodes.find(n => !n.closest('.app-sidebar'));
+    const node = nodes.find(n => !n.closest('.sidebar, .titlebar'));
     if (!node) return;
     const box = node.getBoundingClientRect();
     if (box.top >= 16 && box.bottom <= innerHeight - 16) return;
-    const offset = box.height + 32 < innerHeight ? (innerHeight - box.height) / 2 : 24;
-    window.scrollBy({top: box.top - offset, behavior: 'instant'});
+    node.scrollIntoView({block: box.height + 32 < innerHeight ? 'center' : 'start', behavior: 'instant'});
   }
 
   let layer, hole, card, title, text, count, dots, prev, next, index = 0, frame = 0, opened = false;
@@ -114,7 +100,8 @@
     skip.type = 'button';
     skip.onclick = () => close('skipped');
     head.append(count, skip);
-    const badge = el('span', '知', 'tour-badge');
+    const badge = one('.brand .zy-logo')?.cloneNode(true) || el('span', undefined, 'zy-logo');
+    badge.classList.add('tour-badge', 'is-intro');
     badge.setAttribute('aria-hidden', 'true');
     title = el('h2', '', 'tour-title'); title.id = 'tour-title';
     text = el('p', '', 'tour-text'); text.id = 'tour-text';
@@ -144,7 +131,6 @@
     const list = visibleSteps();
     index = clamp(index, 0, list.length - 1);
     const step = list[index];
-    step.before?.();
     const nodes = targets(step);
     reveal(nodes);
     title.textContent = step.title;
@@ -200,16 +186,16 @@
   }
 
   function background(value) {
-    for (const node of document.querySelectorAll('body > .app-sidebar, body > main')) node.inert = value;
+    for (const node of document.querySelectorAll('body > .sidebar, body > .titlebar, body > main')) node.inert = value;
   }
 
-  async function onWorkbench() {
-    if (document.body.dataset.page === 'workbench') return;
+  async function onHome() {
+    if (document.body.dataset.page === 'home') return;
     const shownPage = new Promise(resolve => {
       window.addEventListener('hashchange', resolve, {once: true});
       setTimeout(resolve, 400);
     });
-    location.hash = 'workbench';
+    location.hash = 'home';
     await shownPage;
     await new Promise(resolve => requestAnimationFrame(resolve));
   }
@@ -217,10 +203,9 @@
   async function start() {
     if (opened) return;
     if (!layer) build();
-    await onWorkbench();
+    await onHome();
     opened = true;
     index = 0;
-    settingsWereCollapsed = false;
     returnFocus = document.activeElement;
     background(true);
     layer.hidden = false;
@@ -241,8 +226,7 @@
     layer.classList.remove('is-open');
     layer.hidden = true;
     background(false);
-    if (settingsWereCollapsed && !$('workspace')?.classList.contains('settings-collapsed')) $('sidebar-toggle')?.click();
-    window.scrollTo({top: 0, behavior: 'instant'});
+    $('page-home')?.scrollTo?.({top: 0});
     (returnFocus && returnFocus !== document.body && document.contains(returnFocus) ? returnFocus : $('page-title'))?.focus?.({preventScroll: true});
     api('/api/onboarding/tour', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                  body: JSON.stringify({outcome, step})}).catch(() => { /* shown again next time */ });
@@ -251,12 +235,12 @@
   async function openByItself() {
     let state;
     try { state = (await api('/api/onboarding')).tour; } catch { return; }
-    if (state.auto && !document.hidden && document.body.dataset.page === 'workbench') start();
+    // After the opening screen (boot.js) has left.
+    while (document.getElementById('splash')) await new Promise(resolve => setTimeout(resolve, 150));
+    if (state.auto && !document.hidden && document.body.dataset.page === 'home') start();
   }
 
-  $('tour-open')?.addEventListener('click', () => start());
-  window.zhiyeDesktop?.onShowTour?.(() => start());
-  // After the course and class selectors and the checklist have had their first answer.
+  // After the course and class selectors have had their first answer.
   (window.workspaceScope?.ready || Promise.resolve()).then(() => setTimeout(openByItself, 350), () => {});
   window.zhiyeTour = Object.freeze({start, place});
 })();

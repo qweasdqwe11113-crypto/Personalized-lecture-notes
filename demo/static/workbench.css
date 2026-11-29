@@ -1,0 +1,328 @@
+/* The lecture page, three columns: the course's lessons and their lectures, the lecture itself (its
+   bar, the settings it is generated from and the text), and the checks to do before it reaches
+   students. Each column scrolls on its own. Before there is a lecture the setup takes the middle.
+   Loaded after shell.css and pages.css. */
+:root { --head-h: 56px; --strip-h: 44px; --pane-w: 256px; --panel-w: 296px; --doc-w: 720px; }
+#page-workbench:not([hidden]) {
+  display: grid; grid-template-columns: var(--pane-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  gap: 0; padding: 0; overflow: hidden; position: relative;
+}
+#page-workbench > .list-pane { grid-column: 1; grid-row: 1; }
+#page-workbench > .doc { grid-column: 2; grid-row: 1; }
+.doc { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; background: var(--surface); container: doc / inline-size; }
+.doc-scroll { flex: 1; min-block-size: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block-start: 16px; }
+
+/* ---- Lesson and lecture column ---- */
+.list-pane { display: flex; flex-direction: column; min-block-size: 0; background: var(--surface-2); border-inline-end: 1px solid var(--line); }
+.pane-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 10px 20px; }
+.pane-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 6px; padding: 0 2px 0 6px; }
+.pane-title h2 { margin: 0; font-size: var(--fs-12); font-weight: 700; color: var(--fg-2); }
+.pane-title-lectures { margin-block-start: 14px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+.pane-group { margin: 6px 0 2px; padding: 0 6px; font-size: var(--fs-12); color: var(--muted); }
+.pane-list { display: flex; flex-direction: column; gap: 4px; }
+.pane-item {
+  display: flex; align-items: center; gap: 10px; inline-size: 100%; margin: 0; padding: 9px 12px;
+  border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--fg); font: inherit;
+  text-align: start; cursor: pointer; transition: background-color var(--d-1), border-color var(--d-1), translate var(--d-2) var(--ease-spring);
+}
+.pane-item:hover:not(:disabled) { background: var(--frame-hover); translate: 2px 0; }
+.pane-item:disabled { opacity: .6; cursor: default; }
+.pane-item-text { display: grid; gap: 1px; min-inline-size: 0; }
+.pane-item strong { font-size: var(--fs-13); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.pane-item-note { font-size: var(--fs-12); color: var(--muted); line-height: 1.5; }
+.pane-item[aria-current="true"] strong { font-weight: 650; color: var(--fg-strong); }
+.pane-lesson[aria-current="true"], .pane-lesson[aria-current="true"]:hover:not(:disabled) {
+  background: var(--surface); border-color: var(--line-2); box-shadow: var(--shadow-1);
+}
+.pane-lecture[aria-current="true"], .pane-lecture[aria-current="true"]:hover:not(:disabled) { background: var(--accent-soft); }
+.pane-lecture .icon { flex: none; inline-size: 16px; block-size: 16px; color: var(--muted); }
+.pane-lecture[aria-current="true"] .icon { color: var(--accent); }
+.pane-empty { margin: 4px 0; padding: 0 6px; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }
+.pane-toggle, .pane-scrim { display: none; }
+
+/* ---- Bar ---- */
+.doc-top { flex: none; position: relative; z-index: 12; background: var(--surface); }
+.doc-bar { display: flex; align-items: center; gap: 10px; min-block-size: var(--head-h); padding: 0 16px 0 24px; border-block-end: 1px solid var(--line); }
+.doc-title { flex: 0 1 auto; min-inline-size: 0; margin: 0; overflow: hidden; font-size: 15px; font-weight: 700; color: var(--fg-strong); white-space: nowrap; text-overflow: ellipsis; }
+.status-chip { flex: none; padding: 1px 10px; border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-12); font-weight: 500; white-space: nowrap; }
+.status-chip[data-status="reviewed"] { background: var(--ok-soft); color: var(--ok); }
+.doc-tabs { display: inline-flex; flex: none; gap: 2px; margin-inline-start: 12px; padding: 3px; border-radius: 10px; background: var(--gray-100); }
+.doc-tabs button {
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 28px; padding: 0 14px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--fg-2); font: inherit; font-size: var(--fs-13); white-space: nowrap; cursor: pointer;
+}
+.doc-tabs button[aria-selected="true"] { background: var(--raised); color: var(--fg-strong); font-weight: 600; box-shadow: var(--shadow-1); }
+.doc-tabs.has-indicator > button[aria-selected="true"] { background: transparent; box-shadow: none; }
+.doc-tabs > .tab-indicator { border-radius: 7px; }
+.tab-count { min-inline-size: 16px; padding: 0 5px; border-radius: var(--r-pill); background: var(--gray-200); color: var(--fg-2); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+.tab-count:empty { display: none; }
+.doc-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-inline-start: auto; }
+.doc-actions > :is(.primary, .secondary) { inline-size: auto; min-height: 34px; margin: 0; padding-block: 5px; white-space: nowrap; }
+.icon-button {
+  display: inline-grid; flex: none; place-items: center; inline-size: 34px; min-inline-size: 34px; block-size: 34px; min-height: 34px;
+  margin: 0; padding: 0; border: 1px solid transparent; border-radius: var(--r-2); background: transparent; color: var(--fg-2); cursor: pointer;
+}
+.icon-button:hover:not(:disabled) { background: var(--gray-100); color: var(--fg-strong); }
+.icon-button > .icon { inline-size: 18px; block-size: 18px; }
+.doc-actions > .secondary.icon-button { inline-size: 34px; padding: 0; }
+.doc-actions .delete-entry { color: var(--warn); }
+#toc-slot { display: contents; }
+#toc-slot .toc-toggle-btn {
+  position: static; display: inline-grid; place-items: center; inline-size: 34px; block-size: 34px; min-block-size: 0;
+  border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface); color: var(--fg-2); box-shadow: none;
+}
+#toc-slot .toc-toggle-btn:hover { background: var(--gray-50); color: var(--accent); transform: none; }
+#toc-slot .toc-toggle-btn.hidden { display: none; }
+#toc-slot .toc-toggle-btn .icon { inline-size: 18px; block-size: 18px; }
+.handoff-toggle { display: none !important; }
+
+/* ---- 按这些设置生成 ---- */
+.settings-strip { display: flex; align-items: center; gap: 10px; min-block-size: var(--strip-h); padding: 6px 16px 6px 24px; border-block-end: 1px solid var(--line); background: var(--surface-2); }
+.strip-label { flex: none; font-size: var(--fs-12); color: var(--muted); }
+.strip-pills { display: flex; flex: 1; gap: 8px; min-inline-size: 0; overflow-x: auto; scrollbar-width: none; }
+.pill { flex: none; padding: 2px 11px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface); color: var(--fg); font-size: var(--fs-12); white-space: nowrap; }
+.pill-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
+.settings-strip .text-button { flex: none; }
+
+/* ---- What shows when ---- */
+#page-workbench:not(:has(#lecture:not([hidden]))) :is(.settings-strip, .doc-tabs, #export-menu-button, #review-menu-button, #regenerate, #toc-slot, .handoff) { display: none; }
+#page-workbench .workspace { display: block; }
+#page-workbench .result-column { display: block; min-inline-size: 0; }
+#page-workbench:not([data-tab="lecture"]) :is(#result-paper, #quality-panel) { display: none; }
+.outputs { display: none; }
+#page-workbench[data-tab="quiz"]:has(#lecture:not([hidden])) #panel-quiz,
+#page-workbench[data-tab="slides"]:has(#lecture:not([hidden])) #panel-slides { display: block; animation: fade-in var(--d-2) var(--ease-out) both; }
+#page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr) var(--panel-w); }
+#page-workbench > .handoff { grid-column: 3; grid-row: 1; }
+
+/* ---- Before a lecture: the setup in the middle ---- */
+#page-workbench:has(#empty:not([hidden])) .doc { background: var(--bg); }
+#page-workbench:has(#empty:not([hidden])) .doc-top { display: none; }
+/* Centred in what is there: no scrolling at the usual window size, no gap under a short form. */
+#page-workbench:has(#empty:not([hidden])) .doc-scroll { display: flex; flex-direction: column; }
+#page-workbench:has(#empty:not([hidden])) .doc-scroll > .workspace { flex: none; inline-size: 100%; margin-block: auto; }
+#page-workbench:has(#empty:not([hidden])) .result-column { max-inline-size: 860px; margin: 0 auto; padding: 14px 24px 18px; }
+#page-workbench:has(#empty:not([hidden])) #result-paper { border: 0; background: transparent; box-shadow: none; }
+#page-workbench .composer-head { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; min-block-size: 0; margin: 0; padding: 0 2px 12px; background: transparent; text-align: start; }
+#page-workbench .composer-head[hidden] { display: none; }
+.composer-head .zy-logo { --size: 56px; }
+.composer-head > div { min-inline-size: 0; }
+#page-workbench .empty h2 { margin: 0 0 4px; font-size: var(--fs-22); font-weight: 750; color: var(--fg-strong); }
+#page-workbench .empty p { margin: 0; font-size: var(--fs-13); line-height: 1.7; color: var(--muted); }
+.composer-head .mini-steps { margin-block-start: 6px; margin-inline-start: -5px; }
+.need-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--warn-line); border-radius: var(--r-3); background: var(--warn-soft); animation: rise-in var(--d-3) var(--ease-out) both; }
+.need-card > .icon { flex: none; inline-size: 20px; block-size: 20px; color: var(--warn); }
+.need-card > div { flex: 1 1 260px; }
+.need-card strong { font-size: var(--fs-14); color: var(--fg-strong); }
+.need-card p { margin: 2px 0 0 !important; font-size: var(--fs-12); line-height: 1.6; color: var(--fg-2); }
+.need-card .primary { inline-size: auto; min-height: 34px; margin: 0; padding-block: 4px; }
+.progress-line { max-inline-size: var(--doc-w); margin: 0 auto; padding: 14px 40px 0; font-size: var(--fs-13); color: var(--muted); }
+.progress-line:empty, #result-paper:has(#lecture:not([hidden])) .progress-line { display: none; }
+
+/* ---- While it is being written ---- */
+.loading-head { display: flex; align-items: center; gap: 16px; margin-block-end: 22px; }
+.loading-head .zy-logo { --size: 56px; }
+.loading-head > div { display: grid; gap: 2px; }
+.loading-head strong { font-size: var(--fs-16); color: var(--fg-strong); }
+.loading-head span { font-size: var(--fs-13); color: var(--muted); }
+.live-head .zy-logo { --size: 32px; }
+
+/* ---- The lecture ---- */
+#page-workbench #result-paper { --paper-padding: 40px; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#page-workbench .lecture-meta { max-inline-size: var(--doc-w); margin: 0 auto; padding: 30px var(--paper-padding) 0; font-size: var(--fs-12); color: var(--muted); }
+#page-workbench #result-paper .lecture { max-inline-size: var(--doc-w); margin: 0 auto; padding: 6px var(--paper-padding) 44px; font-size: 15px; line-height: 1.9; }
+#page-workbench .lecture h1 { margin: 2px 0 20px; font-size: var(--fs-28); line-height: 1.45; color: var(--fg-strong); }
+#page-workbench .lecture h2 { margin: 30px 0 10px; padding: 0; border: 0; font-size: 17px; line-height: 1.6; color: var(--fg-strong); }
+#page-workbench .lecture h3 { margin: 22px 0 8px; font-size: 15px; color: var(--fg-strong); }
+#page-workbench .lecture :is(h1, h2, h3, h4, [data-plan-id]) { scroll-margin-block-start: 16px; }
+#page-workbench .lecture :is(.math-line, .math-display) { border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface-2); }
+#page-workbench .lecture .math-line { padding: 10px 16px; font-size: inherit; }
+#page-workbench :is(.gen-steps, .live-sections) { max-inline-size: calc(var(--doc-w) - 80px); margin-inline: auto; }
+#page-workbench :is(.live-head, .live-note, .loading-paper) { max-inline-size: var(--doc-w); margin-inline: auto; }
+#page-workbench .review-note { max-inline-size: calc(var(--doc-w) - 80px); margin: 0 auto 24px; }
+#page-workbench .quality-jump { inline-size: calc(100% - 80px); max-inline-size: calc(var(--doc-w) - 80px); margin: 12px auto 0; }
+#page-workbench #quality-panel { inline-size: calc(100% - 48px); max-inline-size: calc(var(--doc-w) - 80px); margin: 0 auto 48px; padding: 18px 20px; scroll-margin-block-start: 16px; }
+#page-workbench #quality-panel .section-heading { margin-block-end: 4px; }
+#page-workbench #quality-panel h3 { margin-block-start: 16px; font-size: var(--fs-14); }
+
+/* ---- 配套练习 / 授课课件 ---- */
+.outputs { max-inline-size: var(--doc-w); margin: 0 auto; padding: 28px 40px 48px; }
+.outputs-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 24px; margin-block-end: 14px; }
+.outputs-head h2 { margin: 0; font-size: var(--fs-18); color: var(--fg-strong); }
+.outputs-head h3 { margin: 0; font-size: 15px; color: var(--fg-strong); }
+.outputs-head .helper { margin: 4px 0 0; }
+.outputs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.outputs-actions :is(.primary, .secondary) { inline-size: auto; margin: 0; }
+.outputs-actions .secondary:not(:disabled) { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.outputs-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.output-row {
+  display: flex; align-items: center; gap: 12px; inline-size: 100%; padding: 11px 14px; border: 1px solid var(--line);
+  border-radius: var(--r-3); background: var(--surface); color: var(--fg); font: inherit; text-align: start; cursor: pointer;
+  transition: border-color var(--d-1), background-color var(--d-1);
+}
+.output-row:hover { border-color: var(--line-2); background: var(--surface-2); }
+.output-row > .icon:first-child { inline-size: 18px; block-size: 18px; color: var(--accent); }
+.output-text { display: grid; flex: 1; gap: 2px; min-inline-size: 0; }
+.output-text strong { font-size: var(--fs-14); font-weight: 600; }
+.output-note { font-size: var(--fs-12); color: var(--muted); }
+.output-go { inline-size: 16px; block-size: 16px; color: var(--gray-400); }
+.outputs-empty { padding: 18px; border: 1px dashed var(--line-2); border-radius: var(--r-3); font-size: var(--fs-13); color: var(--muted); text-align: center; }
+.outputs-package { align-items: center; margin-block-start: 28px; padding-block-start: 18px; border-block-start: 1px solid var(--line); }
+.outputs-package .secondary { margin: 0; }
+
+/* ---- 生成设置: in the middle before a lecture, a drawer over it afterwards ---- */
+#page-workbench #settings-column { display: none; }
+#page-workbench:has(#empty:not([hidden])) #settings-column { display: block; animation: rise-in var(--d-3) var(--ease-out) 120ms both; }
+#page-workbench .drawer-head { display: none; }
+#settings-column .panel.setup { padding: 0; border: 0; background: transparent; box-shadow: none; }
+#page-workbench:not(.settings-open):has(#empty:not([hidden])) #settings-column .panel.setup { padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-2); }
+/* A course with no lesson yet has nothing to set up: the note above says what to do first. */
+#page-workbench[data-no-lesson]:has(#empty:not([hidden])):has(#composer-need:not([hidden])) #settings-column { display: none; }
+#page-workbench.settings-open #settings-column {
+  position: fixed; inset: var(--top-h) 0 0 auto; z-index: 40; display: block; inline-size: min(440px, 100%); max-inline-size: none;
+  margin: 0; padding: 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface);
+  border-inline-start: 1px solid var(--line); box-shadow: var(--shadow-3); animation: drawer-in var(--d-3) var(--ease-out);
+}
+#page-workbench.settings-open .drawer-head {
+  position: sticky; inset-block-start: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between;
+  margin: 0 -20px 14px; padding: 10px 10px 10px 20px; border-block-end: 1px solid var(--line); background: var(--surface);
+}
+.drawer-head h2 { margin: 0; font-size: var(--fs-16); }
+@keyframes drawer-in { from { opacity: .4; transform: translateX(24px); } }
+#generate-form { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#generate-form .setup-field label { margin-block-end: 5px; font-size: var(--fs-13); font-weight: 600; }
+#generate-form textarea { min-height: 54px; }
+#generate-form .lesson-setting-links { gap: 8px; }
+#generate-form .lesson-setting-link { min-height: 48px; gap: 8px; padding: 6px 10px 6px 12px; background: var(--surface); }
+#generate-form .lesson-setting-link > span:first-child { gap: 0; }
+#generate-form .primary { justify-content: center; margin: 0; }
+#generate-form .batch-open { justify-self: center; inline-size: auto; min-height: 30px; margin: -4px 0 0; padding: 2px 12px; border: 0; background: transparent; color: var(--accent); }
+/* Who and which lesson are named by the choice itself; the long notes stay to one or two lines. */
+#generate-form :is(#student-profile, #task-level) { margin: 4px 0 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--fs-12); line-height: 1.6; }
+#task-level:empty, #student-profile:empty { display: none; }
+@container doc (min-width: 620px) {
+  #page-workbench:not(.settings-open) #generate-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+  #page-workbench:not(.settings-open) #generate-form > :not(.setup-field) { grid-column: 1 / -1; }
+  #page-workbench:not(.settings-open) #generate-form > .setup-goal { grid-column: span 1; grid-row: auto; }
+  #page-workbench:not(.settings-open) #generate-form .lesson-setting-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* The smallest window the client allows (960×640): the head shrinks to one line so 生成讲义 stays in view. */
+@media (max-height: 700px) {
+  #page-workbench:has(#empty:not([hidden])) .result-column { padding-block: 4px 8px; }
+  #page-workbench .composer-head { gap: 12px; padding-block-end: 8px; }
+  .composer-head .zy-logo { --size: 36px; }
+  #page-workbench .composer-head p, .composer-head .mini-steps { display: none; }
+  #page-workbench .composer-head h2 { margin: 0; font-size: var(--fs-18); }
+  #page-workbench:not(.settings-open):has(#empty:not([hidden])) #settings-column .panel.setup { padding: 10px 16px; }
+  #page-workbench:not(.settings-open) #generate-form { gap: 8px 14px; }
+  #page-workbench:not(.settings-open) #generate-form .lesson-setting-link { min-height: 40px; padding-block: 2px; }
+  #page-workbench:not(.settings-open) #generate-form #student-profile { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
+/* ---- 交给学生前 ---- */
+.handoff {
+  display: flex; flex-direction: column; gap: 0; min-block-size: 0; padding: 18px 18px 14px; overflow-y: auto; overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--line); background: var(--surface-2);
+}
+.handoff > * { flex: none; }
+.handoff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.handoff-head h2 { margin: 0; font-size: var(--fs-14); font-weight: 700; color: var(--fg-strong); }
+#close-handoff { display: none; }
+.handoff-intro { margin: 3px 0 10px; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }
+.handoff-checks { margin: 0; padding: 0; list-style: none; }
+.handoff-checks > .helper { padding: 10px 0; border-block-start: 1px solid var(--line); }
+.handoff-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 0; border-block-start: 1px solid var(--line); }
+.handoff-mark { display: grid; place-items: center; inline-size: 16px; block-size: 16px; margin-block-start: 2px; }
+.handoff-mark .icon { inline-size: 16px; block-size: 16px; }
+.handoff-item[data-state="todo"] .handoff-mark { inline-size: 14px; block-size: 14px; margin: 3px 1px 0; border: 1.5px solid var(--gray-400); border-radius: 50%; }
+.handoff-item[data-state="ok"] .handoff-mark { color: var(--ok); }
+.handoff-item[data-state="warn"] .handoff-mark { color: var(--warn); }
+.handoff-text strong { display: block; font-size: var(--fs-13); font-weight: 650; line-height: 1.5; color: var(--fg-strong); }
+.handoff-text p { margin: 2px 0 0; overflow-wrap: anywhere; font-size: var(--fs-12); line-height: 1.6; color: var(--fg-2); }
+.handoff-locate { min-block-size: 22px; padding: 0 4px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-12); white-space: nowrap; cursor: pointer; }
+.handoff-locate:hover { background: var(--accent-softer); }
+.handoff .handoff-review { inline-size: 100%; margin: 4px 0 0; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.handoff .handoff-review:disabled { border-color: var(--line); color: var(--gray-400); }
+.handoff .result-plan { margin: 14px 0 0; padding: 0; background: transparent; font-size: var(--fs-12); }
+.handoff .result-plan summary { color: var(--fg-2); }
+.handoff .plan-item .secondary { min-height: 30px; font-size: var(--fs-12); }
+.handoff .version-controls { margin-block-start: 14px; padding: 0; border: 0; }
+.handoff .version-controls select { inline-size: 100%; }
+.handoff .version-controls .helper { margin: 6px 0 0; font-size: var(--fs-12); }
+.handoff-foot { margin-block-start: auto; padding-block-start: 18px; }
+.handoff-foot > :is(.helper, .input-trace-note) { margin: 0 0 4px; font-size: var(--fs-12); line-height: 1.6; color: var(--muted); }
+.handoff-foot .link-button { text-decoration: none; }
+.handoff-foot .link-button:hover:not(:disabled) { text-decoration: underline; }
+.handoff-foot .link-button:disabled { color: var(--gray-400); cursor: default; }
+
+/* ---- Narrower windows: the checks, then the lesson column, slide over the lecture ---- */
+@media (max-width: 1319px) {
+  #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr); }
+  #page-workbench:has(#lecture:not([hidden])) .handoff-toggle { display: inline-flex !important; }
+  #page-workbench > .handoff { display: none; }
+  #page-workbench.handoff-open:has(#lecture:not([hidden])) > .handoff {
+    position: fixed; inset: var(--top-h) 0 0 auto; z-index: 40; display: flex; inline-size: min(340px, 100%);
+    background: var(--surface); box-shadow: var(--shadow-3); animation: drawer-in var(--d-3) var(--ease-out);
+  }
+  #close-handoff { display: inline-grid; margin: -6px -8px -6px 0; }
+}
+@media (min-width: 1320px) {
+  #page-workbench :is(.review-note, .quality-jump) { display: none; }
+}
+@media (max-width: 1099px) {
+  #page-workbench:not([hidden]), #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #page-workbench > .doc { grid-column: 1; }
+  #page-workbench .pane-toggle { display: inline-grid; }
+  #page-workbench:has(#empty:not([hidden])) .doc-top { display: block; }
+  #page-workbench:has(#empty:not([hidden])) .doc-bar > :not(.pane-toggle) { display: none; }
+  #page-workbench:has(#empty:not([hidden])) .doc-bar { min-block-size: 46px; background: var(--bg); border: 0; padding-inline-start: 12px; }
+  #page-workbench > .list-pane { display: none; position: absolute; inset: 0 auto 0 0; z-index: 35; inline-size: min(290px, 100%); box-shadow: var(--shadow-3); }
+  .pane-open #page-workbench > .list-pane { display: flex; animation: pane-in var(--d-2) var(--ease-out); }
+  .pane-open #page-workbench > .pane-scrim { display: block; position: absolute; inset: 0; z-index: 34; padding: 0; border: 0; background: var(--scrim); cursor: default; }
+}
+@keyframes pane-in { from { opacity: .4; transform: translateX(-16px); } }
+
+/* The bar gives up words before it wraps: icons first, then the tabs take a line of their own. */
+@container doc (max-width: 860px) {
+  .doc-bar { padding-inline: 16px 12px; gap: 8px; }
+  .doc-actions > :is(#regenerate, .handoff-toggle) { inline-size: 34px; padding: 0; overflow: hidden; font-size: 0; gap: 0; }
+  .doc-tabs { margin-inline-start: 4px; }
+  .doc-tabs button { padding-inline: 10px; }
+  .settings-strip { padding-inline: 16px 12px; }
+  .strip-label { display: none; }
+}
+@container doc (max-width: 640px) {
+  .doc-bar { flex-wrap: wrap; padding-block: 8px; }
+  .doc-tabs { order: 5; flex-basis: 100%; margin: 0; }
+  .doc-tabs button { flex: 1; justify-content: center; }
+  .status-chip { display: none; }
+}
+
+@media (max-width: 760px) {
+  #page-workbench:has(#empty:not([hidden])) .result-column { padding: 14px 12px 20px; }
+  .composer-head .zy-logo { --size: 48px; }
+  .composer-head .mini-steps { display: none; }
+  #page-workbench .progress-line { padding-inline: 18px; }
+  #page-workbench #result-paper { --paper-padding: 18px; }
+  .outputs { padding: 20px 16px 40px; }
+  #page-workbench #quality-panel { inline-size: calc(100% - 24px); }
+  #page-workbench .quality-jump { inline-size: calc(100% - 36px); }
+}
+@media (max-width: 700px) {
+  #page-workbench:not([hidden]) { display: block; overflow: visible; }
+  .doc-scroll { overflow: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #page-workbench.settings-open #settings-column, #page-workbench.handoff-open > .handoff, .need-card, .pane-open #page-workbench > .list-pane { animation: none; }
+  #page-workbench:has(#empty:not([hidden])) #settings-column { animation: none; }
+  .pane-item { transition: none; }
+}
+
+@media print {
+  .doc-top, .list-pane, .pane-scrim, .handoff, .outputs, .progress-line, #page-workbench #settings-column { display: none !important; }
+  #page-workbench:not([hidden]) { display: block; overflow: visible; }
+  .doc, .doc-scroll { display: block; overflow: visible; }
+  #page-workbench #result-paper .lecture { max-inline-size: none; padding: 0; }
+}

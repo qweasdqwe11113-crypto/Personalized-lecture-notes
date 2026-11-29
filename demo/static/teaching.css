@@ -4,7 +4,7 @@
 .teaching-grid > div { min-width: 0; }
 .teaching-grid label { display: block; font-size: var(--fs-12); font-weight: 600; margin-bottom: 7px; }
 .teaching-grid input { width: 100%; box-sizing: border-box; background: var(--gray-25); border: 1px solid var(--gray-200); border-radius: var(--r-1); padding: 11px 12px; font: inherit; font-size: var(--fs-13); color: inherit; }
-.teaching-grid input:focus-visible { outline: 3px solid var(--blue-200); outline-offset: 2px; }
+.teaching-grid input:focus-visible { outline: 3px solid var(--brand-200); outline-offset: 2px; }
 .teaching-wide { grid-column: 1 / -1; }
 .section-save-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .teaching-advanced { border-top: 1px solid var(--line, var(--gray-200)); padding-top: 14px; }

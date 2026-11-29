@@ -36,11 +36,14 @@
       $('retry').disabled = false;
     }
     const info = state.info || {};
+    // The colour chosen on the workspace page last time; before that, the system's light or dark.
+    const look = info.look || {accent: 'teal', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'};
+    document.documentElement.dataset.accent = look.accent;
+    document.documentElement.dataset.theme = look.theme;
     document.title = info.productName || '知页';
     $('product').textContent = info.productName || '知页';
     $('version').textContent = info.version ? `版本 ${info.version}` : '';
     $('data-dir').textContent = info.dataDir ? `数据目录 ${info.dataDir}` : '';
-    $('data-dir').title = info.dataDir || '';
   }
 
   const act = (id, work) => $(id).addEventListener('click', async () => {
@@ -51,10 +54,21 @@
   act('open-logs', () => desktop.openLogs());
   act('open-data', () => desktop.openDataDir());
   act('choose-data', () => desktop.chooseDataDir());
+  act('backup', () => desktop.backup());
+  act('restore', () => desktop.restore());
 
   if (!desktop) {
     draw({phase: 'failed', lead: '无法连接客户端', steps: [], error: {title: '页面没有在知页客户端中打开', message: '请通过知页程序启动。'}});
     return;
+  }
+  if (desktop.window) {
+    $('window-controls').hidden = false;
+    const drawWindow = windowState => document.body.classList.toggle('maximized', Boolean(windowState?.maximized));
+    $('win-minimize').addEventListener('click', () => desktop.window.minimize());
+    $('win-maximize').addEventListener('click', () => desktop.window.toggleMaximize());
+    $('win-close').addEventListener('click', () => desktop.window.close());
+    desktop.window.onState(drawWindow);
+    desktop.window.state().then(drawWindow);
   }
   desktop.onState(draw);
   desktop.state().then(draw);

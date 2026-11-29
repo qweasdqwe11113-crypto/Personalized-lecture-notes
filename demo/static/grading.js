@@ -117,7 +117,7 @@
     const data = await api('/api/quizzes');
     select.replaceChildren(el('option', '请选择题组'));select.firstChild.value = '';
     for (const q of data.quizzes.filter(q => q.status === 'succeeded')) {
-      const option = el('option', `${q.title} · ${q.options.count} 题${q.lecture_id ? ' · 配套讲义 #' + q.lecture_id : ''} · ${new Date(q.created_at).toLocaleString('zh-CN')}`);
+      const option = el('option', `${q.title} · ${q.options.count} 题${q.lecture_id ? ' · 讲义配套题' : ''} · ${new Date(q.created_at).toLocaleString('zh-CN')}`);
       option.value = q.id; select.append(option);
     }
     if (Array.from(select.options).some(o => o.value === selected)) select.value = selected;

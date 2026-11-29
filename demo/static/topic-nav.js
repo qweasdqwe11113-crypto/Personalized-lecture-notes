@@ -20,7 +20,8 @@
     toggle.title = '查看目录';
     toggle.setAttribute('aria-label', '查看目录');
     toggle.onclick = () => toggleSidebar(true);
-    document.body.appendChild(toggle);
+    // In the lecture's bar (the body is the window's grid and takes nothing more).
+    (document.getElementById('toc-slot') || document.body).appendChild(toggle);
 
     // 遮罩
     const overlay = document.createElement('div');

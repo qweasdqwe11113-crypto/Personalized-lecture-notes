@@ -36,7 +36,7 @@ def chapters(points):
 def scope(conn, data):
     course_id, class_id = data.get('course_id'), data.get('class_id')
     if type(course_id) is not int:
-        raise CatalogError('请先在页面顶部选择课程。')
+        raise CatalogError('请先在窗口顶部选择课程。')
     if not conn.execute('SELECT 1 FROM courses WHERE id=%s', (course_id,)).fetchone():
         raise CatalogError('课程不存在，请刷新后重试。', 404)
     if class_id is not None and (type(class_id) is not int or not conn.execute(

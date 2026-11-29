@@ -25,8 +25,10 @@ const put = (box, nodes) => (window.ui?.morph || ((b, n) => b.replaceChildren(..
 let source = null, parts = new Map(), order = [], timer = 0, shown = false, mode = 'designed-v1', stage = 0;
 const text = () => order.map(key => parts.get(key)?.text || '').filter(Boolean).join('\n\n');
 // Following stops once the teacher scrolls up from the end of the preview, and resumes at the end.
+const scroller = () => $('doc-scroll');
+const pageBottom = () => scroller()?.getBoundingClientRect().bottom || window.innerHeight;
 function following() {
-  return $('live-preview').getBoundingClientRect().bottom <= window.innerHeight + 80;
+  return $('live-preview').getBoundingClientRect().bottom <= pageBottom() + 80;
 }
 function drawSteps() {
   const names = MODES[mode] || MODES['designed-v1'];
@@ -69,8 +71,8 @@ function draw() {
   }));
   $('live-sections').hidden = !named.length;
   drawSteps();
-  const overflow = $('live-preview').getBoundingClientRect().bottom - window.innerHeight + 24;
-  if (follow && overflow > 0) window.scrollBy(0, overflow);
+  const overflow = $('live-preview').getBoundingClientRect().bottom - pageBottom() + 24;
+  if (follow && overflow > 0) (scroller() || window).scrollBy(0, overflow);
 }
 function stop() {
   if (source) { source.close(); source = null; }

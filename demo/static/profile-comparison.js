@@ -116,7 +116,7 @@
       if (token !== session || !dialog.open || id !== lectureId) return;
       data = result;
       $('profile-comparison-title').textContent = `${data.current_student.name} · 生成时与当前画像`;
-      $('profile-comparison-status').textContent = `讲义 #${id} · 生成于 ${date(data.generated_at)} · 当前读取于 ${date(data.compared_at)}`;
+      $('profile-comparison-status').textContent = `生成于 ${date(data.generated_at)} · 当前读取于 ${date(data.compared_at)}`;
       $('profile-comparison-note').textContent = `${data.topic}\n共同目标：${data.goal}\n`
         + (data.personalization_mode === 'none' ? '无画像模式：生成时没有使用下列学生的画像，当前画像仅供教师查看。'
           : '左侧来自这份讲义保存的生成输入；右侧为本次读取的当前画像。刷新后可看到最新确认。');

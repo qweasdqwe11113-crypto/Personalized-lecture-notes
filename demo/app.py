@@ -334,6 +334,25 @@ def bootstrap():
                    embed_model=EMBEDDER.model)
 
 
+@app.get('/api/lectures')
+def lecture_index():
+    """Saved lectures for the workbench list, newest first: the lesson each belongs to, for whom,
+    and the state of its latest teacher revision."""
+    with db() as conn:
+        rows = conn.execute('''SELECT l.id,COALESCE(s.name,c.name||'（全班）') AS name,l.student_id,l.class_id,
+                l.created_at,COALESCE(run.topic_key,l.context->'topic'->>'key') AS topic_key,
+                l.context->>'personalization_mode' AS mode,COALESCE(rev.status,'unreviewed') AS status
+            FROM lectures l
+            LEFT JOIN students s ON s.id=l.student_id
+            LEFT JOIN classes c ON c.id=l.class_id
+            LEFT JOIN LATERAL (SELECT topic_key FROM generation_runs WHERE lecture_id=l.id
+                AND NOT (context ? 'section_edit') AND NOT (context ? 'ppt_export') ORDER BY id LIMIT 1) run ON true
+            LEFT JOIN LATERAL (SELECT status FROM lecture_revisions WHERE lecture_id=l.id
+                ORDER BY revision_number DESC LIMIT 1) rev ON true
+            ORDER BY l.id DESC LIMIT 500''').fetchall()
+    return jsonify(lectures=rows)
+
+
 @app.get('/api/context')
 def context():
     student_id = request.args.get('student_id', type=int)

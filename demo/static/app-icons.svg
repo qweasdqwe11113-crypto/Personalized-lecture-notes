@@ -1,0 +1,19 @@
+<!-- 知页's own icons (24 x 24, 2px line), drawn for the parts the Lucide sprite does not cover. The
+     stroke settings live in CSS (.icon in theme.css). -->
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="house" viewBox="0 0 24 24"><path d="M3.8 11 12 4.2 20.2 11"/><path d="M5.8 9.8V19a1 1 0 0 0 1 1h10.4a1 1 0 0 0 1-1V9.8"/><path d="M9.8 20v-4.6a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1V20"/></symbol>
+<symbol id="palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.8 1.9-1.7 0-1.2-1.2-1.6-1.2-2.7 0-.9.8-1.6 1.8-1.6h2.2a3.8 3.8 0 0 0 3.8-3.8c0-4-3.8-7.2-8.5-7.2Z"/><path d="M7.7 11h.01M10.4 7.7h.01M14.8 7.7h.01"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h9"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8"/></symbol>
+<symbol id="slides" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M12 16v3.5M8.5 19.5h7"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5.5 20.5V4.5"/><path d="M5.5 5h12l-2.6 4 2.6 4h-12"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v5h-5"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h3.8l2.2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="external" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v3.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2H10"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+<symbol id="power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></symbol>
+<symbol id="archive" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4.2" rx="1.2"/><path d="M5.2 8.7V18a1.6 1.6 0 0 0 1.6 1.6h10.4a1.6 1.6 0 0 0 1.6-1.6V8.7M10 12.6h4"/></symbol>
+<symbol id="restore" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v5h5"/><path d="M12 8.5V12l2.5 2"/></symbol>
+<symbol id="message" viewBox="0 0 24 24"><path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7L6 20v-3.5a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M19.5 15v4.5H15M4.5 15v4.5H9"/></symbol>
+</svg>

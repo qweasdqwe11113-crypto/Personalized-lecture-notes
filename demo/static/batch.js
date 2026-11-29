@@ -50,7 +50,7 @@ function drawStatus() {
     const row = el('div', undefined, 'batch-row batch-' + (job.error ? 'failed' : job.status));
     row.append(el('strong', job.name), el('span', job.error ? '未提交' : labels[job.status] || job.status, 'batch-state'));
     if (job.lecture_id) {
-      const open = el('button', '打开讲义 #' + job.lecture_id, 'secondary'); open.type = 'button';
+      const open = el('button', '打开讲义', 'secondary'); open.type = 'button';
       open.onclick = async () => {
         if (busy) return;
         try { const row = await api('/api/lectures/' + job.lecture_id); $('batch-dialog').close(); restoreLectureSettings(row); showResult(row); }

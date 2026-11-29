@@ -26,7 +26,7 @@ function openCitationSource(id,lineNumber){
  $('source-title').textContent='核查来源 ['+id+']';$('source-content').replaceChildren();
  $('source-review-actions').hidden=!material&&!visual;
  $('source-dialog').dataset.sourceId=id;$('source-dialog').dataset.sourceLine=Number.isInteger(lineNumber)?lineNumber:-1;
- $('source-status').textContent=`讲义 #${lastResult.id} / ${lastResult.revision_number?'R'+lastResult.revision_number:'原稿'} 的材料快照；编号有效不代表支持对应结论。`;
+ $('source-status').textContent=`${lastResult.revision_number?'R'+lastResult.revision_number:'原稿'} 的材料快照；编号有效不代表支持对应结论。`;
  if(material){$('source-content').append(el('h3',material.title),el('p',material.content,'source-excerpt'),el('p',material.source_title+' · '+material.section,'helper'));
   if(material.selection)$('source-content').append(el('p',`本次为原文节选；原文 ${material.selection.original_characters} 字符，原文位置（从0开始，不含末位）：${JSON.stringify(material.selection.ranges)}；SHA-256 ${material.selection.content_sha256}`,'helper'));
   const url=sourceHref(material.source_url);

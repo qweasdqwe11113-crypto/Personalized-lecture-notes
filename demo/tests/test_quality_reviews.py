@@ -92,6 +92,18 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
         with self.fixture_db() as c:
             self.assertEqual(before,c.execute('SELECT * FROM lectures WHERE id=%s',(self.lecture_id,)).fetchone())
 
+    def test_lecture_list_gives_each_lecture_its_lesson_and_latest_review_state(self):
+        row = self.client.get('/api/lectures').get_json()['lectures'][0]
+        self.assertEqual((row['id'], row['topic_key'], row['student_id'], row['status']),
+                         (self.lecture_id, 'linear', 2, 'unreviewed'))
+        self.assertTrue(row['name'] and row['created_at'])
+        self.assertEqual(row['mode'], 'profile')
+        self.assertEqual(self.post_revision().status_code, 201)
+        self.assertEqual(self.post_revision(self.revision(base_revision=1, status='needs_revision',
+                                                          content='# 教师修订二\n另一处修改 [M3]')).status_code, 201)
+        rows = self.client.get('/api/lectures').get_json()['lectures']
+        self.assertEqual([(r['id'], r['status']) for r in rows], [(self.lecture_id, 'needs_revision')])
+
     def test_scope_api_uses_custom_goal_and_topic_materials(self):
         response=self.client.get('/api/context',query_string={'student_id':2,'topic':'basic','goal':'解释移项和贝叶斯公式。'})
         self.assertEqual(response.status_code,200)

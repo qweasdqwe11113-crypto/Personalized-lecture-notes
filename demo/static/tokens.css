@@ -1,69 +1,76 @@
 /* Design tokens, loaded before every other stylesheet. Other files refer to these names, so a
-   change here moves the whole interface. Colours come from the brand blue #365bd6 (blue-500);
-   the greys carry a trace of its hue. Sizes follow one scale: 7 font sizes, 3 radii, 3 shadows,
-   3 durations. */
+   change here moves the whole interface. One colour, --base, is chosen by the teacher (界面配色);
+   the brand ramp and the tinted surfaces are mixed from it. Sizes follow one scale: 7 font sizes,
+   3 radii, 3 shadows, 3 durations. */
 :root {
-  /* Brand blue */
-  --blue-50: #f3f7ff;
-  --blue-100: #e5edff;
-  --blue-200: #cddcfe;
-  --blue-300: #a1bcff;
-  --blue-400: #658df9;
-  --blue-500: #365bd6;
-  --blue-600: #2b4bbe;
-  --blue-700: #203b9f;
-  --blue-800: #162b7a;
-  --blue-900: #0d1d57;
+  /* The ramp is mixed from the chosen colour (theme-init.js sets data-accent on <html>). */
+  --base: #0b7a6e;
+  --brand-50: color-mix(in srgb, var(--base) 6%, #fff);
+  --brand-100: color-mix(in srgb, var(--base) 12%, #fff);
+  --brand-200: color-mix(in srgb, var(--base) 24%, #fff);
+  --brand-300: color-mix(in srgb, var(--base) 46%, #fff);
+  --brand-400: color-mix(in srgb, var(--base) 78%, #fff);
+  --brand-500: var(--base);
+  --brand-600: color-mix(in srgb, var(--base) 88%, #000);
+  --brand-700: color-mix(in srgb, var(--base) 74%, #000);
+  --brand-800: color-mix(in srgb, var(--base) 58%, #000);
+  --brand-900: color-mix(in srgb, var(--base) 42%, #000);
 
-  /* Neutral grey; 50 is the page background, the same as the desktop window and launcher */
-  --gray-25: #f8fafd;
-  --gray-50: #f5f7fa;
-  --gray-100: #eaeef5;
-  --gray-200: #dde3ec;
-  --gray-300: #c9d2de;
-  --gray-400: #98a6b9;
-  --gray-500: #65768d;
-  --gray-600: #485971;
-  --gray-700: #35465e;
-  --gray-800: #223249;
-  --gray-900: #132032;
+  /* Neutral grey */
+  --gray-25: #fafbfc;
+  --gray-50: #f6f7f9;
+  --gray-100: #eef0f3;
+  --gray-200: #e5e8ec;
+  --gray-300: #d7dce2;
+  --gray-400: #8a919c;
+  --gray-500: #636a76;
+  --gray-600: #4b5260;
+  --gray-700: #3a404b;
+  --gray-800: #232730;
+  --gray-900: #15181e;
 
   /* Meaning: a strong colour for text and icons, a soft one for backgrounds */
-  --ok: #267b4c;
-  --ok-soft: #e7f9ec;
-  --warn: #845922;
-  --warn-soft: #fff6e4;
+  --ok: #087443;
+  --ok-soft: #e3f4ea;
+  --warn: #7c4300;
+  --warn-soft: #fdf1dc;
   --bad: #af3d36;
   --bad-soft: #fff2f0;
   /* Borders of the tinted notes */
   --ok-line: #bfe3cf;
-  --warn-line: #f0d9a8;
+  --warn-line: #f0d7ae;
   --bad-line: #f2c9c4;
 
   /* Roles */
-  --bg: var(--gray-50);
+  --bg: color-mix(in srgb, var(--base) 2%, #f7f8fa);
   --surface: #fff;
   --surface-2: var(--gray-25);
+  --raised: var(--surface);   /* the picked part of a segmented control */
   --fg: var(--gray-800);
   --fg-strong: var(--gray-900);
-  --fg-2: var(--gray-700);
+  --fg-2: var(--gray-600);
   --muted: var(--gray-500);
   --line: var(--gray-200);
   --line-2: var(--gray-300);
-  --accent: var(--blue-500);
-  --accent-hover: var(--blue-600);
-  --accent-soft: var(--blue-100);
-  --accent-softer: var(--blue-50);
+  --accent: var(--brand-500);
+  --accent-hover: var(--brand-600);
+  --accent-soft: var(--brand-100);
+  --accent-softer: var(--brand-50);
   --on-accent: #fff;
-  --focus: var(--blue-300);
-  --scrim: rgb(19 32 50 / .34);
-  --skeleton: #e4e9f1;
+  --focus: var(--brand-300);
+  --scrim: rgb(16 18 24 / .36);
+  --skeleton: #e6e9ee;
   --skeleton-hi: var(--gray-50);
-  --toast-bg: #18253a;
-  --toast-fg: #f1f5fb;
+  --toast-bg: #1c1f27;
+  --toast-fg: #f2f4f7;
   --toast-ok: #7fdca4;
-  --toast-link: #a9c1ff;
+  --toast-link: #8fe0d3;
   --shine: rgb(255 255 255 / .7);   /* the light sweeping over a working row */
+  /* The frame: navigation column and title bar, faintly tinted with the chosen colour */
+  --frame: color-mix(in srgb, var(--base) 4%, #f6f7f9);
+  --frame-line: color-mix(in srgb, var(--base) 9%, #e3e6ea);
+  --frame-hover: color-mix(in srgb, var(--base) 9%, transparent);
+  --frame-active: color-mix(in srgb, var(--base) 14%, #fff);
   /* Older names still used by the page styles */
   --success: var(--ok);
   --success-soft: var(--ok-soft);
@@ -80,16 +87,16 @@
   --fs-16: 16px;  /* card titles */
   --fs-18: 18px;  /* section titles */
   --fs-22: 22px;  /* page titles */
-  --fs-28: 28px;  /* lecture title */
+  --fs-28: 26px;  /* lecture title */
 
   /* Shape */
   --r-1: 6px;     /* tags, badges */
-  --r-2: 10px;    /* buttons, inputs */
-  --r-3: 14px;    /* cards, dialogs */
+  --r-2: 8px;     /* buttons, inputs */
+  --r-3: 12px;    /* cards, dialogs */
   --r-pill: 999px;
-  --shadow-1: 0 1px 2px rgb(19 32 50 / .07);
-  --shadow-2: 0 1px 2px rgb(19 32 50 / .05), 0 8px 22px rgb(19 32 50 / .08);
-  --shadow-3: 0 6px 16px rgb(19 32 50 / .10), 0 22px 52px rgb(19 32 50 / .16);
+  --shadow-1: 0 1px 2px rgb(16 24 40 / .06);
+  --shadow-2: 0 1px 2px rgb(16 24 40 / .05), 0 6px 18px rgb(16 24 40 / .08);
+  --shadow-3: 0 6px 16px rgb(16 24 40 / .10), 0 22px 52px rgb(16 24 40 / .16);
 
   /* Motion: buttons and hover 120ms, tabs and menus 200ms, dialogs and pages 320ms; only the
      finished lecture gets 600ms. */
@@ -104,32 +111,32 @@
 }
 
 /* Dark: the same names with dark values. theme-init.js sets data-theme on <html> before the page
-   draws, from the choice in 系统设置 (follow the system by default). The grey and blue ramps turn
+   draws, from the choice in 系统设置 (follow the system by default). The grey and teal ramps turn
    around, so a background that used a light step gets a dark one and text gets a light one. */
 :root { color-scheme: light; }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --blue-50: #172038;
-  --blue-100: #1d2a4a;
-  --blue-200: #283a66;
-  --blue-300: #3b5291;
-  --blue-400: #5677d6;
-  --blue-500: #7b9bff;
-  --blue-600: #93adff;
-  --blue-700: #aec2ff;
-  --blue-800: #c9d6ff;
-  --blue-900: #e2e9ff;
-  --gray-25: #141b25;
-  --gray-50: #10161f;
-  --gray-100: #1d2633;
-  --gray-200: #2a3443;
-  --gray-300: #3a4657;
-  --gray-400: #5d6b7f;
-  --gray-500: #8d9bb0;
-  --gray-600: #a9b5c6;
-  --gray-700: #c3ccd9;
-  --gray-800: #dde3ec;
-  --gray-900: #f1f4f9;
+  --brand-50: color-mix(in srgb, var(--base) 18%, #15171c);
+  --brand-100: color-mix(in srgb, var(--base) 30%, #15171c);
+  --brand-200: color-mix(in srgb, var(--base) 46%, #15171c);
+  --brand-300: color-mix(in srgb, var(--base) 68%, #15171c);
+  --brand-400: color-mix(in srgb, var(--base) 85%, #fff);
+  --brand-500: color-mix(in srgb, var(--base) 52%, #fff);
+  --brand-600: color-mix(in srgb, var(--base) 42%, #fff);
+  --brand-700: color-mix(in srgb, var(--base) 32%, #fff);
+  --brand-800: color-mix(in srgb, var(--base) 22%, #fff);
+  --brand-900: color-mix(in srgb, var(--base) 12%, #fff);
+  --gray-25: #191b20;
+  --gray-50: #14161a;
+  --gray-100: #22252c;
+  --gray-200: #2c3038;
+  --gray-300: #3b404a;
+  --gray-400: #6b727e;
+  --gray-500: #969dab;
+  --gray-600: #b2b8c3;
+  --gray-700: #c9ced6;
+  --gray-800: #e0e3e9;
+  --gray-900: #f3f4f7;
   --ok: #5fd08f;
   --ok-soft: #132a1f;
   --ok-line: #24503a;
@@ -139,16 +146,29 @@
   --bad: #ff8f86;
   --bad-soft: #2e1716;
   --bad-line: #5a2a27;
-  --surface: #18202b;
-  --on-accent: #0d1530;
-  --focus: #7b9bff;
+  --surface: #1c1e24;
+  --raised: #363b46;
+  --on-accent: color-mix(in srgb, var(--base) 20%, #0b0d10);
+  --focus: var(--brand-500);
   --scrim: rgb(0 0 0 / .55);
-  --skeleton: #222c3a;
-  --skeleton-hi: #2b3647;
-  --toast-bg: #26324a;
+  --skeleton: #24272e;
+  --skeleton-hi: #2e323a;
+  --toast-bg: #2a2e37;
   --shine: rgb(255 255 255 / .08);
-  --state-unknown: #3a4657;
+  --bg: color-mix(in srgb, var(--base) 3%, #121418);
+  --frame: color-mix(in srgb, var(--base) 5%, #101216);
+  --frame-line: color-mix(in srgb, var(--base) 10%, #262a31);
+  --frame-hover: color-mix(in srgb, var(--base) 22%, transparent);
+  --frame-active: color-mix(in srgb, var(--base) 34%, #1c1e24);
+  --state-unknown: #3b404a;
   --shadow-1: 0 1px 2px rgb(0 0 0 / .35);
   --shadow-2: 0 1px 2px rgb(0 0 0 / .3), 0 8px 22px rgb(0 0 0 / .35);
   --shadow-3: 0 6px 16px rgb(0 0 0 / .4), 0 22px 52px rgb(0 0 0 / .5);
 }
+
+/* The preset colours. Each one is a single value; the ramp above follows. */
+:root[data-accent="blue"] { --base: #2563c4; }
+:root[data-accent="violet"] { --base: #6a4bd1; }
+:root[data-accent="rose"] { --base: #bd3a66; }
+:root[data-accent="amber"] { --base: #a9550f; }
+:root[data-accent="graphite"] { --base: #414a5a; }

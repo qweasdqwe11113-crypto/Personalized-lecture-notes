@@ -22,7 +22,7 @@ function total() {
 function draw(data) {
   state = data;
   const design = data.design;
-  $('design-note').textContent = `${data.topic} · 记录 #${data.id} · ${data.warning}`;
+  $('design-note').textContent = `${data.topic} · ${data.warning}`;
   $('design-preview').replaceChildren(renderMarkdown(data.preview));
   $('design-reminders').replaceChildren(...data.reminders.map(text => el('li', text)));
   $('design-reminders').hidden = !data.reminders.length;

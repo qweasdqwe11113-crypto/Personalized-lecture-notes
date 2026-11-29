@@ -41,4 +41,15 @@ function offerRelease(tag, current, {automatic = false, skipped = null} = {}) {
 
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen']);
 
-module.exports = {origin, isAppUrl, isLauncherUrl, externalTarget, isNewer, offerRelease, ALLOWED_PERMISSIONS};
+/** The entries of the workspace page's application menu (data-app in the page template). */
+const MENU_ACTIONS = Object.freeze(['backup', 'restore', 'open-data', 'change-data', 'zoom-out', 'zoom-reset', 'zoom-in',
+  'fullscreen', 'reload', 'restart', 'browser', 'logs', 'guide', 'feedback', 'updates', 'auto-update', 'about', 'quit']);
+
+const ACCENTS = Object.freeze(['teal', 'blue', 'violet', 'rose', 'amber', 'graphite']);
+
+/** A page's colour choice, or null when it is not one the client knows. */
+function look(accent, theme) {
+  return ACCENTS.includes(accent) && (theme === 'light' || theme === 'dark') ? {accent, theme} : null;
+}
+
+module.exports = {origin, isAppUrl, isLauncherUrl, externalTarget, isNewer, offerRelease, look, ALLOWED_PERMISSIONS, MENU_ACTIONS, ACCENTS};

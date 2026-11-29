@@ -105,7 +105,9 @@ function tabIndicator(list, current = '[role="tab"][aria-selected="true"]') {
     placed = true;
   };
   new MutationObserver(place).observe(list, {subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-current']});
-  new ResizeObserver(place).observe(list);
+  // Items that change size on their own (the folding navigation column) move the highlight too.
+  const sizes = new ResizeObserver(place);
+  for (const node of [list, ...list.children]) if (node !== thumb) sizes.observe(node);
   document.fonts?.ready.then(place);
   place();
 }
@@ -133,20 +135,9 @@ document.addEventListener('click', event => {
 
 window.ui = {icon, toast, done, skeleton, tabIndicator, morph};
 document.addEventListener('DOMContentLoaded', () => {
-  // 系统设置 → 外观: follow the system, or always light or dark (theme-init.js applies it).
-  const theme = window.zhiyeTheme;
-  for (const radio of document.querySelectorAll('input[name="theme"]')) {
-    radio.checked = theme ? radio.value === theme.get() : radio.value === 'auto';
-    radio.addEventListener('change', () => {
-      if (!radio.checked || !theme) return;
-      const change = () => theme.set(radio.value);
-      if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change);
-      else change();
-    });
-  }
   // The entry sequence (motion.css) plays once; after it, pages that appear later come in plainly.
   setTimeout(() => document.documentElement.classList.add('entered'), 900);
-  document.querySelectorAll('.record-tabs, .upload-tabs').forEach(list => tabIndicator(list));
+  document.querySelectorAll('.record-tabs, .upload-tabs, .doc-tabs, .settings-nav').forEach(list => tabIndicator(list));
   document.querySelectorAll('.app-nav').forEach(nav => tabIndicator(nav, 'a[aria-current="page"]'));
 });
 })();

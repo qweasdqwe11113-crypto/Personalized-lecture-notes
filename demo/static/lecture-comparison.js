@@ -13,7 +13,7 @@
     return (v.revision_number ? `R${v.revision_number}` : '模型原稿') + ' · ' + statuses[v.status]
       + (v.recorder ? ' · ' + v.recorder : '');
   }
-  function name(v) { return `#${v.id} ${v.name} · ${v.mode === 'none' ? '无画像' : '有画像'} · ${versionLabel(v)}`; }
+  function name(v) { return `${v.name} · ${v.mode === 'none' ? '无画像' : '有画像'} · ${versionLabel(v)}`; }
   function versions(selectId, lecture, preferred=0) {
     $(selectId).replaceChildren(...lecture.versions.map(v => {
       const option=el('option',versionLabel(v));option.value=v.revision_number;return option;
@@ -120,7 +120,7 @@
       versions('lecture-comparison-left',base,left);
       $('lecture-comparison-goal').textContent=`${data.topic}\n共同教学目标：${data.goal}`;
       $('lecture-comparison-other').replaceChildren(...data.candidates.map(c=>{
-        const option=el('option',`#${c.id} ${c.name} · ${c.mode==='none'?'无画像':'有画像'} · ${new Date(c.created_at).toLocaleDateString('zh-CN')}`);option.value=c.id;return option;
+        const option=el('option',`${c.name} · ${c.mode==='none'?'无画像':'有画像'} · ${new Date(c.created_at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`);option.value=c.id;return option;
       }));
       const alternate=base.versions.find(v=>v.revision_number!==Number($('lecture-comparison-left').value));
       const preferred=saved&&candidate(saved.other)?candidate(saved.other):alternate?base:

@@ -1,0 +1,55 @@
+/* The 知页 mark: three pages fanned from one point, the front one with lines of text. The tile is
+   drawn by the span (it follows the chosen colour), the pages by the SVG inside it.
+   .is-intro opens the fan once, .is-busy keeps turning the pages while work goes on.
+   The desktop client's start-up screen has its own copy of this file's drawing. */
+.zy-logo {
+  --size: 36px;
+  display: inline-grid; flex: none; place-items: center; inline-size: var(--size); block-size: var(--size);
+  border-radius: 29%; overflow: hidden;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--base) 70%, #fff), var(--base) 55%, color-mix(in srgb, var(--base) 78%, #000));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22);
+}
+.zy-logo svg { inline-size: 100%; block-size: 100%; overflow: visible; }
+.zy-leaf { transform-box: view-box; transform-origin: 24px 41px; fill: #fff; transition: transform var(--d-3) var(--ease-spring); }
+.zy-leaf-l { opacity: .42; transform: rotate(-27deg); }
+.zy-leaf-r { opacity: .66; transform: rotate(27deg); }
+.zy-leaf-c { opacity: 1; }
+.zy-fold { fill: var(--base); opacity: .32; }
+.zy-line { fill: none; stroke: var(--base); stroke-width: 2.2; stroke-linecap: round; opacity: .85; }
+
+/* The sidebar mark fans a little wider under the pointer. */
+:is(a, button):hover > .zy-logo .zy-leaf-l { transform: rotate(-36deg); }
+:is(a, button):hover > .zy-logo .zy-leaf-r { transform: rotate(36deg); }
+
+/* Opening: the front page rises, then the other two fan out behind it. */
+.zy-logo.is-intro { animation: zy-tile .7s var(--ease-spring) both; }
+.zy-logo.is-intro .zy-leaf-c { animation: zy-rise .55s var(--ease-out) .18s both; }
+.zy-logo.is-intro .zy-leaf-l { animation: zy-fan-l .8s var(--ease-spring) .42s both; }
+.zy-logo.is-intro .zy-leaf-r { animation: zy-fan-r .8s var(--ease-spring) .5s both; }
+.zy-logo.is-intro .zy-line { stroke-dasharray: 14; animation: zy-write .5s var(--ease-out) .85s both; }
+.zy-logo.is-intro .zy-line-2 { animation-delay: 1s; }
+.zy-logo.is-intro .zy-line-3 { animation-delay: 1.15s; }
+@keyframes zy-tile { from { opacity: 0; transform: scale(.6) rotate(-12deg); } }
+@keyframes zy-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes zy-fan-l { from { opacity: 0; transform: rotate(0deg); } }
+@keyframes zy-fan-r { from { opacity: 0; transform: rotate(0deg); } }
+@keyframes zy-write { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+
+/* At work: the pages turn one after another, from the left of the fan to the right. */
+.zy-logo.is-busy { animation: zy-breathe 2.1s ease-in-out infinite; }
+.zy-logo.is-busy .zy-leaf { animation: zy-turn 2.1s cubic-bezier(.45, .05, .35, 1) infinite both; }
+.zy-logo.is-busy .zy-leaf-l { animation-delay: -1.4s; }
+.zy-logo.is-busy .zy-leaf-r { animation-delay: -.7s; }
+.zy-logo.is-busy .zy-leaf-c { animation-delay: 0s; }
+@keyframes zy-turn {
+  0% { opacity: 0; transform: rotate(-46deg); }
+  18% { opacity: .6; transform: rotate(-27deg); }
+  50% { opacity: 1; transform: rotate(0deg); }
+  82% { opacity: .6; transform: rotate(27deg); }
+  100% { opacity: 0; transform: rotate(46deg); }
+}
+@keyframes zy-breathe { 50% { transform: scale(.95); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .zy-logo, .zy-logo * { animation: none !important; }
+}

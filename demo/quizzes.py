@@ -793,7 +793,7 @@ def register_quizzes(app, db, queue, catalog, context_builder, model):
         if lecture and not lecture.isdigit():
             raise QuizError('请选择有效的讲义。')
         with db() as conn:
-            rows = conn.execute('''SELECT id,status,created_at,options,error_message,context->'topic'->>'title' AS title,
+            rows = conn.execute('''SELECT id,status,created_at,options,error_message,topic_key,context->'topic'->>'title' AS title,
                 context->'student'->>'name' AS student_name,(context->'lecture'->>'id')::bigint AS lecture_id,
                 (context->'lecture'->>'revision')::int AS lecture_revision,
                 context ? 'lecture' AND NOT EXISTS (SELECT 1 FROM lectures l WHERE l.id::text=context->'lecture'->>'id')

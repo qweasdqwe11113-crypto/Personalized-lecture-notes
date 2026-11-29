@@ -1,7 +1,7 @@
 /* Formulas, tables, program-drawn figures, the live preview and the batch window. */
 .math-inline { white-space: nowrap; }
 .math-inline .katex { font-size: 1.06em; }
-.math-display { margin: 14px 0; padding: 14px 18px; background: var(--blue-50); border-left: 3px solid var(--accent); border-radius: 0 var(--r-2) var(--r-2) 0; overflow-x: auto; overflow-y: hidden; }
+.math-display { margin: 14px 0; padding: 14px 18px; background: var(--brand-50); border-left: 3px solid var(--accent); border-radius: 0 var(--r-2) var(--r-2) 0; overflow-x: auto; overflow-y: hidden; }
 .math-display .katex-display { margin: 0; }
 .math-failed, .math-inline:not(:has(.katex)), .math-display:not(:has(.katex)) { font-family: var(--font-mono); font-size: .95em; }
 .table-wrap { margin: 14px 0; overflow-x: auto; }
@@ -19,7 +19,7 @@
 .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 .live-sections { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px var(--paper-padding, 28px) 0; }
 .live-chip { font-size: var(--fs-12); padding: 3px 10px; border-radius: var(--r-pill); background: var(--gray-50); color: var(--muted); border: 1px solid transparent; }
-.live-chip.live-writing { background: var(--accent-soft); color: var(--accent); border-color: var(--blue-200); }
+.live-chip.live-writing { background: var(--accent-soft); color: var(--accent); border-color: var(--brand-200); }
 .live-chip.live-repairing { background: var(--warning-soft); color: var(--warning); }
 .live-chip.live-done { background: var(--success-soft); color: var(--success); }
 .live-text { min-height: 200px; }
@@ -32,7 +32,7 @@
 .batch-students { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-height: 240px; overflow: auto; padding: 2px; }
 .batch-student { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-2); cursor: pointer; font-size: var(--fs-14); }
 .batch-student small { grid-column: 2; color: var(--muted); font-size: var(--fs-12); }
-.batch-student:has(input:checked) { border-color: var(--blue-300); background: var(--accent-soft); }
+.batch-student:has(input:checked) { border-color: var(--brand-300); background: var(--accent-soft); }
 .batch-status { display: grid; gap: 6px; margin-top: 14px; }
 .batch-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-2); background: var(--gray-25); font-size: var(--fs-13); }
 .batch-row strong { min-width: 5em; }

@@ -2,7 +2,7 @@
 (() => {
   const dialog=$('package-dialog');
   const button=el('button','导出授课包','secondary');button.id='open-package';button.type='button';button.disabled=true;
-  $('lecture-prep-status').before(button);
+  $('export-menu').append(button);
   const versionLabel=n=>n?'R'+n:'原稿';
   const option=(value,label)=>{const node=el('option',label);node.value=value;return node;};
   let source=null,token=0;
@@ -27,27 +27,11 @@
     $('package-download').href=`/api/lectures/${source.id}/package?${query}`;
     $('package-download').textContent=$('package-format').value==='zip'?'下载授课包':'下载'+$('package-format').selectedOptions[0].textContent.replace(/^仅/,'').replace(/（.*$/,'');
   }
-  // Show what already exists for the lecture being read, so teachers see the next step without opening dialogs.
-  let statusKey='',statusAt=0;
-  async function prepStatus(force=false){
-    if(!lastResult){$('lecture-prep-status').textContent='';statusKey='';return;}
-    const key=lastResult.id+':'+(lastResult.revision_number||0);
-    if(!force&&key===statusKey&&Date.now()-statusAt<4000)return;
-    statusKey=key;statusAt=Date.now();
-    try{
-      const data=await api(`/api/lectures/${lastResult.id}/package-options`);
-      if(!lastResult||key!==lastResult.id+':'+(lastResult.revision_number||0))return;
-      const quizzes=data.quizzes.filter(q=>q.lecture_id===lastResult.id).length,decks=data.presentations.length;
-      $('lecture-prep-status').textContent=data.designed?(quizzes?`已有配套练习 ${quizzes} 份 · `:'')+'课件可按课堂设计直接排版'
-        :quizzes||decks?`已有配套练习 ${quizzes} 份 · 课件 ${decks} 份`:'尚未生成配套练习和课件';
-    }catch(_){$('lecture-prep-status').textContent='';}
-  }
-  window.addEventListener('lecture-version-changed',()=>{button.disabled=!lastResult||busy;prepStatus();});
-  window.addEventListener('hashchange',()=>{if(location.hash==='#workbench')prepStatus(true);});
+  window.addEventListener('lecture-version-changed',()=>{button.disabled=!lastResult||busy;});
   button.onclick=async()=>{
     if(!lastResult||busy)return;
     const current=++token;source={id:lastResult.id,revision:lastResult.revision_number||0};
-    $('package-source').textContent=`依据当前阅读的讲义 #${source.id} / ${versionLabel(source.revision)}。`;
+    $('package-source').textContent=`依据当前阅读的讲义${source.revision?'修订版 '+versionLabel(source.revision):'原稿'}。`;
     $('package-quiz').replaceChildren(option('','不包含练习'));$('package-deck').replaceChildren(option('','不包含课件'));
     describe(Boolean(lastResult.context?.lesson_design));
     $('package-status').textContent='正在读取可加入的练习与课件…';link();dialog.showModal();
@@ -57,7 +41,7 @@
       for(const q of data.quizzes)$('package-quiz').append(option(q.id,`${q.lecture_id?'配套本讲义 '+versionLabel(q.lecture_revision):'同课程练习'} · ${q.options.count} 题 · ${new Date(q.created_at).toLocaleString('zh-CN')}`));
       // Slides laid out from the lesson design need no generation; they come first and are chosen by default.
       for(const t of data.slide_templates||[])$('package-deck').append(option('slides:'+t.id,`按课堂设计排版 · ${t.name}`));
-      for(const d of data.presentations)$('package-deck').append(option(String(d.run_id),`#${d.run_id} · 依据${versionLabel(Number(d.base_revision))} · ${d.slide_count} 页 · ${d.template_name||'旧版版式'}`));
+      for(const d of data.presentations)$('package-deck').append(option(String(d.run_id),`依据${versionLabel(Number(d.base_revision))} · ${d.slide_count} 页 · ${d.template_name||'旧版版式'}`));
       // Preselect what was made for this exact version, then anything made for this lecture.
       const quiz=data.quizzes.find(q=>q.lecture_id===source.id&&q.lecture_revision===source.revision)||data.quizzes.find(q=>q.lecture_id===source.id);
       if(quiz)$('package-quiz').value=quiz.id;

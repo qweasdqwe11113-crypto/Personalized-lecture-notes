@@ -64,8 +64,6 @@ dialog[open]::backdrop { opacity: 1; transition-duration: var(--d-3); transition
 .primary, .secondary { transition: background-color var(--d-1), border-color var(--d-1), color var(--d-1), transform var(--d-1) var(--ease-out); }
 .primary:active:not(:disabled), .secondary:active:not(:disabled) { transform: scale(.98); }
 a[data-page] { transition: background-color var(--d-1), color var(--d-1); }
-.workflow-number { transition: background-color var(--d-2), color var(--d-2); }
-.workflow-step { transition: opacity var(--d-2); }
 
 /* Work in progress, and work done. */
 .icon.spin { animation: spin .9s linear infinite; }
@@ -81,9 +79,7 @@ a[data-page] { transition: background-color var(--d-1), color var(--d-1); }
 
 /* First entry, once per load: sidebar, context bar, workflow strip, settings and paper come in one
    after another. ui.js marks the page entered afterwards, so later visits to a page do not replay it. */
-html:not(.entered) .app-sidebar { animation: fade-in var(--d-3) var(--ease-out) both; }
-html:not(.entered) .context-bar { animation: rise-in var(--d-3) var(--ease-out) 60ms both; }
-html:not(.entered) #workflow-strip { animation: rise-in var(--d-3) var(--ease-out) 120ms both; }
+
 html:not(.entered) #settings-column { animation: rise-in var(--d-3) var(--ease-out) 180ms both; }
 html:not(.entered) #result-paper { animation: rise-in var(--d-3) var(--ease-out) 240ms both; }
 
@@ -96,9 +92,6 @@ html:not(.entered) #result-paper { animation: rise-in var(--d-3) var(--ease-out)
 .gen-done .gen-mark .icon { animation: pop var(--d-2) var(--ease-spring) both; }
 .gen-steps::after { transition: transform var(--d-3) var(--ease-out); }
 /* The finished lecture's next steps arrive one after another. */
-#result-paper.has-result .paper-actions > * { animation: rise-in var(--d-3) var(--ease-out) 120ms both; }
-#result-paper.has-result .paper-actions > :nth-child(2) { animation-delay: 200ms; }
-#result-paper.has-result .paper-actions > :nth-child(3) { animation-delay: 280ms; }
 
 /* Class mastery bars grow from the left, row after row, the first time they are drawn (class-page.js). */
 @keyframes bar-grow { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
