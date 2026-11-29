@@ -9,7 +9,7 @@ on:
   pull_request:
     paths:
       - 'desktop/**'
-      - 'demo/**'
+      - 'server/**'
       - 'assets/ppt-templates/**'
       - 'tools/ppt-kit/**'
       - 'requirements.txt'

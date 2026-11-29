@@ -1,0 +1,358 @@
+# 项目模块关联图
+
+更新日期：2026-11-26。面向开发者：说明模块职责、调用关系、数据流和存储，修改代码前先确认影响范围。功能行为见 [features.md](features.md)，为什么这样设计见 [design.md](design.md)。
+
+## 1. 整体结构
+
+Flask 单进程应用，前端为 `templates/index.html` 加原生 JavaScript 模块（无框架、无构建），通过 HTTP API 访问后端；页面用 URL hash 切换。
+
+```mermaid
+flowchart TD
+    UI["前端：templates/index.html + static/*.js"] --> APP["app.py：入口与模块注册"]
+    APP --> CT["课程与学生<br/>course/"]
+    APP --> UP["资料与图片<br/>retrieval/：uploads、assets、vision"]
+    APP --> RT["检索<br/>retrieval/engine、llm/embed"]
+    APP --> GEN["讲义生成<br/>lecture/"]
+    APP --> OUT["审核与派生<br/>lecture/、slides/、render/"]
+    APP --> EXT["出题 / 阅卷 / 对照实验<br/>quiz/、lecture/evaluation"]
+    GEN --> LLM["llm/：模型调用"]
+    OUT --> LLM
+    EXT --> LLM
+    UP --> VLM["retrieval/vision.py：视觉模型"]
+    CT --> PG[("PostgreSQL")]
+    RT --> PG
+    GEN --> PG
+    OUT --> PG
+    EXT --> PG
+    UP --> USQ[("uploads.sqlite3")]
+    EXT --> GSQ[("grading.sqlite3")]
+```
+
+| 入口 | 说明 |
+| --- | --- |
+| `tools/dev.sh` | 检查依赖与 `.env`，运行 `server/init_db.py`，再启动 `server/app.py`（默认 127.0.0.1:5055） |
+| `server/app.py` | 讲义上下文与生成、任务接口、生成记录与讲义查看；创建共享任务队列与生成锁，注册其余模块的路由（导出在 `render/exports.py`，学生档案在 `course/profiles.py`，引导与课程班级选择在 `workspace.py`，检索索引在 `retrieval/api.py`）；所有请求先检查 Host 是本机名字（防 DNS 重绑定），写请求再检查 Origin 与大小 |
+| `server/schema.sql`、`server/init_db.py` | 表结构与增量初始化；开发环境的演示数据在 `server/seed/`（安装包不带） |
+| `server/tests/` | 单元与集成测试；`serve_*_fixture.py` 为固定响应的离线沙盒（5056 端口） |
+| `.github/workflows/tests.yml` | 推送到 `main` 和涉及服务代码的 Pull Request：先 `ruff check server evals tools`（规则在 `ruff.toml`，只查语法错误、未使用的导入和未定义的名字；版本固定在 `requirements-dev.txt`），再在 PostgreSQL 服务容器里运行 `server/init_db.py` 和 `server/tests` |
+
+## 2. 页面与前端模块
+
+| 页面（路由） | 前端脚本 | 主要接口 |
+| --- | --- | --- |
+| 讲义工作台 `#workbench` | `app.js`、`jobs.js`、`live.js`、`batch.js`、`teaching.js`、`lecture-workflow.js`、`lesson-settings.js`、`vision.js` | `/api/bootstrap`、`/api/context`、`/api/jobs`、`/api/jobs/batch`、`/api/job-status`、`/api/jobs/<id>/stream`、`/api/figures/render` |
+| 出题 `#quizzes` | `quizzes.js` | `/api/quizzes`（`lecture_id` 为配套出题） |
+| 阅卷 `#grading` | `grading.js`、`grading-evidence.js` | `/api/grading`、`/api/grading/<id>/evidence-drafts` |
+| 顶部课程 / 班级切换（全部页面） | `context.js` | `/api/courses` |
+| 课程 `#courses`（全部课程）、`#materials`（备课）、`#materials/resources`（课程资料）、`#materials/knowledge`（知识点库）、`#materials/classes`（班级）、`#materials/<key>`（备课详情） | `course-page.js`、`course-manager.js`、`knowledge.js`、`uploads.js`、`vision.js` | `/api/courses*`（含 `/api/courses/<id>/knowledge`）、`/api/knowledge/*`、`/api/course-tasks*`、`/api/uploads*`、`/api/vision/*` |
+| 班级与画像 `#profiles`（班级画像）、`#profiles/students`、`#profiles/resources`（班级资料）、`#profiles/new`、`#profiles/import`、`#profiles/<id>` | `class-page.js`、`student-roster.js`、`profiles.js`、`roster-import.js`、`uploads.js` | `/api/classes*`、`/api/students*`、`/api/students/import*` |
+| 生成记录 `#records/...` | `jobs.js`、`traces.js`、`evaluation.js` | `/api/generation-runs*`、`/api/lecture-experiments*` |
+| 系统设置 `#settings` | `model-settings.js` | `/api/health`、`/api/model-settings*` |
+| 开始使用引导（讲义工作台顶部） | `getting-started.js` | `/api/health`、`/api/courses`、`/api/courses/<id>/knowledge` |
+| 新手引导（遮罩高亮 + 说明卡片；正式版首次自动出现，左侧「新手引导」或客户端「帮助」菜单重看） | `tour.js`、`tour.css` | `GET /api/onboarding`、`POST /api/onboarding/tour` |
+
+讲义工具栏与弹窗：
+
+| 前端脚本 | 后端模块 | 功能 |
+| --- | --- | --- |
+| `reviews.js` | `lecture/reviews.py` | 版本切换、问题记录、编辑与审核、程序检查面板 |
+| `section-editor.js` | `lecture/sections.py` | 按章节生成候选并另存修订 |
+| `design-review.js` | `lecture/designed.py` | 确认课堂设计：预览、改时间 / 重点 / 题干答案、按意见重做、确认后开始写详案（`/api/lesson-designs/<记录>` 及其 `check`、`expand`、`revise`） |
+| `traces.js` | `lecture/runs.py` | 查看生成输入、失败重试、一次重发全部「服务重启中断」的记录 |
+| `deletion.js` | `deletion.py` | 删除前的确认弹窗：列出将一并删除的内容，删学生时要输入姓名 |
+| `profile-comparison.js`、`lecture-comparison.js` | `course/profiles.py`、`lecture/comparisons.py` | 画像对照、讲义比较 |
+| `quizzes.js`（配套出题） | `quiz/quizzes.py` | 以当前讲义版本出题 |
+| `presentations.js` | `slides/presentations.py` | 生成课件、预览、单页微调 |
+| `packages.js` | `render/packages.py` | 导出授课包，显示已有练习与课件数量 |
+
+前端约定：`app.js` 定义 `$`、`api`、`el` 和共享状态（`lastResult`、`busy`、`topics` 等），后加载的脚本直接使用。`context.js` 提供 `window.workspaceScope`（当前课程、班级、`classOf()`、`refresh()`、`ready`），选择存在服务端（`GET`/`PUT /api/workspace-scope`，`workspace_settings` 表的 `workspace_scope`），浏览器 `localStorage` 只作后备，并把旧版本记下的选择迁到服务端一次。跨模块通过事件同步：`scope-changed`（课程或班级切换，`detail` 为来源；`refresh` 表示只是数据刷新）、`lecture-version-changed`（讲义或忙碌状态变化）、`workspace-context`（备课目录变化）、`grading-record-shown`（阅卷记录显示）。讲义对象为 `#student` 的值：学生编号或 `class:<班级编号>`，由 `window.lectureTarget()` 转成请求字段。资料区 `#resource-workspace` 只有一份，`uploads.js` 按路由移入课程或班级的资料标签。修改 DOM ID、脚本顺序或共享函数时，要同时检查依赖它的页面。`usability.css` 之后依次加载 `rich.css`（公式、表格、图、实时预览、批量窗口）和 `motion.css`（动效，最后加载）。`app.js` 里的 `renderMarkdown` 负责公式（KaTeX，位于 `static/vendor/katex/`）、表格和图占位，所有讲义预览共用。`pwa.js`、`sw.js`、`manifest.webmanifest` 提供可安装外壳，`/api/` 不缓存。
+
+## 3. 后端模块
+
+后端代码在 `server/`，按功能分包；`server/` 本身在导入路径上，模块之间写全名（`from lecture.design import …`）。根目录只放入口和跨功能的模块：`app.py`、`init_db.py`、`edition.py`、`paths.py`（程序文件位置：`prompts/`、`seed/`）、`workspace.py`、`deletion.py`。新增子目录要带 `__init__.py`，打包脚本按它决定带哪些目录。
+
+| 子目录 | 内容 |
+| --- | --- |
+| `lecture/` | 课堂设计、提示组装、分章节写作、检查、教师审核、生成记录与任务队列 |
+| `slides/` | 课件分页、排版、模板、PPTX 导出与视觉审查 |
+| `quiz/` | 出题与阅卷 |
+| `course/` | 课程、班级、学生与画像、备课任务、知识点库、一键备课 |
+| `retrieval/` | 资料上传、图片识读与检索 |
+| `llm/` | 模型调用、嵌入、模型设置、并发与实时正文 |
+| `render/` | 公式、图、导出、学案与授课包 |
+
+**课程、学生与资料**
+
+| 模块 | 职责 |
+| --- | --- |
+| `course/courses.py` | 预置课程任务、预置课程与演示班级（`PRESET_COURSES`）、课程类别判断 |
+| `course/classes.py` | 课程 → 班级 → 学生：课程与班级增改、选课（一门课程每名学生只在一个班）、班级画像汇总（`class_state` 规则）、班级讲义上下文、一次性迁移 `ensure_course_structure`；知识点库同名规则 `name_key` / `library_names`（全角半角、空格、大小写不计），备课、识别确认、新增改名和 CSV 导入共用 |
+| `course/catalog.py` | 合并预置与自建备课（每份属于一门课程，`course_id`）；课程备课从知识点库勾选（`knowledge_ids`），新名称加入知识点库；复制；把课程或班级资料收录为知识点材料（班级资料带 `class_id`） |
+| `course/knowledge.py` | 课程知识点库与知识点识别：按页或标题切片、去页眉页脚、找编号标题（规则），模型细分（`prompts/knowledge-recognition-v2.md`，附库中已有名称以便沿用），草稿 `knowledge_drafts`，教师确认后写入知识点与资料片段；后台队列 `KnowledgeQueue` 与其他模型调用共用并发闸门 |
+| `course/profiles.py` | 学习证据、掌握状态、修改历史与画像对照；证据写入须教师确认；学生档案的接口（`register_profiles`） |
+| `course/roster_import.py` | 学生名单与学习证据 CSV 的预览、指纹校验和整批事务导入；证据按名称对应课程知识点库（`classes.library_ids`），指纹只覆盖文件涉及的学生与知识点 |
+| `deletion.py` | 删除上传资料、学生、讲义（含其生成记录）、阅卷记录：先返回影响范围预览；有进行中的任务或属于实验对照的记录时拒绝；删学生要输入姓名确认，同时清掉画像证据、练习与课程任务里的引用 |
+| `retrieval/uploads.py`、`retrieval/assets.py`、`retrieval/vision.py` | 文件与网址导入、正文与图片提取、图片规范化与指纹、视觉模型识读 |
+
+**检索与讲义生成**
+
+| 模块 | 职责 |
+| --- | --- |
+| `retrieval/engine.py`、`llm/embed.py` | 按结构分块（类型、小标题）与增量索引；向量检索（余弦，pgvector 可替换）和整门课检索（BM25 与向量加权 RRF、三组查询、相关性下限、保底片段、教师保留，`hybrid_search`）；页面默认的「本课知识点全部资料 + 整门课补充」（`anchored_search`：本课资料按精确查询整份给，学情查询在整门课里补充、不含后面的章节，超出 16000 字时才在本课资料里按目标选节选；章节边界 `later_points`）；一键备课的知识点建议（`suggest_points`）；嵌入客户端 |
+| `course/quick_start.py`、`static/quick-start.js` | 一键备课：教师写本课重点（可选「本课在哪一章」），在课程知识点库里建议知识点，教师增删后按课程页同样的方式保存备课（`catalog.save_task`），建议与教师改动记在备课的 `payload.quick_start`；重点发给嵌入服务前删去本课程学生的姓名 |
+| `lecture/lecture_policy.py` | 本次讲解安排、证据提醒、材料与上下文字符预算 |
+| `lecture/teaching.py` | 授课设置校验与篇幅规则 |
+| `lecture/prompts.py`、`prompts/` | 组装请求、只序列化一次并计算 SHA-256、标记提示词版本；一对一的请求把学生姓名换成「该生」（`without_name`，出题、章节修改、课件同样调用） |
+| `lecture/jobs.py`、`lecture/runs.py` | 有界任务队列（多工作线程、批量额度）、取消与重试、重启恢复；运行记录与讲义同事务保存 |
+| `llm/gate.py` | 模型并发闸门：全进程共用，`MODEL_CONCURRENCY` 个额度；额度为 1 时等同原来的全局锁 |
+| `lecture/design.py` | 课堂设计（`lesson-design-v1`）：解析模型给出的 JSON（含 LaTeX 反斜杠修复）、校验结构 / 时间 / 数量 / 引用（`hard` 不可用，`soft` 提醒），以及目标与检验题是否对应（`objective_gaps`）、练习是否重抄前面题目的数据（`repeated_items`）、答案是否写成整段、一对一辅导里的班级课用词、同一结果前后写的值是否一致、板书上的结果是否是题目算出的（`mismatched_values`、`board_slips`）、目标是否由练习或作业检验、老师和学生用不上的写法（`wording`：关于数据或生成过程的话、省略号、英文缩写）；`audience` 记录对象（student / class / general）；题目显示名、各环节篇幅上限；把设计排成教师详案的各部分（要点、课堂流程表、环节、题目块、板书、作业）。题目块 `item_block` 是所有文档共用的唯一出处 |
+| `lecture/designed.py` | 默认写作方式（`designed-v1`）：课堂设计 → 校验，结构有错整份重做、只有提醒则局部修正（`design-patch`，按编号合并）→（可停下等教师确认）→ 新授 / 例题 / 重点环节各一次调用（并行）→ 程序拼装；确认、检查、按意见重做的接口 |
+| `lecture/style.py` | 文本指标：系统话术、免责声明、旁白、套话、排比、汉字数量、重复片段；用于环节重写的依据、程序检查的「表达提醒」和 `evals/quality_baseline.py` |
+| `lecture/sectioned.py` | 旧版分章节生成：大纲 → 各章节单独调用（有空闲额度时并行）→ 校验、重写一次 → 拼接 |
+| `llm/repair.py` | 出题与课件的结构化输出未通过校验时，带问题自动重试一次 |
+| `llm/qwen.py`、`llm/model_runtime.py` | OpenAI 兼容调用（含流式 SSE）、错误分类、超时；429 / 5xx / 连接中断按 `MODEL_RETRIES` 等待后重发（优先用 `Retry-After`），流式输出开始后不重发 |
+| `llm/progress.py` | 运行中的实时正文（仅内存、仅显示），供 `/api/jobs/<id>/stream` 推送 |
+| `lecture/quality.py` | 章节、篇幅、引用编号、范围与已知问题词语检查；新流程追加算式复算、图与公式标记；按课堂设计生成的讲义改查环节结构，并加入 `design.report` 的时间 / 数量 / 目标 / 讲解安排检查和表达提醒 |
+| `render/mathcheck.py` | 重算纯数字等式、把写出的解代回方程；不认识的式子跳过 |
+| `render/figures.py` | 结构化图：校验 JSON 数据并绘制为 SVG / PNG（概率树、数轴、等式变形、函数图像、柱状对比） |
+
+**审核、派生与评测**
+
+| 模块 | 职责 |
+| --- | --- |
+| `lecture/reviews.py` | 修订版本、问题记录、审核事务与并发冲突检查 |
+| `lecture/sections.py`、`lecture/comparisons.py` | 章节候选与采用；讲义与版本比较 |
+| `slides/presentations.py` | 课件请求、输出校验、导出、内部视觉审查与单页微调 |
+| `slides/ppt_story.py`、`slides/ppt_templates.py`、`slides/pptkit_export.py`、`slides/pptx_export.py` | 语义页面契约、模板白名单与映射、排版适配与 PPTX 导出；`build_lesson_pptx` 把按课堂设计排好的页面套到模板上 |
+| `slides/lesson_slides.py` | 按课堂设计排版的课件（`lesson-slides-v3`，不含程序说明页）：从设计决定有哪些页、每页放什么、用多大字号、在哪里分页，以及每页的演讲者备注；`page_range` 给教师用书的课堂流程表标页码。不调用模型 |
+| `slides/lesson_layout.py` | 上面那些页面的几何与绘制：文字高度估算、页眉页脚、题目、分步解答、答案、作业、图示页，以及图的原生形状重画 |
+| `render/mathtext.py` | LaTeX 转成 PowerPoint 里可编辑的文字：上下标、斜体字母、运算符间距、线性分式、学案填空（留空或填上答案） |
+| `slides/ppt_aesthetics.py`、`render_ppt_slides.ps1` | PowerPoint 渲染与本机 Ollama 视觉审查（仅 Windows） |
+| `render/handouts.py` | 按课堂设计生成的讲义的学生学案（留白版与含答案版）、教师用书（讲义正文、资料对照、答案速查和课后记录页；一对一辅导的学案和记录页按一名学生排），由程序从设计排版，不调用模型 |
+| `render/packages.py` | 授课包：只读已保存记录。有课堂设计时组装学生学案、教师用书、生成记录与核对（AI 生成与不要发给学生的说明只写在这里），配套练习叫课后检测；否则组装教师手册、学生练习。Word 和 PPTX 在 ZIP 最外层，Markdown 版和清单在 `附件/`；`markdown_docx` 把 Markdown 排成 Word（含作答横线 `<!-- lines:N -->`） |
+| `quiz/quizzes.py` | 出题、配套出题、题目校验、独立队列、导出；为阅卷提供题组答案与知识点映射；按课堂设计上的课按学习目标排出题计划（`objective_plan`，`/api/quizzes/plan` 预览）、带设计摘要（`design.quiz_view`）、退回照抄课上题目的题、统一符号写法；解析只留解法（`solution_only` 删去「对应学习目标」「与练1同类」之类的话）；解析里有改算过程（「等等，重新核验」）的退回重出；单题换题与教师修改另存新记录；答案算式复算提醒（只在出题页显示） |
+| `quiz/grading.py` | 阅卷任务、识读与评分校验、证据草稿、按学习目标汇总建议分 |
+| `lecture/evaluation.py`、`evals/experiment.py` | 当前版本固定对照；历史文件式实验 |
+| `render/rendering.py`、`llm/model_settings.py`、`llm/model_import.py` | 安全渲染与图片附录；模型配置的查看、测试与保存；快速配置（识别粘贴的配置、检测本机模型服务、读取模型列表，只填表单不保存） |
+| `edition.py` | 是否在桌面客户端里运行（`ZHIYE_EDITION=release`：空库、无预置课程）与数据目录（`ZHIYE_DATA_DIR`，存放 `.env` 和 `.runtime/`，默认项目根目录）；`app.py`、`init_db.py`、`course/catalog.py`、`slides/presentations.py` 共用 |
+| `render/richdoc.py` | 导出用：LaTeX 转 Word 原生公式、图转图片、表格；`render/exports.py` 与 `render/packages.py` 共用 |
+| `render/exports.py` | 讲义原稿与教师修订稿的下载（Markdown、纯文本、HTML、Word） |
+| `workspace.py` | 存在数据库里的工作空间设置：新手引导是否看过、页面顶部最后选的课程与班级 |
+| `retrieval/api.py` | 检索索引的接口：各知识点的索引状态、建索引、把上传资料收录为材料 |
+
+**评测与压测**在仓库根目录的 `evals/`，不进安装包：可选的扩展语料、合成班级装载（`load.py`）、检索评测（`eval_retrieval.py` 扩展语料两章，`eval_course_rag.py` 只读真实课程并评整门课检索，`eval_point_suggest.py` 评一键备课的知识点建议，`eval_anchored.py` 在真实课程上看超出上限的节选和学情补充）、引用评审（`judge_citations.py`，模型逐行判断引用是否被所引材料支持；回答被截断时分两半重问，测试 `test_judge_citations.py`）、跨条件盲评材料（`blind_conditions.py`）、生成基准（`bench.py`）、已保存讲义的文本指标（`quality_baseline.py`，只读）、新旧写作方式对照（`design_compare.py`，加 `--real` 才调用模型）和默认写作方式的固定评测集（`evalset.json` 12 节课分 dev / holdout，`evalset.py` 在临时 schema 里按页面的接口建课并生成，`--modes profile none` 输出盲评材料，`--retrieval sql anchored hybrid none` 比较材料取用方式，`--quick` 用一键备课建课，`--note` 给单个学生加备注；同一秒启动的运行各用一个结果目录；测试 `test_evalset.py`）
+
+## 4. 关键流程
+
+### 4.1 生成一份讲义
+
+```mermaid
+sequenceDiagram
+    participant UI as 工作台
+    participant API as app.py
+    participant DB as PostgreSQL
+    participant Q as jobs.py
+    participant M as qwen.py
+    UI->>API: GET /api/context
+    API->>DB: 读取画像、诊断、材料
+    API-->>UI: 上下文、讲解安排、范围检查
+    UI->>API: POST /api/jobs
+    API->>API: finalize_context 与 prepare_request
+    API->>DB: 保存冻结输入、SHA-256 和排队任务
+    API->>Q: 加入队列
+    Q->>M: 持有生成锁后调用模型
+    M-->>Q: 正文与用量，或分类错误
+    Q->>DB: 程序检查后保存讲义，或记录失败
+    UI->>API: 轮询 GET /api/jobs/{id}
+    API-->>UI: 状态与讲义编号
+```
+
+默认写作方式（`designed-v1`）在「调用模型」这一步分成两段：
+
+```mermaid
+flowchart LR
+    R["冻结的请求<br/>只要课堂设计"] --> D["design.py 校验<br/>结构错误整份重做一次<br/>只有提醒则局部修正一次"]
+    D --> S{"先让教师确认？"}
+    S -->|是| C["设计记为已完成的生成记录<br/>教师查看、修改或要求重做"]
+    C --> E["确认后另建任务<br/>上下文带确认后的设计"]
+    S -->|否（含批量）| W
+    E --> W["新授 / 例题 / 重点环节<br/>各调用一次，并行"]
+    W --> A["程序拼装教师详案<br/>题目、提问、板书取自设计"]
+    A --> Q["程序检查后保存讲义<br/>context.lesson_design 留存设计"]
+```
+
+环节请求由冻结请求、冻结上下文（`context.designed`，含当时的环节提示词）和设计推导，逐次的 SHA-256 记在 `response_metadata.stages`。确认后的任务沿用原请求字节，上下文里的 `designed.confirmed` 记录设计、来源记录和是否被教师改过；「按原输入重试」因此不会重新向模型要设计。
+
+要点：输入先冻结再发送；向量模式在知识点范围内检索并记录命中片段；无画像模式不发送个体诊断；图片只以解析文字进入上下文；生成不修改学生状态；「按原输入重试」复用冻结字节，「重新生成」读取当前数据。
+
+### 4.2 教学闭环
+
+```mermaid
+flowchart LR
+    CSV["CSV 导入<br/>roster_import"] --> PF[("学生画像与证据")]
+    PF --> LEC["生成讲义<br/>冻结画像快照"]
+    LEC --> QZ["配套出题<br/>quiz-v1+lecture-v1"]
+    LEC --> PPT["授课 PPT"]
+    LEC --> PKG["授课包<br/>packages"]
+    QZ --> PKG
+    PPT --> PKG
+    QZ --> GR["阅卷<br/>使用题组答案"]
+    GR --> DR["证据草稿<br/>按知识点分组"]
+    DR --> TC["教师逐条确认"]
+    TC --> PF
+```
+
+授课包与证据草稿都不调用模型；只有教师确认才写画像，「保留原判断」只记录证据。题组保存题号与知识点的映射，阅卷借此把题目归到知识点。
+
+### 4.3 授课 PPT
+
+```mermaid
+flowchart LR
+    L["讲义版本"] --> P["presentations.py<br/>请求与输出校验"]
+    P --> S["ppt_story.py<br/>语义契约"]
+    S --> A["pptkit_export.py<br/>模板适配"]
+    T["ppt_templates.py<br/>模板与映射"] --> A
+    A --> O["可编辑 PPTX"]
+    O --> R{"Windows 且有<br/>PowerPoint 与 Ollama"}
+    R -->|是| V["渲染页视觉审查<br/>最多修改两轮"]
+    R -->|否| F["交付课件"]
+    V --> F
+    F --> E["单页微调候选<br/>采用后成为新版本"]
+```
+
+按课堂设计生成的讲义另有一条不调用模型的路线：
+
+```mermaid
+flowchart LR
+    D["课堂设计<br/>lectures.context.lesson_design"] --> LS["lesson_slides.py<br/>分页与备注"]
+    LS --> LL["lesson_layout.py<br/>绘制"]
+    M["mathtext.py<br/>公式转文字"] --> LL
+    LL --> B["pptkit_export.build_lesson_pptx<br/>套模板与版式检查"]
+    B --> O2["可编辑 PPTX"]
+    LS --> H["handouts.teacher_book<br/>课堂流程表的课件页码"]
+```
+
+新任务冻结模板 ID、模板 SHA-256、映射版本和完整请求；历史课件按原渲染版本导出。单页微调只让模型返回目标页，服务端合并后校验其他页不变。
+
+### 4.4 上传资料进入讲义
+
+```mermaid
+flowchart TD
+    F["本地文件 / 公开网址"] --> U["uploads.py"]
+    U --> TXT["正文：存入上传库"]
+    U --> IMG["图片：assets 与 vision 提取保存"]
+    TXT --> KN["knowledge.py<br/>识别知识点 → 教师确认"]
+    KN --> MT[("materials 表")]
+    TXT --> C["catalog.py<br/>收录到知识点"]
+    C --> MT
+    MT --> SQL["精确 SQL 取材"]
+    MT --> IDX["retrieval 与 embed<br/>分块索引"]
+    IDX --> VS["向量检索"]
+    IMG --> VR["视觉模型识读"]
+    VR --> SEL["教师选择解析"]
+    SQL --> CTX["生成上下文"]
+    VS --> CTX
+    SEL --> CTX
+```
+
+上传不等于进入课程：识别出的知识点经教师确认后，片段以 `upload:<id>#p起-止`（PDF 页）或 `#s起-止`（文本段）写入 `materials`；也可整份显式收录（来源记为 `upload:<id>`）。课程备课勾选知识点库中的知识点，材料按知识点取用，所以同一知识点的片段服务于所有勾选它的备课。上传记录带 `course_id` / `class_id`：课程资料全班共用，班级资料收录后 `materials.class_id` 有值，`retrieval.SCOPE` 和 `scoped_materials` 只在为该班或班内学生生成时取用。引用编号：`[M编号]` 课程材料，`[V编号]` 图片解析，`[K编号]` 只用于定位本次讲解安排。
+
+## 5. 任务队列与锁
+
+| 对象 | 说明 |
+| --- | --- |
+| `TASKS`（`jobs.JobQueue`） | 讲义、章节调整、PPT、固定对照共用；工作线程数等于模型并发数，单份提交最多「并发数 + 3」个未完成任务，批量提交最多 80 个 |
+| `QUIZZES`（`quizzes.QuizQueue`） | 出题独立队列，最多 4 个未完成任务 |
+| 阅卷工作线程 | 每次处理一个阅卷任务，状态存 SQLite |
+| `GENERATION_LOCK`（`gate.ModelGate`） | 同进程所有语言模型调用共用的并发额度（默认 3）；每个任务占一个，分章节写作再借用空闲额度 |
+| `vision.VLM_LOCK` | 上传识图、阅卷识读与 PPT 视觉审查互斥 |
+
+服务启动时把未完成的讲义、出题和对照任务标为中断、阅卷任务标为失败，不自动重发模型请求。只适用于本机单进程，不支持多 worker。
+
+## 6. 数据存储
+
+**PostgreSQL**（库名固定为 `lecture_demo_prototype`，表结构见 `server/schema.sql`）
+
+| 表 | 用途 |
+| --- | --- |
+| `students`、`knowledge_points`、`course_tasks`、`knowledge_aliases` | 学生、知识点、自建备课副本、副本诊断身份映射 |
+| `courses`、`classes`、`class_students`、`class_profile_history`、`schema_migrations` | 课程、班级与班级特点、选课（`UNIQUE(course_id, student_id)`）、班级特点修改历史、一次性迁移记录 |
+| `workspace_settings` | 整个工作空间的小设置（键值，`jsonb`）：`workspace_tour` 新手引导看完或跳过的记录；`workspace_scope` 顶部选中的课程和每门课最近选的班级 |
+| `student_knowledge`、`learning_evidence`、`knowledge_state_history`、`student_profile_history` | 当前掌握状态、证据与历史 |
+| `materials`、`material_chunks` | 课程材料与向量分块 |
+| `lectures`、`lecture_revisions`、`lecture_issues` | 讲义原稿、修订与问题；班级讲义 `student_id` 为空、`class_id` 有值（`generation_runs`、`quiz_jobs` 同理） |
+| `generation_runs`、`generation_jobs` | 冻结输入、运行结果、排队状态（讲义、章节、PPT 共用）。成功的记录必须关联讲义，唯一的例外是等待教师确认的课堂设计（`response_metadata.operation = 'lesson_design'`，约束 `generation_runs_result_check`） |
+| `quiz_jobs` | 题组任务、冻结输入与结果 |
+| `lecture_experiments`、`lecture_experiment_cells` | 当前版本固定对照 |
+| `material_assets`、`generation_run_assets` | 图片资产辅助表（上传图片实际存在 SQLite） |
+
+**本地文件**（`.runtime/`，已被 git 忽略）
+
+| 位置 | 内容 |
+| --- | --- |
+| `uploads.sqlite3` | 上传原件与正文、提取的图片、图片识读记录 |
+| `grading.sqlite3` | 阅卷任务、提取文字、评分结果、所用题组与知识点映射 |
+| `ppt-aesthetics/` | PPT 视觉审查记录、送审副本与渲染图 |
+| `.env`（项目根目录，设置了 `ZHIYE_DATA_DIR` 时在该目录） | 数据库与模型配置，含密钥 |
+
+**桌面客户端**（`desktop/`，数据目录结构）
+
+| 位置 | 内容 |
+| --- | --- |
+| `database/` | 自带 PostgreSQL 的数据库文件 |
+| `database-secret.json` | 数据库用户 `zhiye` 的随机密码 |
+| `workspace/` | 作为 `ZHIYE_DATA_DIR`：`.env`（模型配置）与 `.runtime/` |
+| `logs/client.log` | 客户端、`pg_ctl` 和服务的输出 |
+| `last-version.json` | 上次成功启动的客户端版本；升级未完成时还记着本次的升级前备份（`pending`） |
+| `升级前备份-<旧版本>-<时间>/` | 升级前自动备份，格式同手动备份，最多保留 3 份 |
+| `恢复前-<时间>/` | 「从备份恢复」时移开的原数据 |
+
+## 6.1 桌面客户端
+
+Electron（45.x，打包工具 electron-builder 26.18）主进程启动自带的 PostgreSQL 和 Python 服务（`app.py` 用 waitress 提供页面，单进程 16 个线程），再在窗口中打开服务页面。服务代码与网页版完全相同，客户端只通过环境变量传入数据库地址、端口、数据目录和版本。
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/main.js` | 窗口、菜单、启动页状态、IPC（检查发送方）、导航与权限限制、备份 / 恢复 / 更换数据目录、检查更新（菜单手动查询；每次启动成功后在后台自动查一次，是否提示由 `policy.offerRelease` 判断，开关与跳过的版本存在 `desktop.json`）、安全退出 |
+| `src/runtime.js` | 启动顺序：数据目录与版本检查（`upgrade.prepare`）→ `Postgres` → `Backend.migrate`（`init_db.py`）→ `Backend.start`（`app.py`）→ 记录版本；重启与停止 |
+| `src/upgrade.js` | `last-version.json`、版本比较、升级前备份（停库、复制、只留 3 份、失败即停）、拒绝降级、恢复前的版本检查 |
+| `src/postgres.js` | 建库（`initdb`）、追加配置、`pg_ctl` 启停、连接地址 |
+| `src/backend.js` | 服务环境变量（`serviceEnv`）、运行 `init_db.py` 与 `app.py`、等待 `/api/health` |
+| `src/processes.js` | 清理继承的环境变量（`cleanEnv`）、运行子进程、结束进程树、Windows 短路径 |
+| `src/paths.js`、`config.js`、`ports.js`、`logs.js`、`backup.js`、`policy.js` | 程序与数据位置、客户端设置、端口、日志、冷备份（逐个文件复制与删除）、导航与链接规则（均不依赖 Electron，有单元测试） |
+| `src/preload.js` | 页面可用的 `window.zhiyeDesktop`：启动页多几项（状态、重试、更换目录），服务页面只有查看日志、打开数据目录、重启服务，以及接收「帮助 → 新手引导」 |
+| `src/launcher/` | 启动页 |
+| `scripts/stage.mjs`、`prune.mjs` | 准备 `build/resources`：便携 Python 及依赖（`prune.mjs` 删去 Tcl/Tk 与标准库测试，按平台只扫描原生库目录）、服务代码白名单（不含演示数据文件）、PostgreSQL |
+| `scripts/smoke.mjs`、`dist.mjs`、`dev.mjs` | 无界面冒烟测试、打包、从源码运行 |
+| `scripts/linux-sandbox.cjs` | Linux 上判断能否使用 Chromium 沙箱，不能时加 `--no-sandbox`；`dev.mjs` 调用它，打包时 `afterPack` 把程序改名为 `<名称>-bin`，原名换成启动脚本 |
+| `scripts/deb-after-install.tpl` | .deb 的安装后脚本：`/usr/bin` 链接指向启动脚本、`chrome-sandbox` 总是设为 root 所有且 4755、装入 AppArmor 配置；基于 electron-builder 26.18 的模板（只改了 `chrome-sandbox` 那一段），`${…}` 由它替换，脚本里的 shell 变量不能写花括号 |
+| `electron-builder.config.cjs` | 应用名、安装包名（含 .deb 包名 `zhiye`、依赖和推荐的中文字体）和安装选项，只构建正式版；`files` 排除 `node_modules/@embedded-postgres`，安装包里只有 `resources/postgres` 这一份 PostgreSQL |
+
+## 7. 修改时的关联检查
+
+| 修改内容 | 先看 | 同时检查 |
+| --- | --- | --- |
+| 页面或导航 | `index.html`、`navigation.js`、对应 JS/CSS | DOM ID、脚本顺序、共享事件、窄屏布局 |
+| 备课副本 | `course/catalog.py`、`course-manager.js` | 知识点身份与别名、材料关联、复制 |
+| 学生画像 | `course/profiles.py`、`course/roster_import.py` | 证据确认路径、版本冲突、历史快照 |
+| 课程与班级 | `course/classes.py`、`context.js`、`course-page.js`、`class-page.js` | 一门课一个班的约束、班级讲义的匿名上下文、班级资料范围、`scope-changed` 监听者、`test_classes.py` |
+| 上传与识图 | `retrieval/uploads.py`、`retrieval/assets.py`、`retrieval/vision.py` | SQLite 结构、收录接口、图片指纹 |
+| 知识点库与识别 | `course/knowledge.py`、`knowledge.js`、`course-manager.js` 的勾选列表 | 草稿版本（`version`）与确认、同名合并、`renumber` 的章节排序、来源片段格式 `#p起-止`（`sourceHref` 据此跳页）、`test_knowledge.py` |
+| 检索 | `retrieval/engine.py`、`llm/embed.py`、`app.get_context()`、`app.hybrid_scope()`、`retrieval.js` | 索引更新（`INDEX_FORMAT`）、整门课范围与班级资料、检索快照、无画像模式（不发学情查询）、查询不带学生姓名、教师保留的 `key@hash` 与过期提示、anchored 的整份资料与 16000 字上限（`MATERIAL_BUDGET`，节选按 `GAP` 留出「……」的位置）、`test_hybrid_retrieval.py`、`test_quick_start.py` |
+| 一键备课 | `course/quick_start.py`、`retrieval/engine.py` 的 `suggest_points`、`quick-start.js`、`index.html` 的 `quick-start-dialog` | 建议规则 `SUGGEST_*`（改了要重跑 `evals/eval_point_suggest.py --embedder qwen`）、章节边界、保存与课程页一致（`save_task`）、`payload.quick_start` 记录、`test_quick_start.py`、`frontend_regressions.cjs` 的 `quickStartSendsTheConfirmedPoints`；界面用 `tests/serve_quick_fixture.py`（5058）查看 |
+| 讲义结构与篇幅 | `lecture/lecture_policy.py`、`lecture/teaching.py`、`lecture/prompts.py` | `lecture/quality.py`、字符预算、历史版本 |
+| 新的模型请求 | 组装请求的模块 | 带学生信息的请求体序列化前过一遍 `prompts.without_name(…, learner_name(context))`，在 `test_name_privacy.py` 里补一条 |
+| 队列与重试 | `lecture/jobs.py`、`lecture/runs.py`、`llm/gate.py`、`jobs.js` | 取消、并发额度的获取与释放、失败状态、重启恢复 |
+| 删除数据 | `deletion.py`、`deletion.js` | 新增引用学生、讲义、上传资料或阅卷记录的表时，同时改 `deletion.py` 的删除顺序和预览计数，并在 `test_deletion.py` 里补一条 |
+| 课堂设计与按环节写作 | `lecture/design.py`、`lecture/designed.py`、`prompts/lecture-design-*.md`、`lecture-subject-*.md`、`design-review.js` | 设计的字段要同时改校验、排版和提示词里的 JSON 格式；`validate` 对自己的输出再校验结果不变（教师修改后重新提交依赖这一点）；`prompts.designed_view` 决定模型能看到的上下文；`sections.prepare_section` 的调整请求；`test_lesson_design.py`、离线沙盒 `serve_design_fixture.py`（5057 端口） |
+| 分章节生成（旧版） | `lecture/sectioned.py`、`prompts/lecture-sectioned-*.md` | 冻结上下文里的 `sectioned`、章节配额与篇幅检查一致、`test_pipeline_v3.py` |
+| 公式与图 | `render/figures.py`、`render/richdoc.py`、`app.js` 的 `renderMarkdown` | 网页、HTML、Word、纯文本四种输出，`prompts/lecture-format-rich-v1.md` 里的图格式 |
+| 审核与章节调整 | `lecture/reviews.py`、`lecture/sections.py` | 版本锁、问题记录、引用检查 |
+| PPT | `slides/presentations.py`、`slides/ppt_story.py`、`slides/pptkit_export.py`；按课堂设计排版的课件另有 `slides/lesson_slides.py`、`slides/lesson_layout.py`、`render/mathtext.py` | 模板版本、视觉审查、单页微调、`test_presentations.py`；按设计排版的页面改动后跑 `test_lesson_slides.py`（每个模板都要过版式检查），并用 LibreOffice 渲染看一遍 |
+| 出题 / 阅卷 / 授课包 | `quiz/quizzes.py`、`quiz/grading.py`、`render/packages.py`、`render/handouts.py` | 冻结版本与 JSON 模式、题号映射、学生练习 / 课后检测与学生学案不含答案和来源编号、`packages.js` 的导出内容列表、`test_packages.py` 与 `test_lesson_design.py` |
+| 模型配置 | `llm/model_settings.py`、`llm/model_import.py`、`llm/qwen.py`、`retrieval/vision.py`、`llm/embed.py` | 三个通道的区别、密钥遮蔽（导入结果不回传已保存的密钥）、已保存的密钥只在地址仍是同一服务时沿用（`model_settings.same_service`：协议、主机、端口相同；测试、读取模型列表、保存共用）、同一服务保留已配好的模型、重启生效、`test_model_settings.py`、`test_model_import.py` |
+| 客户端空库 / 开发环境演示数据 | `edition.py`、`init_db.py`、`course/courses.py` 的预置课程、`index.html` 中的 `release` 分支 | 客户端空库可从零建课（`test_edition.py`）、`desktop/scripts/stage.mjs` 的文件白名单 |
+| 桌面客户端 | `desktop/src/`、`desktop/scripts/` | `npm test`、`node scripts/smoke.mjs --dev`；新增服务环境变量要加进 `processes.cleanEnv` 的清理列表 |
+| Linux 安装包与沙箱 | `desktop/electron-builder.config.cjs`、`scripts/linux-sandbox.cjs`、`scripts/deb-after-install.tpl` | `test/deb.test.js`、`test/linux-sandbox.test.js`；升级 electron-builder 时对照它的 `templates/linux/after-install.tpl` 和 `apparmor-profile.tpl`；打包后用 `dpkg-deb -c` / `dpkg-deb -e` 看权限和安装脚本 |
+
+测试按功能命名为 `server/tests/test_<功能>.py`，例如 `test_quizzes.py`、`test_packages.py`、`test_teaching_loop.py`、`test_presentations.py`。

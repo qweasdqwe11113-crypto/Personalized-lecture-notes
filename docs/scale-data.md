@@ -1,6 +1,6 @@
 # 规模数据与评测基线
 
-预置数据很小：6 名学生、6 个知识点、6 段材料。材料最长的一段也短于向量检索的分块长度（500 字符），每门课只有 3 个片段，而向量检索取前 6 段——结果必然与「全部关联材料」完全相同，检索对比没有意义；16000 字符的材料预算也从未触发。`demo/scale/` 用来补上这一块，全部是可选的，不运行就不影响现有数据。
+预置数据很小：6 名学生、6 个知识点、6 段材料。材料最长的一段也短于向量检索的分块长度（500 字符），每门课只有 3 个片段，而向量检索取前 6 段——结果必然与「全部关联材料」完全相同，检索对比没有意义；16000 字符的材料预算也从未触发。`evals/` 用来补上这一块，全部是可选的，不运行就不影响现有数据。
 
 ## 内容
 
@@ -24,9 +24,9 @@
 ## 装载与清除
 
 ```bash
-.venv/bin/python demo/scale/load.py                          # 两门课 + 每门课 40 名合成学生
-.venv/bin/python demo/scale/load.py --students 12 --examples 4
-.venv/bin/python demo/scale/load.py --remove
+.venv/bin/python evals/load.py                          # 两门课 + 每门课 40 名合成学生
+.venv/bin/python evals/load.py --students 12 --examples 4
+.venv/bin/python evals/load.py --remove
 ```
 
 - 装载后在「讲义工作台」的备课副本里会多出「一元一次方程整章（扩展语料）」和「条件概率与贝叶斯整章（扩展语料）」。默认每个知识点 8 道例题，两门课约 1.4 万和 2.4 万字符。
@@ -37,8 +37,8 @@
 ## 检索评测
 
 ```bash
-.venv/bin/python demo/scale/eval_retrieval.py                  # 离线，哈希向量
-.venv/bin/python demo/scale/eval_retrieval.py --embedder qwen  # 已配置的嵌入模型（真实调用，约 400 段文本）
+.venv/bin/python evals/eval_retrieval.py                  # 离线，哈希向量
+.venv/bin/python evals/eval_retrieval.py --embedder qwen  # 已配置的嵌入模型（真实调用，约 400 段文本）
 ```
 
 对每门课，把整章的全部片段按每条问题排序，命中指排在前 k 的片段里有属于该问题所在知识点的片段。比较三种排序：应用现在使用的向量余弦、字符二元组 BM25、两者的倒数排名融合。输出 recall@1/3/6、MRR 和前 6 段中命中片段的比例。
@@ -71,9 +71,9 @@
 ## 生成基准
 
 ```bash
-.venv/bin/python demo/scale/bench.py                                   # 模拟模型，12 份讲义，并发 1 与 3
-.venv/bin/python demo/scale/bench.py --jobs 40 --latency 8 --concurrency 1 3 6
-.venv/bin/python demo/scale/bench.py --real --jobs 2 --concurrency 3  # 真实模型，会产生费用
+.venv/bin/python evals/bench.py                                   # 模拟模型，12 份讲义，并发 1 与 3
+.venv/bin/python evals/bench.py --jobs 40 --latency 8 --concurrency 1 3 6
+.venv/bin/python evals/bench.py --real --jobs 2 --concurrency 3  # 真实模型，会产生费用
 ```
 
 脚本像测试一样在专用数据库里建一个临时 schema，装入扩展语料和合成班级，通过真实的批量接口、队列、并发闸门和存储代码生成讲义，结束后删除这个 schema。
@@ -88,9 +88,9 @@
 ## 评测集（默认写作方式）
 
 ```bash
-.venv/bin/python demo/scale/evalset.py                                  # 预演 dev 的 8 节：只建课、统计请求大小，不调用模型
-.venv/bin/python demo/scale/evalset.py --cases L1 L2 P1 P2 --real       # 真实模型，会产生费用
-.venv/bin/python demo/scale/evalset.py --cases L1 L3 P1 P3 --modes profile none --real   # 同一节课有、无画像各一份
+.venv/bin/python evals/evalset.py                                  # 预演 dev 的 8 节：只建课、统计请求大小，不调用模型
+.venv/bin/python evals/evalset.py --cases L1 L2 P1 P2 --real       # 真实模型，会产生费用
+.venv/bin/python evals/evalset.py --cases L1 L3 P1 P3 --modes profile none --real   # 同一节课有、无画像各一份
 ```
 
 `evalset.json` 是 12 节固定的课，用上面两门扩展语料，每节 2—3 个知识点：
@@ -100,7 +100,7 @@
 | `dev`（8 节） | L1—L4、P1—P4 | 两门课；个人 4 节、全班 4 节；40、45、90 分钟 |
 | `holdout`（4 节） | L5、L6、P5、P6 | 同上，知识点与 dev 不重叠 |
 
-**规矩**：调提示词和程序检查只看 `dev`。`holdout` 只在发版前跑，不对着它改；对着它改过，它就不再是留出的课。每次改 `design.py`、`designed.py` 或 `prompts/lecture-design-*.md` 后，至少重跑 `dev` 里的同一组课再对比。
+**规矩**：调提示词和程序检查只看 `dev`。`holdout` 只在发版前跑，不对着它改；对着它改过，它就不再是留出的课。每次改 `lecture/design.py`、`lecture/designed.py` 或 `prompts/lecture-design-*.md` 后，至少重跑 `dev` 里的同一组课再对比。
 
 脚本像 `bench.py` 一样在专用数据库里建临时 schema，结束后删除。它装入扩展语料和合成学生，按服务启动时的做法把语料归到课程下（`classes.ensure_course_structure`），每门课建一个「评测班」并把学生加进去；之后走页面的接口：每节课用 `/api/course-tasks` 保存备课（从课程知识点库勾选知识点），再按页面提交的格式交给 `/api/jobs`（课堂设计、`rich-v1`、不停下来等教师确认）。个人课选该能力层次的第一名合成学生，全班课用班级画像。合成学生资料里标记用的句子（「合成学生，用于规模测试……」和副标题的「合成·」）在临时 schema 里去掉，模型读到的就像教师写的记录。
 
@@ -174,12 +174,12 @@
 材料取用方式新增「整门课检索」（`retrieval_mode=hybrid`，做法见 [features.md](features.md#整门课检索)）。这里回答三件事：检索准不准，换成它以后讲义有什么变化，引用站不站得住。
 
 ```bash
-.venv/bin/python demo/scale/eval_course_rag.py --embedder qwen   # 真实课程，只读数据库；问题在 experiments/2026-11-26-rag/
-.venv/bin/python demo/scale/eval_retrieval.py --embedder qwen    # 扩展语料两章，多了应用实际用的加权融合一行
-.venv/bin/python demo/scale/evalset.py --cases L1 L2 P1 P2 --retrieval hybrid --real
-.venv/bin/python demo/scale/evalset.py --cases L1 L2 P1 P2 --retrieval none --real
-.venv/bin/python demo/scale/judge_citations.py <结果目录…> --cases L1 L2 P1 P2 --real --json experiments/2026-11-26-rag/citations.json
-.venv/bin/python demo/scale/blind_conditions.py sql=<目录> hybrid=<目录> none=<目录> --cases L1 L2 P1 P2 --out experiments/2026-11-26-rag/blind
+.venv/bin/python evals/eval_course_rag.py --embedder qwen   # 真实课程，只读数据库；问题在 experiments/2026-11-26-rag/
+.venv/bin/python evals/eval_retrieval.py --embedder qwen    # 扩展语料两章，多了应用实际用的加权融合一行
+.venv/bin/python evals/evalset.py --cases L1 L2 P1 P2 --retrieval hybrid --real
+.venv/bin/python evals/evalset.py --cases L1 L2 P1 P2 --retrieval none --real
+.venv/bin/python evals/judge_citations.py <结果目录…> --cases L1 L2 P1 P2 --real --json experiments/2026-11-26-rag/citations.json
+.venv/bin/python evals/blind_conditions.py sql=<目录> hybrid=<目录> none=<目录> --cases L1 L2 P1 P2 --out experiments/2026-11-26-rag/blind
 ```
 
 ### 检索：一门真实课程
@@ -204,7 +204,7 @@
 
 ### 检索：扩展语料两章（复测）
 
-`eval_retrieval.py` 现在用应用里的分词（`retrieval.terms`：汉字相邻两字，英文整词）计算 BM25，并多了应用采用的加权融合一行，所以 BM25 一行与 2026-11-17 不同。嵌入模型同上；扩展语料的问题和片段都是中文，只用正文。结果存在 `scale-retrieval-qwen.json`。
+`eval_retrieval.py` 现在用应用里的分词（`retrieval.engine.terms`：汉字相邻两字，英文整词）计算 BM25，并多了应用采用的加权融合一行，所以 BM25 一行与 2026-11-17 不同。嵌入模型同上；扩展语料的问题和片段都是中文，只用正文。结果存在 `scale-retrieval-qwen.json`。
 
 | 课程 | 排序 | recall@1 | recall@3 | recall@6 | MRR |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -286,15 +286,15 @@
 两件新东西，做法见 [features.md 的「一键备课」](features.md#一键备课)和[「本课知识点的全部资料 + 整门课补充」](features.md#本课知识点的全部资料--整门课补充)：教师只写本课重点，检索在知识点库里建议知识点，教师核对后建课；页面默认的材料取用方式改为本课知识点的全部资料（与精确 SQL 相同）加按学情的整门课补充（`retrieval_mode=anchored`）。思路是：教师确认的知识点用精确查询整份给，这是保底；检索只做精确查询做不了的找知识点和按学情补充。这里回答四件事：建议的知识点对不对，新方式在真实课程上给模型什么，换成它以后讲义有没有变化，引用站不站得住。
 
 ```bash
-.venv/bin/python demo/scale/eval_point_suggest.py --embedder qwen --sweep        # dev 上比较 45 条规则，再报告 holdout
-.venv/bin/python demo/scale/eval_point_suggest.py --embedder qwen --rule 0.6 15 6
-.venv/bin/python demo/scale/eval_point_suggest.py --embedder none                # 没有嵌入模型时
-.venv/bin/python demo/scale/eval_anchored.py --embedder qwen
-.venv/bin/python demo/scale/evalset.py --cases L1 L2 P1 P2 --retrieval anchored --real
-.venv/bin/python demo/scale/evalset.py --cases L1 L2 P1 P2 --retrieval sql --real
-.venv/bin/python demo/scale/evalset.py --cases P1 --retrieval anchored --note '该生做概率加法公式时漏减 P(A∩B)，还把互斥和独立混为一谈' --real
-.venv/bin/python demo/scale/evalset.py --split holdout --retrieval anchored --quick --real
-.venv/bin/python demo/scale/judge_citations.py <结果目录…> --real --json experiments/2026-11-26-quick-start/citations.json
+.venv/bin/python evals/eval_point_suggest.py --embedder qwen --sweep        # dev 上比较 45 条规则，再报告 holdout
+.venv/bin/python evals/eval_point_suggest.py --embedder qwen --rule 0.6 15 6
+.venv/bin/python evals/eval_point_suggest.py --embedder none                # 没有嵌入模型时
+.venv/bin/python evals/eval_anchored.py --embedder qwen
+.venv/bin/python evals/evalset.py --cases L1 L2 P1 P2 --retrieval anchored --real
+.venv/bin/python evals/evalset.py --cases L1 L2 P1 P2 --retrieval sql --real
+.venv/bin/python evals/evalset.py --cases P1 --retrieval anchored --note '该生做概率加法公式时漏减 P(A∩B)，还把互斥和独立混为一谈' --real
+.venv/bin/python evals/evalset.py --split holdout --retrieval anchored --quick --real
+.venv/bin/python evals/judge_citations.py <结果目录…> --real --json experiments/2026-11-26-quick-start/citations.json
 ```
 
 结果文件在 `experiments/2026-11-26-quick-start/`，那里的 README 说明每个文件的来历。

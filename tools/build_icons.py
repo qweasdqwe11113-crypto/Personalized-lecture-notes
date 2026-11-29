@@ -1,4 +1,4 @@
-"""Build demo/static/vendor/lucide/ from the Lucide icons the interface uses.
+"""Build server/static/vendor/lucide/ from the Lucide icons the interface uses.
 
 The interface names its icons in three places: icons.svg#NAME in the page template, ui.icon('NAME')
 and '#NAME' href swaps in the scripts, and vendor/lucide/NAME.svg in the stylesheets. This script
@@ -14,21 +14,21 @@ import sys
 
 VERSION = '0.469.0'
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / 'demo/static/vendor/lucide'
+OUT = ROOT / 'server/static/vendor/lucide'
 MUTED = '#65768d'   # --gray-500 in tokens.css; a CSS background cannot use currentColor
 
 
 def used_names(available):
     names = set()
-    page = (ROOT / 'demo/templates/index.html').read_text(encoding='utf-8')
+    page = (ROOT / 'server/templates/index.html').read_text(encoding='utf-8')
     names |= set(re.findall(r'icons\.svg#([a-z0-9-]+)', page))
-    for script in (ROOT / 'demo/static').glob('*.js'):
+    for script in (ROOT / 'server/static').glob('*.js'):
         text = script.read_text(encoding='utf-8')
         for call in re.findall(r'\bicon\(([^)]*)\)', text):
             names |= set(re.findall(r"'([a-z0-9-]+)'", call))
         names |= set(re.findall(r"'#([a-z0-9-]+)'", text))
     standalone = set()
-    for sheet in (ROOT / 'demo/static').glob('*.css'):
+    for sheet in (ROOT / 'server/static').glob('*.css'):
         standalone |= set(re.findall(r'vendor/lucide/([a-z0-9-]+)\.svg', sheet.read_text(encoding='utf-8')))
     return sorted(names & available), sorted(standalone - {'icons'})
 

@@ -30,7 +30,7 @@ const PYTHON = {
 };
 
 // The service reads only these; everything else in the repository stays out of the installer.
-const BACKEND = ['demo/prompts', 'demo/static', 'demo/templates', 'assets/ppt-templates', 'tools/ppt-kit/pptkit'];
+const BACKEND = ['server/prompts', 'server/static', 'server/templates', 'assets/ppt-templates', 'tools/ppt-kit/pptkit'];
 const BACKEND_FILES = /^(.+\.py|schema\.sql|render_ppt_slides\.ps1)$/;
 
 function log(message) { console.log(`[stage] ${message}`); }
@@ -92,17 +92,27 @@ function copyTree(from, to, keep = () => true) {
   }
 }
 
+// The service folder and its Python packages; tests and demonstration data are not packages.
+function codeFolders(server) {
+  return ['', ...fs.readdirSync(server, {withFileTypes: true})
+    .filter(entry => entry.isDirectory() && fs.existsSync(path.join(server, entry.name, '__init__.py')))
+    .map(entry => entry.name)];
+}
+
 function stageBackend() {
   const target = path.join(out, 'backend');
   fs.rmSync(target, {recursive: true, force: true});
-  for (const name of fs.readdirSync(path.join(repo, 'demo'))) {
-    if (BACKEND_FILES.test(name)) { fs.mkdirSync(path.join(target, 'demo'), {recursive: true}); fs.copyFileSync(path.join(repo, 'demo', name), path.join(target, 'demo', name)); }
+  for (const dir of codeFolders(path.join(repo, 'server'))) {
+    for (const name of fs.readdirSync(path.join(repo, 'server', dir)).filter(n => BACKEND_FILES.test(n))) {
+      fs.mkdirSync(path.join(target, 'server', dir), {recursive: true});
+      fs.copyFileSync(path.join(repo, 'server', dir, name), path.join(target, 'server', dir, name));
+    }
   }
   for (const dir of BACKEND) copyTree(path.join(repo, dir), path.join(target, dir));
   fs.copyFileSync(path.join(repo, 'LICENSE'), path.join(target, 'LICENSE'));
   log('复制服务代码（不含演示数据）');
   // Compile now: the installed program folder may be read-only at run time.
-  execFileSync(pythonBinary(path.join(out, 'python')), ['-m', 'compileall', '-q', '-j', '0', path.join(target, 'demo'), path.join(target, 'tools')], {stdio: 'inherit'});
+  execFileSync(pythonBinary(path.join(out, 'python')), ['-m', 'compileall', '-q', '-j', '0', path.join(target, 'server'), path.join(target, 'tools')], {stdio: 'inherit'});
 }
 
 /**

@@ -76,17 +76,19 @@ Edit `.env` and fill in at least the model keys (`QWEN_API_KEY`, `VLM_API_KEY`) 
 
 ### 3. Run
 
+Teachers use the [desktop client](#desktop-client-windows--linux); the commands below run the web service from source, for development.
+
 Linux / macOS:
 
 ```bash
-./run_demo.sh
+./tools/dev.sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -X utf8 demo\init_db.py
-.\.venv\Scripts\python.exe -X utf8 demo\app.py
+.\.venv\Scripts\python.exe -X utf8 server\init_db.py
+.\.venv\Scripts\python.exe -X utf8 server\app.py
 ```
 
 Open <http://127.0.0.1:5055>; stop with Ctrl+C. Startup initializes the dedicated database `lecture_demo_prototype`: it is created automatically if missing and your account may create databases, and existing data is never cleared. Without that permission, ask an administrator to create it once:
@@ -110,7 +112,7 @@ Restart the service after editing `.env`. In Settings (系统设置), use each m
 To try everything without calling a real model, start the offline sandbox. All model replies are fixed test responses and data goes into a temporary schema, so production data is untouched:
 
 ```bash
-.venv/bin/python demo/tests/serve_workspace_fixture.py   # then open http://127.0.0.1:5056
+.venv/bin/python server/tests/serve_workspace_fixture.py   # then open http://127.0.0.1:5056
 ```
 
 ## Desktop Client (Windows / Linux)
@@ -150,7 +152,7 @@ node scripts/smoke.mjs --resources build/resources
 node scripts/dist.mjs       # → dist/ (Linux: AppImage, tar.gz and .deb)
 ```
 
-The web setup above is unchanged: `./run_demo.sh` still serves the demonstration data from your own PostgreSQL.
+The web setup above is unchanged: `./tools/dev.sh` still serves the demonstration data from your own PostgreSQL.
 
 ## Configuration
 
@@ -175,41 +177,32 @@ All settings live in the local `.env` (ignored by git); see [.env.example](.env.
 
 ```text
 .
-├── run_demo.sh              # Start script: check dependencies → init database → start server
-├── requirements.txt         # Python dependencies
-├── requirements-dev.txt     # Development-only tools (ruff); ruff.toml holds the lint rules
-├── .env.example             # Configuration template
-├── LICENSE                  # MIT license for the project's own code and documentation
-├── project_map.md           # Module map and data flow (developer docs, Chinese)
-├── desktop/                 # Desktop client: Electron shell, bundled PostgreSQL and Python, installers
-├── .github/workflows/       # tests.yml lints and runs the Python tests; desktop.yml builds the Windows and Linux installers
-├── demo/                    # The Flask application
-│   ├── app.py               # Entry point: lecture context and generation, exports, module registration
-│   ├── edition.py           # Desktop client or development setup, and the data folder (ZHIYE_EDITION, ZHIYE_DATA_DIR)
-│   ├── schema.sql           # PostgreSQL schema; init_db.py creates it and loads seed data
-│   ├── prompts.py, prompts/ # Prompt assembly and versioned prompt files (lectures, quizzes, slides)
-│   ├── quizzes.py           # Quizzes and lecture-linked quizzes
-│   ├── presentations.py     # Classroom slides (rendering in ppt_*.py and pptkit_export.py)
-│   ├── packages.py          # Lesson package export
-│   ├── grading.py           # Grading and evidence drafts
-│   ├── profiles.py          # Student profiles and evidence; roster_import.py for CSV import
-│   ├── catalog.py           # Lesson-prep copies; uploads.py / vision.py for uploads and image reading
-│   ├── courses.py, classes.py # Courses, their classes and rosters, class profiles; legacy data migration
-│   ├── knowledge.py         # Course knowledge library; recognizes points in uploads → teacher review → library
-│   ├── retrieval.py         # Default anchored mode, whole-course hybrid and vector retrieval, point suggestions; embed.py embedding client; quick_start.py one-click lesson
-│   ├── reviews.py           # Revisions and review; quality.py automated checks
-│   ├── sectioned.py         # Outline → per-section calls → checks and one rewrite → assembly
-│   ├── gate.py, progress.py # Shared model-concurrency gate; live text of running jobs (display only)
-│   ├── mathcheck.py         # Recomputes written arithmetic and substitutes stated solutions
-│   ├── figures.py           # Validates figure specs and renders SVG/PNG; richdoc.py exports formulas, figures, tables
-│   ├── scale/               # Optional chapter-sized corpus, synthetic class, retrieval and generation benchmarks, evaluation set
-│   ├── templates/, static/  # Frontend page, scripts and styles (vanilla JS, no build step)
+├── server/                  # The service: Flask API and web page
+│   ├── app.py               # Entry point: lecture context and generation, module registration
+│   ├── init_db.py           # Creates and migrates the database; schema.sql holds the tables
+│   ├── edition.py, paths.py # Client or development setup and the data folder; where the program files are
+│   ├── workspace.py, deletion.py  # Workspace settings; deleting uploads, students, lectures and grading records
+│   ├── lecture/             # Lesson design, prompts, sectioned writing, checks, teacher review, traces and jobs
+│   ├── slides/              # Slide planning, layout, templates, PPTX export and visual review
+│   ├── quiz/                # Practice questions (quizzes.py) and grading (grading.py)
+│   ├── course/              # Courses, classes, students and profiles, lesson tasks, knowledge library, one-click lesson
+│   ├── retrieval/           # Uploads, image reading (vision.py) and retrieval (engine.py, api.py)
+│   ├── llm/                 # Model transport, embeddings, model settings, concurrency and live text
+│   ├── render/              # Formulas, figures, exports, handouts and the lesson package
+│   ├── prompts/             # Versioned prompt files
+│   ├── seed/                # Demonstration data for the development setup (not in the installers)
+│   ├── templates/, static/  # Web page, scripts and styles (vanilla JS, no build step)
 │   └── tests/               # Unit and integration tests; offline sandboxes serve_*_fixture.py
-├── docs/                    # Top-level design (design.md), feature documentation and topic notes (Chinese); scale-data.md for the benchmarks
-├── tools/ppt-kit/           # In-repo slide layout engine
+├── desktop/                 # Desktop client: Electron shell, bundled PostgreSQL and Python, installers
+├── evals/                   # Scale corpus and synthetic class, retrieval and generation benchmarks, evaluation set
+├── tools/                   # dev.sh (run from source), build_icons.py, ppt-kit/ (in-repo slide layout engine)
 ├── assets/ppt-templates/    # Slide templates and previews
-├── experiments/             # 2026-10-12 fixed-input comparison experiment; 2026-11-26 retrieval and one-click lesson evaluations
-└── artifacts/               # Sample files for grading
+├── docs/                    # Design, features, module map (project_map.md), user guide; samples/ to try grading
+├── experiments/             # 2026-10-12 fixed-input comparison; 2026-11-26 retrieval and one-click lesson evaluations
+├── .github/workflows/       # tests.yml lints and runs the Python tests; desktop.yml builds the installers
+├── requirements.txt         # Python dependencies (requirements-dev.txt and ruff.toml are for development)
+├── .env.example             # Configuration template
+└── LICENSE                  # MIT license for the project's own code and documentation
 ```
 
 Runtime data is written to `.runtime/` (ignored; below `ZHIYE_DATA_DIR` when set): the upload store, grading store, slide-review records and exported lesson packages.
@@ -217,7 +210,7 @@ Runtime data is written to `.runtime/` (ignored; below `ZHIYE_DATA_DIR` when set
 ## Tests
 
 ```bash
-.venv/bin/python -m unittest discover -s demo/tests -v
+.venv/bin/python -m unittest discover -s server/tests -v
 ```
 
 Tests create a temporary schema in the dedicated database and drop it afterwards; they never touch production data or call a real model. With Node.js installed, frontend behaviour regressions run as well. The desktop client has its own unit tests (`cd desktop && npm test`) and a smoke test of the bundled runtime (see [Desktop Client](#desktop-client-windows--linux)).
@@ -233,15 +226,15 @@ The detailed documents are written in Chinese.
 | [docs/design.md](docs/design.md) | **Top-level design**: how the topic (VLM + RAG for personalised lectures, quizzes and grading) maps onto the system, the design principles, the architecture, how retrieval, image reading and personalisation each work, the key decisions in order with their reasons, the evidence so far and the open problems |
 | [docs/user-guide.md](docs/user-guide.md) | **Teacher's guide**: installing the client, connecting a model, setting up courses, classes and students, then lectures, quizzes, slides, grading, backup and common problems |
 | [docs/features.md](docs/features.md) | Behaviour, limits and design details of each page: lectures, profiles, retrieval, quizzes, slides, lesson packages, grading, job queue, experiments |
-| [project_map.md](project_map.md) | Module responsibilities, call relationships, data flow and storage — read before changing code |
+| [docs/project_map.md](docs/project_map.md) | Module responsibilities, call relationships, data flow and storage — read before changing code |
 | [docs/image-lecture-workflow.md](docs/image-lecture-workflow.md) | How image reading feeds into lectures, and its limits |
 | [docs/scale-data.md](docs/scale-data.md) | Optional chapter-sized corpus and synthetic class, the retrieval evaluation, the generation benchmark and the fixed evaluation set of the default writing mode |
 | [docs/ppt-template-integration.md](docs/ppt-template-integration.md) | Semantic slide layouts, template adaptation and version compatibility |
-| [demo/prompts/README.md](demo/prompts/README.md) | Prompt versions and the actual input structure |
+| [server/prompts/README.md](server/prompts/README.md) | Prompt versions and the actual input structure |
 | [docs/archive/](docs/archive/) | Early VLM + RAG planning drafts from 2026-10-21; historical only, not the current implementation |
 | [experiments/2026-11-26-rag](experiments/2026-11-26-rag/README.md) | Files of the whole-course retrieval evaluation: retrieval results, citation judgements and blind copies for teacher scoring; results in docs/scale-data.md |
 | [experiments/2026-11-26-quick-start](experiments/2026-11-26-quick-start/README.md) | Files of the one-click lesson and default material mode evaluation: suggestion accuracy, real-course scenarios and citation judgements; results in docs/scale-data.md |
-| [experiments/2026-10-12-bayes](experiments/2026-10-12-bayes/summary.md), [demo/VERIFICATION.md](demo/VERIFICATION.md) | Historical comparison experiment and early engineering verification |
+| [experiments/2026-10-12-bayes](experiments/2026-10-12-bayes/summary.md), [docs/archive/VERIFICATION.md](docs/archive/VERIFICATION.md) | Historical comparison experiment and early engineering verification |
 
 ## License
 
@@ -251,19 +244,19 @@ Third-party material keeps its own terms and is not relicensed:
 
 | Material | Where | Terms |
 | --- | --- | --- |
-| KaTeX 0.16.11 | `demo/static/vendor/katex/` | MIT (license in that folder) |
-| Lucide 0.469.0 icons (only the shapes the interface uses, copied unchanged; rebuilt by `tools/build_icons.py`) | `demo/static/vendor/lucide/` | ISC, with portions from Feather under MIT (license in that folder) |
-| AutoAnimate 0.10.2 list transitions (`index.mjs` copied unchanged) | `demo/static/vendor/auto-animate/` | MIT (license in that folder) |
+| KaTeX 0.16.11 | `server/static/vendor/katex/` | MIT (license in that folder) |
+| Lucide 0.469.0 icons (only the shapes the interface uses, copied unchanged; rebuilt by `tools/build_icons.py`) | `server/static/vendor/lucide/` | ISC, with portions from Feather under MIT (license in that folder) |
+| AutoAnimate 0.10.2 list transitions (`index.mjs` copied unchanged) | `server/static/vendor/auto-animate/` | MIT (license in that folder) |
 | Slide templates from the LibreOffice design candidates | `assets/ppt-templates/` | CC0 and MIT, see `assets/ppt-templates/licenses/` |
 | Bundled in the desktop packages | PostgreSQL 17, CPython 3.12, Electron with Chromium, and the Python packages in `requirements.txt` | Each under its own license (PostgreSQL License, PSF License, MIT, BSD, Apache-2.0 and similar; psycopg is LGPL-3.0). The license texts ship inside the packages |
 
 ## Status
 
 - **Implemented**: lecture generation and review, matching quizzes, classroom slides, lesson packages, grading into profiles, and batch import of student data. All are covered by automated tests and have been run end to end once with a real model (qwen3.8-max).
-- **Lesson-design writing (the default since 2026-11-14)**: covered by automated tests. Measured with a real model (qwen3.8-max) on 2026-11-17 with the released checks, outside the app's own pages: three saved lessons rewritten through `demo/scale/design_compare.py` (57k–98k tokens, 162–259 seconds each), and four lessons of the new fixed evaluation set (`demo/scale/evalset.py`, [docs/scale-data.md](docs/scale-data.md#评测集默认写作方式)). Of those four, three were saved (53k–138k tokens, 178–371 seconds; the 90-minute lesson cost the most) and one failed because the design check treats a blank line in a board list as missing text. Every saved lesson needed the design's one automatic repair, and the design step takes about nine tenths of the time. On 2026-11-18 the same four lessons were run again after each round of changes ([docs/scale-data.md](docs/scale-data.md#2026-11-18改动前后对照dev-的-l1l2p1p2)): all four were saved every time; a design that is usable but has reminders is now corrected in place (only the changed parts are sent back) instead of being rewritten, which cut that second call from a median of 77 seconds to 8–13 seconds and the whole lesson from 216 to 128–161 seconds (median); tokens per lesson still vary between 63k and 95k, mostly with how many segments need a rewrite. The design still needs that second call in every lesson, and the most common reminder left is an objective that the exercises named for it do not test. No lesson written this way has been reviewed by a teacher.
-- **Added on 2026-11-10, covered by automated tests and exercised in the offline sandbox**: sectioned writing with automatic rewrite, streaming preview, LaTeX formulas and program-drawn figures, arithmetic recomputation, class batches with bounded model concurrency, automatic single retry for invalid quiz and slide output, an installable (PWA) shell, and the scale corpus with its benchmarks. Real-model use of these is small so far: two sectioned lectures through the batch queue (`demo/scale/bench.py --real`, 2026-11-10), and the lesson-design runs above, which use the formulas, the figures and the arithmetic check.
+- **Lesson-design writing (the default since 2026-11-14)**: covered by automated tests. Measured with a real model (qwen3.8-max) on 2026-11-17 with the released checks, outside the app's own pages: three saved lessons rewritten through `evals/design_compare.py` (57k–98k tokens, 162–259 seconds each), and four lessons of the new fixed evaluation set (`evals/evalset.py`, [docs/scale-data.md](docs/scale-data.md#评测集默认写作方式)). Of those four, three were saved (53k–138k tokens, 178–371 seconds; the 90-minute lesson cost the most) and one failed because the design check treats a blank line in a board list as missing text. Every saved lesson needed the design's one automatic repair, and the design step takes about nine tenths of the time. On 2026-11-18 the same four lessons were run again after each round of changes ([docs/scale-data.md](docs/scale-data.md#2026-11-18改动前后对照dev-的-l1l2p1p2)): all four were saved every time; a design that is usable but has reminders is now corrected in place (only the changed parts are sent back) instead of being rewritten, which cut that second call from a median of 77 seconds to 8–13 seconds and the whole lesson from 216 to 128–161 seconds (median); tokens per lesson still vary between 63k and 95k, mostly with how many segments need a rewrite. The design still needs that second call in every lesson, and the most common reminder left is an objective that the exercises named for it do not test. No lesson written this way has been reviewed by a teacher.
+- **Added on 2026-11-10, covered by automated tests and exercised in the offline sandbox**: sectioned writing with automatic rewrite, streaming preview, LaTeX formulas and program-drawn figures, arithmetic recomputation, class batches with bounded model concurrency, automatic single retry for invalid quiz and slide output, an installable (PWA) shell, and the scale corpus with its benchmarks. Real-model use of these is small so far: two sectioned lectures through the batch queue (`evals/bench.py --real`, 2026-11-10), and the lesson-design runs above, which use the formulas, the figures and the arithmetic check.
 - **Whole-course retrieval (2026-11-26; the page default for part of that day, now an option)**: material is retrieved from every passage of the course, not only the selected knowledge points. Three queries (explanation, worked examples, the learner's difficulties) are each ranked by BM25 and by embedding similarity, fused by weighted reciprocal rank, held to a relevance floor, and every selected point keeps at least one passage. The teacher sees the picked passages and runners-up under 「课程资料依据」 and can drop or add them before generating. Two checks were added: whether the retrieved material was cited, and whether a citation points to a material that shares almost nothing with the sentence while another one matches it. Measured ([docs/scale-data.md](docs/scale-data.md#整门课检索2026-11-26)): on a real course of 97 materials (622 passages), the right knowledge point ranks in the top three for 96.5% of 57 questions, which the coding assistant wrote from the knowledge-point names and no teacher has reviewed. On four lessons of the evaluation set, compared with exact selection and with no material (one lecture per lesson and condition), it used 12% fewer tokens than exact selection and failed 3 automated checks against 6. A model of the same family judged 87% of its cited lines supported by the cited material, against 66%, but that judge agreed with itself on only about 86% of lines across two passes, and a later rerun of exact selection on the same code scored 85%, so the gap is within run-to-run variation. The six passages it retrieved from outside the lesson were never cited. Without material, the model did not invent citation numbers.
 - **One-click lesson and the default material mode (2026-11-26, the page default since then)**: a teacher can write the lesson's focus instead of ticking knowledge points; retrieval over the whole course suggests points, each with the passages behind it, and the teacher removes or adds points before the lesson is created. The default material mode is now "all material of the lesson's points, plus course-wide passages for the learner": the confirmed points' material is given whole, exactly as exact selection gives it; retrieval adds passages from elsewhere in the course only when the learner's errors point there (never from later chapters), and picks excerpts inside the lesson's own material only when it exceeds the 16,000-character budget. Measured ([docs/scale-data.md](docs/scale-data.md#一键备课与本课资料保底2026-11-26)): the suggestion rule, tuned on the evaluation set's dev lessons, ticked every right point on all 12 lessons, and 70% (dev) and 88% (holdout) of the ticked points were right; on the real course it ticked 94% of the right points for questions the coding assistant wrote. On the eight evaluation lessons the default mode gave the model exactly the material exact selection gives. Against exact selection rerun on the same code (four lessons, one lecture each) it used 445,764 tokens against 395,632, failed 11 automated checks against 9, and had 79% of its cited lines judged supported against 85%: no larger than the differences between two runs of exact selection. A learner note pointing to an earlier point brought in a passage, which the lecture used only for its pretest. Four holdout lessons were created through the one-click flow with every suggestion accepted and generated end to end. On the real course, two of the three course-wide passages picked for learner notes were off target. No teacher has scored any of these lectures.
 - **Desktop client (2026-11-13)**: the Linux packages were built and run on Linux: first start on an empty data folder, the getting-started guide, restarting the service, backup, and a clean shutdown. The `.deb` package was installed in an Ubuntu 24.04 virtual machine (with the AppArmor user-namespace restriction on) and started with Chromium's sandbox; they have not been tried on Debian or older Ubuntu releases. The Windows installer is built and smoke-tested on GitHub Actions and has been installed and tested on a real Windows computer. On 2026-11-18 the client moved from Electron 38 to 45 (electron-builder 26.18) and the service from Flask's development server to waitress: the client tests, the smoke test and the Linux package build pass, but the installed packages have not yet been retried in the Ubuntu virtual machine or on Windows.
-- **Known issues**: single-call lectures came back at about a third of the requested length (1,177 of 3,600–5,400 characters in the one qwen3.8-max run). Sectioned writing was meant to fix this and has been measured once (`demo/scale/bench.py --real`, two lectures, 2026-11-10): 5,816 and 5,554 characters, both still flagged by the length check, at six and seven model calls and about 158k tokens per lecture. Lesson-design writing sets a length limit per segment from its minutes instead of a target for the whole lecture; its cost is given above. Both samples are too small to say how often either mode meets its limits. Lectures and quizzes still contain occasional math errors from the model; the arithmetic check only catches numbers that disagree, so teachers still need to check every question.
+- **Known issues**: single-call lectures came back at about a third of the requested length (1,177 of 3,600–5,400 characters in the one qwen3.8-max run). Sectioned writing was meant to fix this and has been measured once (`evals/bench.py --real`, two lectures, 2026-11-10): 5,816 and 5,554 characters, both still flagged by the length check, at six and seven model calls and about 158k tokens per lecture. Lesson-design writing sets a length limit per segment from its minutes instead of a target for the whole lecture; its cost is given above. Both samples are too small to say how often either mode meets its limits. Lectures and quizzes still contain occasional math errors from the model; the arithmetic check only catches numbers that disagree, so teachers still need to check every question.
 - **Not yet done**: teacher scoring of the with/without-profile comparison (on 2026-11-18 the evaluation set produced the pairs for four one-to-one lessons, eight lectures in all, with blind A/B copies; the program statistics show no consistent difference, which says nothing about usefulness), teacher scoring of the three-way material comparison (whole-course retrieval, exact selection, no material; blind copies in `experiments/2026-11-26-rag/blind/`), an ablation of the vision component, and independent teacher review. Until then, no claims can be made about saving preparation time or improving learning. Slides adapted by the model still use plain-text formulas and carry no figures (slides laid out from a lesson design use editable text with real sub- and superscripts and redraw the figures). Exported HTML and plain text write formulas as plain Unicode (P(A₁ | D), x²), not typeset.

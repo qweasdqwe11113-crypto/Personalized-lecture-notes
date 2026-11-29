@@ -55,7 +55,7 @@ test('pages may only use clipboard writing and full screen', () => {
 test('every entry of the page menu is one the client knows', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const template = fs.readFileSync(path.join(__dirname, '..', '..', 'demo', 'templates', 'index.html'), 'utf8');
+  const template = fs.readFileSync(path.join(__dirname, '..', '..', 'server', 'templates', 'index.html'), 'utf8');
   const asked = [...template.matchAll(/data-app="([a-z-]+)"/g)].map(m => m[1]);
   assert.deepEqual([...new Set(asked)].sort(), [...policy.MENU_ACTIONS].sort());
 });

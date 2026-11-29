@@ -1,6 +1,6 @@
 # 顶层设计
 
-更新日期：2026-11-26。本文说明系统为什么这样设计：选题怎么拆，遵循哪些原则，整体怎么分层，RAG、VLM、个性化三条主线各自怎么落地，关键决定是怎么一步步定下来的，用什么证据检验，还缺什么。各页面的行为见 [features.md](features.md)，模块与代码见 [project_map.md](../project_map.md)，评测数据见 [scale-data.md](scale-data.md)。
+更新日期：2026-11-26。本文说明系统为什么这样设计：选题怎么拆，遵循哪些原则，整体怎么分层，RAG、VLM、个性化三条主线各自怎么落地，关键决定是怎么一步步定下来的，用什么证据检验，还缺什么。各页面的行为见 [features.md](features.md)，模块与代码见 [project_map.md](project_map.md)，评测数据见 [scale-data.md](scale-data.md)。
 
 ## 1. 选题怎么拆
 
@@ -199,9 +199,9 @@ flowchart LR
 | 文档 | 内容 |
 | --- | --- |
 | [features.md](features.md) | 每个页面的行为、限制和设计细节 |
-| [project_map.md](../project_map.md) | 模块职责、调用关系、数据流和存储 |
+| [project_map.md](project_map.md) | 模块职责、调用关系、数据流和存储 |
 | [scale-data.md](scale-data.md) | 评测集、检索评测、生成对照的数据与局限 |
 | [image-lecture-workflow.md](image-lecture-workflow.md) | 图片识读怎么进入讲义 |
-| [demo/prompts/README.md](../demo/prompts/README.md) | 提示词版本与模型实际收到的输入 |
+| [server/prompts/README.md](../server/prompts/README.md) | 提示词版本与模型实际收到的输入 |
 | [user-guide.md](user-guide.md) | 按操作顺序写的使用指南 |
 | [archive/](archive/) | 2026-10-21 的 VLM + RAG 规划稿，只作历史参考 |

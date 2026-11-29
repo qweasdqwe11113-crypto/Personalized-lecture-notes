@@ -1,5 +1,5 @@
-/* Start-up screen. Colours follow the workspace page (demo/static/tokens.css) and its chosen preset,
-   so the hand-over is seamless; the mark is the page's own (demo/static/brand.css). */
+/* Start-up screen. Colours follow the workspace page (server/static/tokens.css) and its chosen preset,
+   so the hand-over is seamless; the mark is the page's own (server/static/brand.css). */
 :root {
   --base: #0b7a6e;
   --accent: var(--base);

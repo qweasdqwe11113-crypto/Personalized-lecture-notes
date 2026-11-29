@@ -4,9 +4,9 @@
 
 ## 与当前项目的关系
 
-- 默认课件链路由 `demo/presentations.py` 与 `demo/ppt_story.py` 校验语义 JSON，`demo/pptkit_export.py` 调用新增的 `pptkit/classroom.py`，生成 10 类教学布局并进行几何检查。蓝白教学及全部 8 套真实 PPTX 母版的新任务均使用语义布局，分别适配颜色、安全区域及装饰。原生表格的行列、内边距和字号同步缩放。讲稿、来源、版本指纹及修正记录由课堂适配器写入。
+- 默认课件链路由 `server/slides/presentations.py` 与 `server/slides/ppt_story.py` 校验语义 JSON，`server/slides/pptkit_export.py` 调用新增的 `pptkit/classroom.py`，生成 10 类教学布局并进行几何检查。蓝白教学及全部 8 套真实 PPTX 母版的新任务均使用语义布局，分别适配颜色、安全区域及装饰。原生表格的行列、内边距和字号同步缩放。讲稿、来源、版本指纹及修正记录由课堂适配器写入。
 - 保留 `RULES/`、`prompts/`、`pptkit/` 及测试用的 `examples/deck.json`、`examples/build_demo.py`。示例 PPTX、PDF 和截图已移除，不影响课件生成；需要时可重新生成。
-- 教学适用要求在 `demo/prompts/lecture-ppt-v3.md`，新增概念、推导、对比、表格、流程等语义字段。v2 提示词与旧渲染版本继续用于历史记录。
+- 教学适用要求在 `server/prompts/lecture-ppt-v3.md`，新增概念、推导、对比、表格、流程等语义字段。v2 提示词与旧渲染版本继续用于历史记录。
 - 与项目现有模板的具体搭配、取舍及接入要求见 [教学适配说明](../../docs/ppt-template-integration.md)。
 
 ## 可选的离线检查
