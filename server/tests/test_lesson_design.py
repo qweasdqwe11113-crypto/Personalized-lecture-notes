@@ -5,10 +5,8 @@ Real PostgreSQL in a disposable schema for the pipeline; every model reply is an
 import copy
 from itertools import count
 import json
-import sys
 from types import SimpleNamespace
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import test_courses_jobs as base  # importing the class itself would make unittest run its tests again here
@@ -561,28 +559,6 @@ class TextMeasures(unittest.TestCase):
         self.assertEqual(phrases['当n>100且p<0.05时可以近似。'], 3)
         self.assertNotIn('n>100且p<0.05', phrases)
         self.assertGreater(style.summary(text)['repeated_share'], 0.5)
-
-    def test_baseline_reads_minutes_per_problem_from_a_design_or_an_old_schedule(self):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'evals'))
-        import quality_baseline as baseline
-        design = D.validate(design_reply(), CONTEXT)[0]
-        self.assertEqual(baseline.minutes_per_item('', {'lesson_design': design}), 3.4)
-        old = ('# 课\n## 本次学习安排\n导入 10 分钟，贝叶斯推导与例题 15 分钟，练习与小结 10 分钟，总计 35 分钟。\n'
-               '## 例题与检验\n例题 1 …… 例题 2 …… 练习 1 …… 练习 2 …… 练习 3 ……\n')
-        self.assertEqual(baseline.minutes_per_item(old, {}), 5.0)
-        chinese = '# 课\n## 本次学习安排\n第四环节，完成例一、例二以及练一，用时约十分钟。\n## 例题与检验\n例1 例2 练1\n'
-        self.assertEqual(baseline.minutes_per_item(chinese, {}), 3.3)
-        self.assertIsNone(baseline.minutes_per_item('# 课\n没有安排', {}))
-        self.assertEqual(baseline.index_style('A1 与 A2')[0], 'plain')
-        self.assertEqual(baseline.index_style('A₁ 与 A₂')[0], 'unicode')
-        self.assertEqual(baseline.index_style('$A_1$ 与 $A_{2}$')[0], 'latex')
-        deck = {'slides': [{'kind': 'question', 'notes': '', 'visual': {'type': 'practice', 'problem': '求 P(A|B)。'}},
-                           {'kind': 'concept', 'notes': '', 'visual': {'type': 'recap'}},
-                           {'kind': 'summary', 'notes': '', 'visual': {'type': 'recap'}}]}
-        quiz = {'questions': [{'stem': '另一道题', 'answer': 'a', 'analysis': '等等，让我重新仔细计算'}]}
-        found = baseline.companions('练习：求 P(A|B)。', deck, quiz)
-        self.assertEqual((found['deck']['problems_verbatim'], found['deck']['closing_review_slides']), (1, 2))
-        self.assertEqual((found['quiz']['stems_verbatim'], found['quiz']['self_corrections']), (0, 1))
 
     def test_live_preview_can_add_parts_once_the_design_is_known(self):
         hub = ProgressHub()

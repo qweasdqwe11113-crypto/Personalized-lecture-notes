@@ -2,8 +2,7 @@
 
 Every measure is a plain text match. It cannot tell whether a sentence is true, useful or well
 taught, and a quoted wrong answer can trip a pattern. quality.py shows the counts as reminders
-for lessons written from a lesson design; scale/quality_baseline.py prints them so that outputs
-of different pipeline versions can be compared on the same terms.
+for lessons written from a lesson design.
 """
 import re
 

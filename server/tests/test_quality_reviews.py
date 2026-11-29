@@ -1,13 +1,11 @@
 """Text-check boundaries and real PostgreSQL review transactions, no Qwen."""
 import hashlib
-import json
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 import unittest
 
 from test_profiles import ProfileDatabaseFixture, module
 from lecture.quality import REVIEW_ITEMS, assess_scope, check_output
-from lecture.reviews import retain_feedback_issues
 
 
 class QualityTests(unittest.TestCase):
@@ -229,20 +227,3 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
         self.assertEqual(self.client.get('/api/lectures/999/review').status_code,404)
         self.assertEqual(self.client.post('/api/lectures/999/revisions',json=self.revision()).status_code,404)
         self.assertEqual(self.client.post(f'/api/lectures/{self.lecture_id}/revisions',json=self.revision(),headers={'Origin':'https://invalid.example'}).status_code,403)
-
-    def test_feedback_import_is_idempotent_and_requires_original_fingerprint(self):
-        issue=self.issue(category='math',support='not_applicable',material_id=None)
-        body=self.bundle()['original']['content']
-        catalog=[{**issue,'key':'fixture-feedback','lecture_id':self.lecture_id,'content_sha256':hashlib.sha256(body.encode()).hexdigest()}]
-        with patch('pathlib.Path.read_text',return_value=json.dumps(catalog)):
-            with self.fixture_db() as c:
-                retain_feedback_issues(c)
-                retain_feedback_issues(c)
-        self.assertEqual(len(self.bundle()['issues']),1)
-        self.assertEqual(self.bundle()['expected_revision'],1)
-        catalog[0]['key']='different-feedback'
-        catalog[0]['content_sha256']='0'*64
-        with patch('pathlib.Path.read_text',return_value=json.dumps(catalog)):
-            with self.fixture_db() as c:
-                retain_feedback_issues(c)
-        self.assertEqual(len(self.bundle()['issues']),1)

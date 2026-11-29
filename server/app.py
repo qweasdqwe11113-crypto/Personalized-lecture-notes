@@ -25,7 +25,7 @@ from lecture.runs import (create_run, fail_run, interrupted_runs, mark_attempt, 
                   save_success)
 from lecture.quality import assess_scope, check_output
 from lecture.reviews import ReviewError, add_issue, review_bundle, save_revision
-from course.courses import TOPICS, REFERENCE_EXAMPLES, course_family  # noqa: F401  (experiment.py reads app.TOPICS)
+from course.courses import TOPICS, REFERENCE_EXAMPLES, course_family  # noqa: F401  (the tests read app.TOPICS)
 from course.catalog import load_catalog, register_catalog
 from deletion import register_deletion
 from render.exports import register_exports

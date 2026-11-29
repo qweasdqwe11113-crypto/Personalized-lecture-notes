@@ -100,7 +100,7 @@ def probabilities_out_of_range(content):
 SUPPORT_VERSION = 'lexical-attribution-v1'
 # A cited line is listed when it shares little with the material it cites (below LOW) yet clearly
 # more with another material the model was given (at least CLOSER, and twice as much). Calibrated on
-# the 19 saved lectures (docs/scale-data.md): a plain share threshold flagged 34 of 87 cited lines,
+# 19 saved lectures: a plain share threshold flagged 34 of 87 cited lines,
 # nearly all paraphrases or computed results; this rule flagged none of the 66 same-language lines.
 LOW, CLOSER = 0.15, 0.2
 MIN_TERMS = 6   # shorter lines (「依据：[M3]」, a bare formula) say too little to compare

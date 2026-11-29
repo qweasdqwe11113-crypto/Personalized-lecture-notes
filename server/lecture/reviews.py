@@ -1,8 +1,6 @@
 """Teacher review audit. All writes lock a lecture and check its event revision."""
 import difflib
 import hashlib
-import json
-from paths import SEED
 
 from psycopg.types.json import Jsonb
 from lecture.quality import REVIEW_ITEMS, check_output
@@ -104,20 +102,6 @@ def add_issue(conn, lecture_id, data):
     check_event(lecture, data)
     version = version_row(conn, lecture, data.get('target_revision'))
     return insert_issue(conn, lecture, version, data)
-
-
-def retain_feedback_issues(conn):
-    """Only import feedback if its exact excerpt matches that original lecture."""
-    catalog = json.loads((SEED / 'feedback_issues.json').read_text(encoding='utf-8'))
-    for issue in catalog:
-        lecture = conn.execute('SELECT * FROM lectures WHERE id=%s FOR UPDATE', (issue['lecture_id'],)).fetchone()
-        if (not lecture or issue['excerpt'] not in lecture['content'] or
-                hashlib.sha256(lecture['content'].encode()).hexdigest() != issue['content_sha256']):
-            continue
-        if conn.execute('SELECT id FROM lecture_issues WHERE external_key=%s', (issue['key'],)).fetchone():
-            continue
-        data = {**issue, 'recorder':'回复稿核对（原反馈作者与时间未单独记录）'}
-        insert_issue(conn, lecture, version_row(conn, lecture, 0), data, 'feedback', issue['key'])
 
 
 def change_report(before, after):

@@ -11,7 +11,6 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
 from course.profiles import retain_initial_evidence
-from lecture.reviews import retain_feedback_issues
 from course.classes import ensure_course_structure
 from edition import data_dir, release
 from paths import SEED, SERVER
@@ -67,9 +66,6 @@ def initialize(conn, demo=True):
             conn.execute('INSERT INTO materials VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING',
                          tuple(r[k] for k in ('id','knowledge_id','title','content','source_title','source_url','section')))
     retain_initial_evidence(conn)
-    if demo:
-        # Reviewer feedback on the demonstration lectures; the release has none of those lectures.
-        retain_feedback_issues(conn)
     # Demo courses and classes, and legacy lesson copies filed under a course (once).
     ensure_course_structure(conn, presets=demo)
     return {t: conn.execute(sql.SQL('SELECT count(*) AS n FROM {}').format(sql.Identifier(t))).fetchone()['n']

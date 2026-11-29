@@ -1,9 +1,7 @@
-"""Scale corpus, arithmetic and figure checks, rich exports, and automatic repair of structured replies."""
+"""Arithmetic and figure checks, rich exports, and automatic repair of structured replies."""
 from io import BytesIO
 import json
 import math
-from pathlib import Path
-import sys
 import unittest
 from unittest.mock import patch
 
@@ -12,17 +10,10 @@ from docx import Document
 import test_presentations as slides  # modules, not classes: importing a TestCase would rerun its tests here
 import test_quizzes as quizzes
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'evals'))
-import corpus
-import eval_retrieval
-import examples
 from render import figures
-import load
 from render import mathcheck
 from render import rendering
 from render import richdoc
-from llm.embed import HashingEmbedder
-from retrieval import engine as retrieval
 
 module = quizzes.module
 TREE = {'type': 'probability_tree', 'title': '概率树', 'root': '全部产品', 'branches': [
@@ -56,14 +47,6 @@ class ArithmeticTests(unittest.TestCase):
         self.assertEqual(mathcheck.evaluate('2(3+4)^2'), 98)
         with self.assertRaises(mathcheck.MathError):
             mathcheck.evaluate('__import__("os")')
-
-    def test_generated_worked_examples_are_internally_consistent(self):
-        for kind in examples.GENERATORS:
-            text = examples.worked_examples(kind, 12, 3)
-            report = mathcheck.check_text(text)
-            self.assertEqual(report['findings'], [], kind)
-            self.assertGreater(report['checked'], 0, kind)
-            self.assertEqual(text, examples.worked_examples(kind, 12, 3))
 
 
 class FigureTests(unittest.TestCase):
@@ -159,58 +142,6 @@ class RichExportTests(unittest.TestCase):
         self.assertIn('花费 $5 和 $8', text)
         self.assertTrue(len(saved.inline_shapes) == 1 or '【图：概率树】' in text)
         self.assertIn('【图：概率树】A1（0.6）', richdoc.plain_text(self.CONTENT))
-
-
-class ScaleDataTests(quizzes.ProfileDatabaseFixture):
-    def test_install_is_idempotent_exercises_budget_and_retrieval_and_removes_cleanly(self):
-        with self.fixture_db() as conn:
-            before = {t: conn.execute(f'SELECT count(*) AS n FROM {t}').fetchone()['n']
-                      for t in ('students', 'knowledge_points', 'materials', 'course_tasks', 'learning_evidence')}
-            summary = load.install(conn, students=5, examples=8)
-            again = load.install(conn, students=5, examples=8)
-        self.assertEqual((summary['students'], len(summary['courses'])), (10, 2))
-        self.assertTrue(all('skipped' in course for course in again['courses']))
-        probability = next(c for c in summary['courses'] if c['key'] == 'scale_probability_v1')
-        self.assertEqual((probability['knowledge_points'], probability['materials']), (12, 24))
-        self.assertGreater(probability['characters'], 16000)
-        with self.fixture_db() as conn:
-            student = conn.execute("SELECT id FROM students WHERE subtitle LIKE '合成·大学%' ORDER BY id LIMIT 1").fetchone()['id']
-        # A chapter-sized task goes through the material budget that the three-paragraph seed never reached.
-        context = module.get_context(student, 'scale_probability_v1')
-        budget = context['input_budget']
-        self.assertGreater(budget['original_material_characters'], 16000)
-        self.assertLessEqual(budget['material_characters'], 16000)
-        self.assertTrue(any('selection' in material for material in context['materials']))
-        self.assertLessEqual(budget['context_characters'], 56000)
-        self.assertEqual(len(context['states']), 12)
-        self.assertTrue({s['state'] for s in context['states']} & {'needs_support', 'partial', 'mastered'})
-        # Vector retrieval now has to choose: far more chunks than the six it may return.
-        with patch.object(module, 'EMBEDDER', HashingEmbedder(256)):
-            ranked = module.get_context(student, 'scale_probability_v1', retrieval_mode='vector', goal='贝叶斯公式的分母怎么求')
-        with self.fixture_db() as conn:
-            chunks = conn.execute('SELECT count(*) AS n FROM material_chunks').fetchone()['n']
-        self.assertGreater(chunks, 40)
-        self.assertEqual(len(ranked['retrieval']['items']), 6)
-        with self.fixture_db() as conn:
-            removed = load.remove(conn)
-            after = {t: conn.execute(f'SELECT count(*) AS n FROM {t}').fetchone()['n'] for t in before}
-        self.assertEqual((removed['removed_students'], removed['removed_courses'], removed['kept']), (10, 2, []))
-        self.assertEqual(after, before)
-
-    def test_corpus_is_deterministic_and_retrieval_baseline_reports_all_rankers(self):
-        first = corpus.load_course('linear_equations', 4, 1)
-        self.assertEqual(first, corpus.load_course('linear_equations', 4, 1))
-        self.assertEqual(len(first['points']), 12)
-        self.assertTrue(all(len(point['queries']) == 2 and len(point['materials']) == 2 for point in first['points']))
-        report = eval_retrieval.evaluate(HashingEmbedder(512), examples=4)
-        self.assertEqual(len(report), 2)
-        for course in report:
-            # hybrid_rrf_w…: the fusion as the app ships it, BM25 weighted by retrieval.KEYWORD_WEIGHT.
-            self.assertEqual(set(course['rankers']), {'vector', 'bm25', 'hybrid_rrf', f'hybrid_rrf_w{retrieval.KEYWORD_WEIGHT}'})
-            self.assertEqual(course['queries'], 24)
-            for values in course['rankers'].values():
-                self.assertTrue(0 <= values['recall@1'] <= values['recall@3'] <= values['recall@6'] <= 1)
-            self.assertGreater(course['rankers']['bm25']['recall@6'], 0.7)
 
 
 class QuizRepairTests(quizzes.QuizFixture):

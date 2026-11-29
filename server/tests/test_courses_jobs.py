@@ -1,17 +1,12 @@
 """Course, ablation and real PostgreSQL queue contracts; never calls Qwen."""
 import copy
-import hashlib
 import json
 import os
-import sys
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Event, Lock
 from unittest.mock import patch
 
 from test_profiles import ProfileDatabaseFixture, SERVER, module
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'evals'))
-from experiment import build_manifest  # noqa: E402
 from lecture.jobs import JobQueue
 from course.profiles import retain_initial_evidence
 from lecture.prompts import prepare_request
@@ -82,14 +77,6 @@ class CourseJobTests(ProfileDatabaseFixture):
             response=self.client.post('/api/generate',json={'student_id':12,'topic':'probability_advanced','personalization_mode':'none'})
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.get_json()['context']['states'],[])
-
-    def test_manifest_has_all_paired_cells_fixed_material_goal_parameters_and_repeats(self):
-        m=build_manifest();self.assertEqual(len(m['cells']),12)
-        self.assertEqual(len({c['goal'] for c in m['cells']}),1)
-        self.assertEqual(len({c['sha256'] for c in m['cells'] if c['mode']=='none'}),1)
-        self.assertEqual({(c['student_id'],c['mode'],c['repeat']) for c in m['cells']}, {(s,mode,r) for s in [11,12,13] for mode in ['profile','none'] for r in [1,2]})
-        for c in m['cells']:
-            self.assertEqual(hashlib.sha256(c['request_body'].encode()).hexdigest(),c['sha256'])
 
     def test_university_check_uses_its_length_and_probability_scope(self):
         from lecture.quality import check_output

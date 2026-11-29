@@ -108,5 +108,5 @@ desktop.ini
 ehthumbs.db
 .directory
 
-# 课程资料、测试夹具、提示模板和已有实验记录应继续跟踪，
-# 不使用 *.txt、*.pdf、*.png、artifacts/ 等宽泛规则。
+# 本地测试数据和运行产物（实验结果、验证记录、试用样例）放在 .runtime/，不提交。
+# 测试代码和提示模板照常跟踪，所以不用 *.txt、*.pdf、*.png 这类宽泛规则。

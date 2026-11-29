@@ -52,7 +52,7 @@ SUGGEST_VERSION = 'point-suggest-v1'
 # for their point (the best chunk's fused score plus half the second's, so one long material cannot
 # outvote a short one by its length); a point is ticked when its vote reaches SUGGEST_SHARE of the
 # best point's, at most SUGGEST_MAX of them, and SUGGEST_SHOWN points are listed for the teacher.
-# Tuned on the evalset's dev lessons with text-embedding-v4 (scale/eval_point_suggest.py, 2026-11-26): of the
+# Tuned on development lessons with text-embedding-v4 (2026-11-26): of the
 # rules that ticked every answer point, 15 and 0.6 ticked the fewest others (precision 0.70 against 0.45 for
 # 30 and 0.5); a stricter 0.7 missed points, and a missed point's material is not given whole.
 SUGGEST_DEPTH = 15
@@ -72,7 +72,7 @@ ALTERNATIVES = 3   # runners-up per query the teacher can add on the page
 LEXICAL_FLOOR = 0.3
 VECTOR_MARGIN = 0.1
 # BM25's share in the fusion. Measured on a real course (English slides, Chinese questions) and two
-# Chinese chapters (docs/scale-data.md): full weight lowered the real course's MRR by 0.03, 0.5 by
+# Chinese chapters: full weight lowered the real course's MRR by 0.03, 0.5 by
 # 0.006, while 0.5 raised the Chinese chapters' MRR by 0.006–0.02.
 KEYWORD_WEIGHT = 0.5
 # What a chunk's vector and BM25 entry are computed from: the material's title, then the chunk. The
@@ -538,7 +538,7 @@ def hybrid_search(conn, embedder, plan, *, scope_ids, selected, class_id=None, k
         per_material, count = Counter(), 0
         ranked.append((query, order, scores, positions))
         # A later query fills its own places even when its best chunks were taken by an earlier one.
-        # Measured 2026-11-26 (docs/scale-data.md): counting those toward its places instead dropped
+        # Measured 2026-11-26: counting those toward its places instead dropped
         # the out-of-lesson chunks no lecture cited, but also in-lesson examples four of five cited.
         for index in order:
             if count >= role['limit']:

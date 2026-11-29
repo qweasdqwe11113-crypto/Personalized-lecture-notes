@@ -233,7 +233,7 @@ class RetrievalTests(ProfileDatabaseFixture):
     def test_adopt_is_idempotent_for_one_upload(self):
         record = {'title': '课件摘要', 'filename': 'lesson.txt', 'source_url': '',
                   'content': '全概率要求划分两两互斥且覆盖整个样本空间。'}
-        with patch('retrieval.api.read_upload', return_value=record):   # the route lives in retrieval_api.py
+        with patch('retrieval.api.read_upload', return_value=record):   # the route lives in retrieval/api.py
             first = self.client.post('/api/retrieval/adopt', json={'upload_id': 'abc', 'knowledge_id': 12})
             second = self.client.post('/api/retrieval/adopt', json={'upload_id': 'abc', 'knowledge_id': 12})
         self.assertEqual(first.status_code, 201)
@@ -268,14 +268,14 @@ class RetrievalTests(ProfileDatabaseFixture):
                                                                  'retrieval_mode': 'quantum'}).status_code, 400)
 
     def test_embedding_failures_never_reveal_the_endpoint_or_key(self):
-        client = embed.QwenEmbedder(model='embed-model', base='http://172.18.36.44:8000/v1', key='secret-key')
+        client = embed.QwenEmbedder(model='embed-model', base='http://192.0.2.10:8000/v1', key='secret-key')
         self.assertTrue(client.configured())
-        failure = urllib.error.HTTPError('http://172.18.36.44:8000/v1/embeddings', 404, 'nope', {}, None)
+        failure = urllib.error.HTTPError('http://192.0.2.10:8000/v1/embeddings', 404, 'nope', {}, None)
         with patch.object(embed.urllib.request, 'urlopen', side_effect=failure):
             with self.assertRaises(embed.EmbeddingError) as caught:
                 client.embed(['文本'])
         message = str(caught.exception)
-        self.assertNotIn('172.18.36.44', message)
+        self.assertNotIn('192.0.2.10', message)
         self.assertNotIn('secret-key', message)
         self.assertIn('HTTP 404', message)
 
