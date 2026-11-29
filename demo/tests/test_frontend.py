@@ -12,6 +12,9 @@ class FrontendTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_changing_page_does_not_play_entry_animations_again(self):
+        self.run_case('pageChangeDoesNotReplayEntryAnimations')
+
     def test_only_a_changed_passage_choice_is_sent_with_the_job(self):
         self.run_case('retrievalChoiceTravelsOnlyWhenChanged')
 

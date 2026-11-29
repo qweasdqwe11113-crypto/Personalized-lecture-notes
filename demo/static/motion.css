@@ -11,8 +11,10 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pop { from { opacity: 0; transform: scale(.4); } }
 
-/* Pages and tab panels arrive in place. */
-.workspace-page:not([hidden]) { animation: rise-in var(--d-2) var(--ease-out) both; }
+/* Pages and tab panels arrive in place. A page only rises: it is never transparent, so a change of
+   page does not blink. navigation.js keeps the entry animations inside it from playing again. */
+@keyframes page-arrive { from { transform: translateY(6px); } }
+.workspace-page:not([hidden]) { animation: page-arrive var(--d-2) var(--ease-out) backwards; }
 [role="tabpanel"]:not([hidden]) { animation: fade-in var(--d-2) var(--ease-out) both; }
 
 /* Dialogs rise out of the page and sink back when closed; the backdrop fades with them.
@@ -85,19 +87,8 @@ html:not(.entered) #workflow-strip { animation: rise-in var(--d-3) var(--ease-ou
 html:not(.entered) #settings-column { animation: rise-in var(--d-3) var(--ease-out) 180ms both; }
 html:not(.entered) #result-paper { animation: rise-in var(--d-3) var(--ease-out) 240ms both; }
 
-/* Page changes (navigation.js): a view transition moves only the page content; the sidebar and
-   header switch at once while the navigation highlight slides. */
-@keyframes page-out { to { opacity: 0; transform: translateY(-8px); } }
-@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
-.workspace-page:not([hidden]) { view-transition-name: page; }
-html.page-switching .workspace-page { animation: none; }
-html.page-switching::view-transition-old(root) { animation: none; opacity: 0; }
-html.page-switching::view-transition-new(root) { animation: none; }
 /* A theme change cross-fades the whole window (the browser's default view transition), 200 ms. */
 ::view-transition-group(root) { animation-duration: var(--d-2); }
-html.page-switching::view-transition-group(page) { animation-duration: var(--d-3); animation-timing-function: var(--ease-move); }
-html.page-switching::view-transition-old(page) { animation: page-out var(--d-2) var(--ease-in) both; }
-html.page-switching::view-transition-new(page) { animation: page-in var(--d-3) var(--ease-out) 60ms both; }
 
 /* Lecture generation: the current step breathes, the bar moves on, a finished step pops its tick. */
 @keyframes breathe { 50% { opacity: .45; } }
