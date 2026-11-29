@@ -12,6 +12,9 @@ class FrontendTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_a_reopened_lecture_shows_and_marks_its_newest_version(self):
+        self.run_case('reopenedLectureShowsItsNewestVersion')
+
     def test_lesson_page_ticks_whole_chapters_and_saves_when_generating(self):
         self.run_case('lessonPageTicksWholeChaptersAndSavesWhenGenerating')
 
