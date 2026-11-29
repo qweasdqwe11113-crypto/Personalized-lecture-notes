@@ -76,7 +76,7 @@ class PackageTests(QuizFixture):
         handbook = archive.read('附件/教师授课手册.md').decode()
         self.assertIn('三、讲义正文（R1）', handbook)
         self.assertIn('修订保存时留存', handbook)
-        self.assertIn('修订记录：测试教师', handbook)
+        self.assertIn('记录者：测试教师；说明：补充依据', handbook)
         self.assertIn('区分 P(A|B) 与 P(B|A)', docx_text(archive.read('教师授课手册.docx')))
         self.package('?revision=2', 404)
 

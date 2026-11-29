@@ -16,7 +16,6 @@ from lecture.quality import check_output
 from lecture.teaching import DEFAULTS, length_range
 from lecture.jobs import JobQueue
 from lecture.lecture_policy import budget_context, finalize_context, LectureInputError
-from lecture.reviews import REVIEW_ITEMS
 
 
 class LectureOptimizationTests(ProfileDatabaseFixture):
@@ -75,8 +74,7 @@ class LectureOptimizationTests(ProfileDatabaseFixture):
             from psycopg.types.json import Jsonb
             conn.execute('UPDATE lectures SET context=%s,content=%s WHERE id=%s',
                          (Jsonb(ctx),'# 核对图片\n独有的判断 [V1]',self.lecture_id))
-        payload=dict(expected_revision=0,base_revision=0,content='# 标题\n[V999]',recorder='测试教师',reason='核对来源',
-                     status='reviewed',review_seconds=0,checklist={k:True for k in REVIEW_ITEMS},resolutions=[],confirmed=True)
+        payload=dict(expected_revision=0,base_revision=0,content='# 标题\n[V999]',status='reviewed',confirmed=True)
         self.assertEqual(self.client.post(f'/api/lectures/{self.lecture_id}/revisions',json=payload).status_code,400)
         issue=dict(expected_revision=0,target_revision=0,category='citation_support',excerpt='独有的判断 [V1]',detail='图中支持此判断，仍需人工核对。',
                    material_id=None,visual_citation_id='V1',support='supported',recorder='测试教师',confirmed=True)

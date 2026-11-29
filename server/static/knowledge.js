@@ -46,6 +46,8 @@
     } catch (e) { say(e.message, true); }
   }
 
+  const prepare = uploadId => window.prepareLessonFromUpload?.(uploadId);
+
   // One line under each upload in the course or class resources.
   function uploadStatus(item) {
     if (!item.characters || item.course_id == null) return null;
@@ -55,7 +57,7 @@
     else if (pending(draft)) box.append(el('span', '正在识别知识点…', 'knowledge-badge running'));
     // A draft from the heading rules alone (model unavailable) can be run again once the model is set up.
     else if (draft.status === 'ready') box.append(el('span', `识别出 ${draft.count} 个知识点，待确认`, 'knowledge-badge ready'), button('审核并确认', () => review(item.id), 'primary'), button('重新识别', () => recognize(item.id)));
-    else if (draft.status === 'confirmed') box.append(el('span', `已确认 ${draft.count} 个知识点`, 'knowledge-badge done'), button('查看识别结果', () => review(item.id)), button('重新识别', () => recognize(item.id)));
+    else if (draft.status === 'confirmed') box.append(el('span', `已确认 ${draft.count} 个知识点`, 'knowledge-badge done'), button('用这些知识点备课', () => prepare(item.id), 'primary'), button('查看识别结果', () => review(item.id)), button('重新识别', () => recognize(item.id)));
     else box.append(el('span', '识别未完成：' + (draft.error || '请重试'), 'knowledge-badge failed'), button('重新识别', () => recognize(item.id)));
     return box;
   }
@@ -154,12 +156,15 @@
     const repeated = names.find((n, i) => names.indexOf(n) !== i);
     if (repeated) { $('knowledge-dialog-status').textContent = `「${repeated}」重复了，请合并或改名。`; return; }
     submit.disabled = true; $('knowledge-dialog-status').textContent = '正在加入知识点库…';
+    const uploadId = review_.uploadId;
     try {
-      const d = await api(`/api/knowledge/drafts/${review_.uploadId}/confirm`, json('POST', {items, version: review_.version}));
+      const d = await api(`/api/knowledge/drafts/${uploadId}/confirm`, json('POST', {items, version: review_.version}));
       dialog.close();
-      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。备课勾选这些知识点后，会自动引用对应的资料片段。`);
+      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。`);
       window.ui?.toast(`已加入知识点库：新增 ${d.created} 个，合并 ${d.reused} 个`);
       await refresh();
+      // The points just confirmed do not have to be ticked again.
+      $(onTab() ? 'knowledge-page-status' : 'upload-status').append(button('用这些知识点备课', () => prepare(uploadId), 'primary knowledge-prepare'));
     } catch (e) { $('knowledge-dialog-status').textContent = e.message; }
     finally { submit.disabled = false; }
   };

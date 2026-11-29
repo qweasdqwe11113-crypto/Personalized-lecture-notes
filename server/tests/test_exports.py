@@ -6,7 +6,6 @@ from unittest.mock import patch
 from docx import Document
 
 from test_profiles import ProfileDatabaseFixture
-from lecture.quality import REVIEW_ITEMS
 from render.rendering import markdown_html
 
 
@@ -26,11 +25,12 @@ class ExportTests(ProfileDatabaseFixture):
         bundle = self.client.get(f'/api/lectures/{self.lecture_id}/review').get_json()
         response = self.client.post(f'/api/lectures/{self.lecture_id}/revisions', json={
             'expected_revision': bundle['expected_revision'], 'base_revision': 0,
-            'content': content, 'status': 'draft', 'recorder': '测试教师',
-            'reason': '核查下载版本', 'review_seconds': 60,
-            'checklist': {k: False for k in REVIEW_ITEMS},
-            'resolutions': [], 'confirmed': True})
+            'content': content, 'status': 'draft', 'confirmed': True})
         self.assertEqual(response.status_code, 201)
+
+    def filled_in_by_an_earlier_release(self):
+        with self.fixture_db() as conn:
+            conn.execute("UPDATE lecture_revisions SET recorder='测试教师', reason='核查下载版本', review_seconds=60")
 
     def test_original_all_formats_keep_content_status_and_sources(self):
         types = {'md': 'text/markdown', 'txt': 'text/plain', 'html': 'text/html',
@@ -53,20 +53,22 @@ class ExportTests(ProfileDatabaseFixture):
                 response = self.download(fmt, 1)
                 self.assertEqual(response.status_code, 200)
                 text = self.text(response, fmt)
-                for part in ('R1', '修订专有正文', '保存时审核状态：草稿',
-                             '测试教师', '核查下载版本', '60 秒',
+                for part in ('R1', '修订专有正文', '保存时审核状态：草稿', '保存时间：',
                              self.before_context['materials'][0]['source_url']):
                     self.assertIn(part, text)
+                for empty in ('记录者', '修改说明', '用时'):
+                    self.assertNotIn(empty, text)
                 self.assertNotIn('历史原稿', text)
                 self.assertIn('-R1.' + fmt, response.headers['Content-Disposition'])
 
     def test_metadata_survives_when_body_repeats_a_status_word(self):
         self.save_draft('草稿')
+        self.filled_in_by_an_earlier_release()
         for fmt in ('txt', 'html', 'docx'):
             with self.subTest(fmt=fmt):
                 text = self.text(self.download(fmt, 1), fmt)
-                self.assertIn('记录者：测试教师', text)
-                self.assertIn('60 秒', text)
+                for part in ('记录者：测试教师', '修改说明：核查下载版本', '60 秒'):
+                    self.assertIn(part, text)
 
     def test_html_escapes_model_markup_and_revision_metadata(self):
         self.save_draft('# 修订\n<script>alert(1)</script> [M3]')

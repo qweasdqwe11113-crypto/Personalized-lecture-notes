@@ -18,14 +18,12 @@ function drawResultPlan(row){
  }
  box.append(el('p','定位标记只说明正文关联了安排，是否落实与是否适合学生仍需教师复核。','helper'));
 }
-function openCitationSource(id,lineNumber){
+function openCitationSource(id){
  if(!lastResult)return;
  const ctx=lastResult.context;
  const material=id.startsWith('M')?ctx.materials.find(m=>'M'+m.id===id):null;
  const visual=id.startsWith('V')?(ctx.visual_evidence||[]).find(v=>v.citation_id===id):null;
  $('source-title').textContent='核查来源 ['+id+']';$('source-content').replaceChildren();
- $('source-review-actions').hidden=!material&&!visual;
- $('source-dialog').dataset.sourceId=id;$('source-dialog').dataset.sourceLine=Number.isInteger(lineNumber)?lineNumber:-1;
  $('source-status').textContent=`${lastResult.revision_number?'R'+lastResult.revision_number:'原稿'} 的材料快照；编号有效不代表支持对应结论。`;
  if(material){$('source-content').append(el('h3',material.title),el('p',material.content,'source-excerpt'),el('p',material.source_title+' · '+material.section,'helper'));
   if(material.selection)$('source-content').append(el('p',`本次为原文节选；原文 ${material.selection.original_characters} 字符，原文位置（从0开始，不含末位）：${JSON.stringify(material.selection.ranges)}；SHA-256 ${material.selection.content_sha256}`,'helper'));
@@ -36,4 +34,3 @@ function openCitationSource(id,lineNumber){
  if(!$('source-dialog').open)$('source-dialog').showModal();
 }
 $('close-source').onclick=()=>$('source-dialog').close();
-for(const b of document.querySelectorAll('[data-source-support]'))b.onclick=async()=>{const d=$('source-dialog');d.close();if(typeof prefillCitationReview==='function')await prefillCitationReview(d.dataset.sourceId,Number(d.dataset.sourceLine),b.dataset.sourceSupport);};

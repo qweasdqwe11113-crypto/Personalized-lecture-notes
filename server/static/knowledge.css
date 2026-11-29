@@ -73,6 +73,13 @@ dialog.lesson-settings-dialog.knowledge-dialog { width: min(920px, calc(100vw - 
 .knowledge-pick { display: flex; align-items: center; gap: 8px; padding: 4px 0 4px 4px; font-size: var(--fs-14); cursor: pointer; }
 .knowledge-pick input { inline-size: 16px; block-size: 16px; margin: 0; flex: 0 0 auto; }
 .knowledge-picker-group[open] { padding-block-end: 6px; }
+/* A chapter's own box sits beside its list, outside the summary that folds it. */
+.knowledge-picker-chapter { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; }
+.knowledge-picker-chapter > input { inline-size: 16px; block-size: 16px; margin: 11px 0 0; }
+.knowledge-picker-tools { display: flex; align-items: center; gap: 12px; margin-block-end: 8px; }
+.knowledge-picker-tools select { flex: 1 1 auto; min-inline-size: 0; }
+.knowledge-picker-tools .text-button { flex: none; }
+.knowledge-prepare { margin-inline-start: 10px; }
 
 @media (max-width: 760px) {
   .knowledge-point { flex-direction: column; }

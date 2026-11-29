@@ -208,11 +208,12 @@ def register_exports(app, db):
             lecture = lecture_row(conn, lecture_id)
             revision = version_row(conn, lecture, number)
         sources = '\n'.join(f'- [M{m["id"]}] {m["source_title"]}: {m["source_url"]}\n  {m["section"]}' for m in lecture['context']['materials'])
-        duration = f'{revision["review_seconds"]} 秒' if revision['review_seconds'] else '未记录'
-        note = (f'导出版本：教师修订稿，讲义 #{lecture_id} / R{number}\n'
-                   f'保存时审核状态：{STATUS_LABELS[revision["status"]]}\n'
-                   f'记录者：{revision["recorder"]}；保存时间：{revision["created_at"].isoformat()}\n'
-                   f'修改理由：{revision["reason"]}\n审核/修改用时（记录者自报）：{duration}\n\n')
+        recorded = [f'{label}：{value}' for label, value in (
+            ('记录者', revision['recorder']), ('修改说明', revision['reason']),
+            ('审核/修改用时', revision['review_seconds'] and f'{revision["review_seconds"]} 秒')) if value]
+        note = '\n'.join([f'导出版本：教师修订稿，讲义 #{lecture_id} / R{number}',
+                          f'保存时审核状态：{STATUS_LABELS[revision["status"]]}',
+                          f'保存时间：{revision["created_at"].isoformat()}', *recorded]) + '\n\n'
         content = (note + revision['content'] + '\n\n## 参考材料（原生成时快照）\n\n' + sources
                    + '\n\n说明：' + ('' if release() else '虚拟学生演示；')
                    + '审核状态为该版本保存时的教师记录，不是程序质量认证。\n')

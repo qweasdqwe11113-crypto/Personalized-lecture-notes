@@ -448,6 +448,82 @@ async function quickStartSendsTheConfirmedPoints() {
   assert.deepEqual(changed, ['change']);
 }
 
+async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
+  const point = (id, chapter, upload) => ({id, chapter, name: '点' + id, summary: '', archived: false,
+    sources: upload ? [{source_url: `upload:${upload}#p1-2`, source_title: '第二章.pdf'}] : []});
+  const points = [1, 2, 3].map(id => point(id, '第一章')).concat(
+    Array.from({length: 22}, (_, i) => point(10 + i, '第二章', i < 2 ? 'u1' : '')));
+  const posts = [], submitted = [];
+  let topics = {};
+  const e = environment(async (url, options) => {
+    if (url === '/api/course-tasks' && options?.method === 'POST') {
+      const body = JSON.parse(options.body); posts.push(body);
+      const task = {...body, custom: true, course_id: 2, knowledge_names: body.knowledge_ids.map(id => '点' + id), revision: 0};
+      topics = {k1: task};
+      return {key: 'k1', task};
+    }
+    if (url === '/api/course-tasks') return {topics, knowledge_points: []};
+    if (url.startsWith('/api/uploads')) return {uploads: []};
+    if (url.endsWith('/materials')) return {materials: []};
+    throw new Error('unexpected ' + url);
+  });
+  let hash = '#materials/new';
+  e.context.location = {get hash() { return hash; }, set hash(value) { hash = '#' + value.replace(/^#/, ''); }};
+  const course = {id: 2, name: '概率论', classes: [{id: 7, name: '一班', student_ids: [1]}]};
+  e.context.workspaceScope = {courses: [course], course: () => course, courseId: () => 2, classId: () => 7, classOf: () => 7,
+    courseLabel: c => c.name, set() {}, refresh: async () => {}, ready: Promise.resolve()};
+  e.context.courseKnowledge = {load: async () => ({points}), refresh: async () => {}};
+  e.context.students = [{id: 1, name: '甲', subtitle: '高一'}];
+  e.context.refreshWorkspaceCatalog = async (key, who) => { if (key) { e.$('topic').value = key; e.$('student').value = who; } };
+  e.context.loadContext = async () => {};
+  e.context.openWorkspacePage = () => {};
+  e.$('generate-form').requestSubmit = () => submitted.push(e.$('student').value);
+  e.load('course-manager.js'); await flush(); await flush();
+  const chapter = n => e.$('course-knowledge-groups').children[n].children[0];
+  const form = id => e.$('course-task-form').listeners.input({target: {id}});
+  // In a browser's order: the box changes, the form hears `input`, then the box's own handler runs.
+  const tick = (box, on = true) => { box.checked = on; e.$('course-task-form').listeners.input({target: box}); box.onchange(); };
+  const single = (n, i) => e.$('course-knowledge-groups').children[n].children[1].children[1 + i].children[0];
+  assert.equal(e.$('course-audience').value, 'class:7', 'the whole current class is the default');
+  assert.equal(e.$('use-course-task').disabled, true, 'nothing chosen yet');
+
+  tick(chapter(0));
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 3 / 20');
+  assert.deepEqual([e.$('course-chapter').value, e.$('course-task-title').value, e.$('course-goal').value],
+    ['第一章', '点1、点2等 3 个知识点', '理解并掌握：点1、点2、点3']);
+  tick(single(0, 1), false);
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 20');
+  assert.deepEqual([chapter(0).checked, chapter(0).indeterminate, e.$('course-goal').value], [false, true, '理解并掌握：点1、点3']);
+  tick(single(0, 1));
+  assert.equal(chapter(0).checked, true);
+  // Over the limit nothing is dropped: the page says so and waits.
+  e.$('course-knowledge-all').onclick();
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 25 / 20');
+  assert.match(e.$('course-generate-note').textContent, /请再取消 5 个/);
+  assert.deepEqual([e.$('use-course-task').disabled, e.$('save-course-task').disabled], [true, true]);
+  e.$('course-knowledge-none').onclick();
+  assert.equal(e.$('course-goal').value, '', 'an automatic goal follows the ticked points');
+
+  // An upload brings in its own points; a goal the teacher wrote is left alone.
+  e.$('course-goal').value = '自己写的目标'; form('course-goal');
+  e.$('course-knowledge-source').value = 'u1'; e.$('course-knowledge-source').onchange();
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 20');
+  assert.equal(chapter(1).indeterminate, true);
+  assert.equal(e.$('course-goal').value, '自己写的目标');
+  assert.match(e.$('course-manager-status').textContent, /第二章\.pdf/);
+  tick(single(0, 0)); tick(single(0, 0), false);
+  assert.equal(e.$('course-manager-status').textContent, '', 'the note about the upload goes once the choice changes');
+
+  e.$('course-requirements').value = '多给一个反例';
+  await e.$('use-course-task').onclick();
+  assert.equal(posts.length, 1, '生成讲义 saves the lesson itself');
+  assert.deepEqual([posts[0].knowledge_ids, posts[0].goal, posts[0].chapter, posts[0].preparation_copy],
+    [[10, 11], '自己写的目标', '第二章', true]);
+  assert.equal(e.$('teaching-requirements').value, '多给一个反例');
+  assert.equal(e.$('retrieval-mode').value, 'anchored');
+  assert.deepEqual(submitted, ['class:7']);
+}
+
 async function pageChangeDoesNotReplayEntryAnimations() {
   const e = environment(), ended = [];
   let animations = [], changeHash;
@@ -479,7 +555,7 @@ async function pageChangeDoesNotReplayEntryAnimations() {
   assert.ok(animations.every(one => !one.finished), 'switching a tab inside a page keeps its fade');
 }
 
-const cases = {pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+const cases = {lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

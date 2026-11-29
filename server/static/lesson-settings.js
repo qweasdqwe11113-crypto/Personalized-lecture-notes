@@ -1,7 +1,9 @@
 /* Keep one live set of controls so closing a dialog preserves current inputs. */
-const teachingSummary = document.getElementById('teaching-summary');
+// Shown beside each 更多设置 heading and on the teaching button of the lecture page.
+const teachingSummaries = [document.getElementById('teaching-summary'), ...document.querySelectorAll('[data-teaching-summary]')];
 function updateTeachingSummary() {
-  teachingSummary.textContent = `${document.getElementById('lesson-duration').value || '—'} 分钟 · ${document.getElementById('lesson-type').selectedOptions[0].textContent} · ${document.getElementById('lesson-detail').selectedOptions[0].textContent}`;
+  const text = `${document.getElementById('lesson-duration').value || '—'} 分钟 · ${document.getElementById('lesson-type').selectedOptions[0].textContent} · ${document.getElementById('lesson-detail').selectedOptions[0].textContent}`;
+  for (const node of teachingSummaries) node.textContent = text;
 }
 for (const control of document.querySelectorAll('#lesson-teaching-dialog input, #lesson-teaching-dialog select')) {
   control.addEventListener('input', updateTeachingSummary);

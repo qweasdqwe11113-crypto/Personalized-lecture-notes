@@ -95,7 +95,7 @@ dialog .editor-top {
 @media (max-width: 68.749rem) {
 
   #generate-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
-  #generate-form > .setup-goal { grid-row: span 2; }
+  #generate-form > .setup-goal { grid-column: 1 / -1; }
   #generate-form > :not(.setup-field) { grid-column: 1 / -1; }
   #goal { min-block-size: 140px; }
 
@@ -107,7 +107,6 @@ dialog .editor-top {
 @media (max-width: 39.999rem) {
 
   #generate-form { grid-template-columns: minmax(0, 1fr); }
-  #generate-form > .setup-goal { grid-row: auto; }
   #goal { min-block-size: 112px; }
 
   .empty { min-block-size: 300px; padding: 32px 16px; }

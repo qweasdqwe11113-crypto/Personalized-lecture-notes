@@ -13,7 +13,6 @@ from test_profiles import ProfileDatabaseFixture, module
 from lecture.jobs import JobQueue
 from slides.presentations import MIME, fingerprint, parse_deck, prepare_slides, refine_presentation
 from slides.pptx_export import build_pptx
-from lecture.quality import REVIEW_ITEMS
 from slides.pptkit_export import build_pptx as build_kit_pptx, EXPORT_VERSION, check as check_layout
 from slides.presentations import build_pptx as build_versioned_pptx
 from pptx import Presentation
@@ -520,8 +519,7 @@ class PresentationIntegrationTests(ProfileDatabaseFixture):
     def test_selected_revision_is_frozen_and_does_not_inherit_ppt_review(self):
         bundle = self.client.get(f'/api/lectures/{self.lecture_id}/review').json
         data = dict(expected_revision=bundle['expected_revision'], base_revision=0,
-            content='# 专有修订稿\n两边同减三。 [M3]', status='draft', recorder='测试教师', reason='课件版本测试',
-            review_seconds=0, checklist={k:False for k in REVIEW_ITEMS}, resolutions=[], confirmed=True)
+            content='# 专有修订稿\n两边同减三。 [M3]', status='draft', confirmed=True)
         self.assertEqual(self.client.post(f'/api/lectures/{self.lecture_id}/revisions', json=data).status_code, 201)
         # Submit explicitly rather than dict duplicate keyword arguments.
         with patch.object(module, 'call_qwen', lambda prepared, attempted: (attempted(), module.ModelResult(json.dumps(fixture_deck())))[1]):

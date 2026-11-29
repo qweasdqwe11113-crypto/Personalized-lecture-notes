@@ -72,15 +72,15 @@
        action: classes.length ? '添加学生' : '新建班级', run: go(classes.length ? 'profiles/import' : 'materials/classes'),
        page: classes.length ? 'profiles/import' : 'materials/classes'},
       {key: 'lesson', phase: 'prepare', title: '新建备课', done: lessons > 0,
-       why: '选好这次要讲的知识点并写下目标；也可以用「一键备课」，只写本课重点。',
+       why: '勾选这次讲的内容，选好讲给谁，直接点「生成讲义」；也可以用「一键备课」，只写本课重点。',
        action: '新建备课', run: go('materials/new'), page: 'materials/new',
        alt: {label: '一键备课', run: () => document.querySelector('[data-setting-dialog="quick-start-dialog"]')?.click()}},
       {key: 'lecture', phase: 'write', title: '生成讲义', done: lectures.length > 0,
-       why: '选好备课，在「讲给谁」里选择全班或某个学生，再写下本次目标。',
+       why: '打开备课点「生成讲义」；本次目标已按知识点填好，可以改。',
        action: '去生成讲义', run: go('workbench'), page: 'workbench'},
       {key: 'review', phase: 'write', title: '复核讲义', done: reviewed,
-       why: '对照资料检查内容和例题，确认后标记为已审核，再发给学生。',
-       action: '打开待审讲义', run: () => openLecture(pending?.id ?? lectures[0]?.id), page: 'workbench'},
+       why: '对照资料看一眼内容和例题，点「标记为已复核」，再发给学生。',
+       action: '打开待复核讲义', run: () => openLecture(pending?.id ?? lectures[0]?.id), page: 'workbench'},
       {key: 'quiz', phase: 'class', title: '配套练习', done: quizzes.some(q => q.status === 'succeeded'),
        why: '按本节内容出一套练习，学生版不含答案。', action: '去出题', run: go('quizzes'), page: 'quizzes'},
       {key: 'slides', phase: 'class', title: '授课课件', optional: true, done: decks.some(d => d.status === 'succeeded'),
@@ -141,7 +141,7 @@
     byId('home-flow-scope').textContent = [course && scope.courseLabel(course), `已完成 ${required.filter(s => s.done).length} / ${required.length}`].filter(Boolean).join(' · ');
   }
 
-  const statuses = {unreviewed: '未审核', draft: '草稿', needs_revision: '待修订', reviewed: '已审核'};
+  const statuses = {unreviewed: '未复核', draft: '草稿', needs_revision: '待修订', reviewed: '已复核'};
   function drawRecent(data) {
     const rows = data.lectures.slice(0, 5);
     if (!rows.length) {
@@ -155,7 +155,7 @@
       const lesson = typeof topics === 'object' && topics[row.topic_key] ? topics[row.topic_key].title : '讲义';
       const who = row.mode === 'none' ? '通用讲义' : row.name;
       text.append(el('strong', lesson), el('small', `${who} · ${new Date(row.created_at).toLocaleString('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false})}`));
-      button.append(...[icon('file-text'), text, el('span', statuses[row.status] || '未审核', 'status-chip')].filter(Boolean));
+      button.append(...[icon('file-text'), text, el('span', statuses[row.status] || '未复核', 'status-chip')].filter(Boolean));
       button.lastChild.dataset.status = row.status;
       button.onclick = () => openLecture(row.id);
       item.append(button);

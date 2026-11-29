@@ -11,6 +11,7 @@
  const versions={llm:0,vlm:0,embedding:0};
  const keyPresent={llm:false,vlm:false,embedding:false};
  const savedUrl={llm:'',vlm:'',embedding:''};
+ const loaded={};   // each card as last read from or written to the server
  let testing=0,saving=false;
  // A saved key goes only to the service it was saved for (same scheme, host and port). The server
  // applies the same rule; this line tells the teacher before a test comes back refused.
@@ -21,16 +22,37 @@
   document.getElementById(name+'-api-key').placeholder=kept?'已配置 · 留空保留原密钥':keyPresent[name]?'服务地址已更换 · 请重新填写密钥，无鉴权的服务可留空':'未配置 · 可填写新密钥';
  }
  // Inside the desktop client the saved settings can take effect at once: it restarts the service
- // and reloads this window. In a browser the note above tells how to restart.
+ // and reloads this window. A save that changes anything asks for that in a dialog; after
+ // 「稍后重启」 the banner above the form keeps the button in sight. A browser cannot restart it.
  const desktop=window.zhiyeDesktop,restartRow=document.querySelector('.model-restart-row');
+ const restartButton=document.getElementById('model-restart');
+ const restartDialog=document.getElementById('restart-dialog');
+ const restartConfirm=document.getElementById('restart-dialog-confirm');
+ const restartLater=document.getElementById('restart-dialog-later');
  const offerRestart=needed=>{if(restartRow)restartRow.hidden=!(needed&&desktop?.restartBackend);};
- document.getElementById('model-restart')?.addEventListener('click',async event=>{event.target.disabled=true;status.textContent='正在重启服务…';try{await desktop.restartBackend();}catch(e){event.target.disabled=false;failure.textContent=e.message||'重启失败。';failure.hidden=false;}});
+ async function restart(){
+  restartButton.disabled=true;status.textContent='正在重启服务…';
+  try{await desktop.restartBackend();}
+  catch(e){restartButton.disabled=false;failure.textContent=e.message||'重启失败。';failure.hidden=false;}
+ }
+ function askRestart(){
+  if(!restartDialog||restartDialog.open)return;
+  const can=Boolean(desktop?.restartBackend);
+  document.getElementById('restart-dialog-text').textContent=can?'现在重启吗？大约几秒，正在运行的生成任务会中断。':'请重启教学服务后生效。使用客户端时，在客户端右上角「应用菜单」里点「重启服务」。';
+  restartConfirm.hidden=!can;
+  restartLater.textContent=can?'稍后重启':'知道了';
+  restartDialog.showModal();
+  restartLater.focus();
+ }
+ restartButton?.addEventListener('click',restart);
+ restartConfirm?.addEventListener('click',()=>{restartDialog.close();restart();});
  const input=(name,field)=>document.getElementById(name+'-'+field);
  const controls=()=>Array.from(form.querySelectorAll('input,button,select,textarea'));
  function channel(name){return {base_url:input(name,'base-url').value.trim(),model:input(name,'model').value.trim(),api_key:input(name,'api-key').value,clear_key:input(name,'clear-key').checked};}
  function render(data){
   for(const name of channels){
    const c=data.channels[name];
+   loaded[name]={base_url:c.base_url,model:c.model};
    input(name,'base-url').value=c.base_url;
    input(name,'model').value=c.model;
    input(name,'api-key').value='';
@@ -62,24 +84,50 @@
   list.replaceChildren(...sorted.map(m=>{const option=document.createElement('option');option.value=m.id;option.label=KINDS[m.kind]+(m.size?` · ${m.size}`:'');return option;}));
  }
  const count=models=>{const n={chat:0,vision:0,embedding:0};for(const m of models||[])if(m.kind in n)n[m.kind]++;return n;};
- const testAll=names=>names.forEach(name=>{if(input(name,'model').value.trim())document.getElementById('test-'+name).click();});
+ // One real call to a card's model. 'stale': the card was edited or tested again meanwhile.
+ async function runTest(name){
+  const button=document.getElementById('test-'+name),result=document.getElementById(name+'-test-status');
+  const version=++versions[name];button.disabled=true;testing++;save.disabled=true;result.dataset.state='pending';
+  result.textContent=name==='vlm'?'正在发送测试图片并核对识别结果…':'正在实际调用模型，请稍候…';
+  try{
+   const data=await request('/api/model-settings/test',{channel:name,config:channel(name)});
+   if(version!==versions[name])return 'stale';
+   result.textContent=data.message;
+   return result.dataset.state=data.vision_verified===false?'warning':'success';
+  }catch(e){
+   if(version!==versions[name])return 'stale';
+   result.textContent=e.message;return result.dataset.state='error';
+  }finally{button.disabled=false;testing--;save.disabled=saving||testing>0;}
+ }
+ // After a quick setup: test what was filled and, when every test passes, save without another
+ // click. Anything else that was changed or failed leaves saving to the teacher.
+ let setups=0;
+ const snapshot=()=>JSON.stringify(channels.map(channel));
+ const edited=name=>{const now=channel(name);return now.base_url!==loaded[name].base_url||now.model!==loaded[name].model||now.api_key!==''||now.clear_key;};
+ const labels=names=>names.map(name=>LABELS[name]).join('、');
+ async function testThenSave(names){
+  const setup=++setups,before=snapshot();
+  const tested=names.filter(name=>input(name,'model').value.trim());
+  if(!tested.length)return;
+  const outcomes=await Promise.all(tested.map(runTest));
+  if(setup!==setups)return;   // a newer setup takes over
+  const hold=reason=>{status.textContent=reason+'配置还没有保存，确认后点「保存配置」。';};
+  if(outcomes.includes('stale')||snapshot()!==before)return hold('测试期间有改动或重新测试，');
+  const failed=tested.filter((name,i)=>outcomes[i]!=='success');
+  if(failed.length)return hold(`${labels(failed)}的测试没有通过，`);
+  if(!input('llm','model').value.trim())return hold('语言模型还没有填好，');
+  const untested=channels.filter(name=>!tested.includes(name)&&edited(name));
+  if(untested.length)return hold(`${labels(untested)}有还没测试的改动，`);
+  if(testing||saving)return hold('还有连接测试没有结束，');
+  await saveSettings();
+ }
  for(const name of channels){
-  const button=document.getElementById('test-'+name);
   const result=document.getElementById(name+'-test-status');
   for(const field of ['base-url','model','api-key','clear-key'])input(name,field).addEventListener('input',()=>{
    versions[name]++;keyHint(name);result.textContent='配置已修改，请重新测试。';delete result.dataset.state;
-   status.textContent='有未保存的修改。测试成功后，点击“保存配置”并重启服务。';
+   status.textContent='有未保存的修改。测试成功后点「保存配置」。';
   });
-  button.addEventListener('click',async()=>{
-   const version=++versions[name];button.disabled=true;testing++;save.disabled=true;result.dataset.state='pending';
-   result.textContent=name==='vlm'?'正在发送测试图片并核对识别结果…':'正在实际调用模型，请稍候…';
-   try{
-    const data=await request('/api/model-settings/test',{channel:name,config:channel(name)});
-    if(version!==versions[name])return;
-    result.textContent=data.message;result.dataset.state=data.vision_verified===false?'warning':'success';
-   }catch(e){if(version===versions[name]){result.textContent=e.message;result.dataset.state='error';}}
-   finally{button.disabled=false;testing--;save.disabled=saving||testing>0;}
-  });
+  document.getElementById('test-'+name).addEventListener('click',()=>runTest(name));
   const lister=input(name,'list-models');
   lister?.addEventListener('click',async()=>{
    lister.disabled=true;result.dataset.state='pending';result.textContent='正在读取模型列表…';
@@ -115,8 +163,8 @@
   }
   const missing=channels.filter(name=>!plan[name]).map(name=>LABELS[name]);
   status.textContent=`已填入 ${service.name}（端口 ${service.port}）：${describeFill(plan)||'没有可用的模型'}。`+
-   (missing.length?`没有找到${missing.join('、')}，这几项保持原样${missing.includes('视觉模型')?'（视觉模型可以不配置）':''}。`:'')+'正在测试连接，通过后点「保存配置」。';
-  testAll(Object.keys(plan));
+   (missing.length?`没有找到${missing.join('、')}，这几项保持原样。`:'')+(Object.keys(plan).length?'正在测试连接，全部通过后自动保存。':'');
+  testThenSave(Object.keys(plan));
  }
  function renderServices(services){
   detected.replaceChildren();
@@ -165,26 +213,33 @@
    if(!plan.llm)parts.push(models?'请在语言模型的「模型名称」里选择一个模型。':'请在语言模型里填写模型名称（按服务商文档）。');
    parts.push(...found.notes);
    importStatus.textContent=parts.join('');importStatus.dataset.state=plan.llm?'success':'warning';
-   status.textContent='已按粘贴的配置填入，正在测试连接；通过后点「保存配置」。';
-   testAll(Object.keys(plan).filter(name=>plan[name]));
+   status.textContent=plan.llm?'已按粘贴的配置填入，正在测试连接；全部通过后自动保存。':'请先选择语言模型的模型名称，再测试并点「保存配置」。';
+   testThenSave(Object.keys(plan).filter(name=>plan[name]));
   }catch(e){importStatus.textContent=e.message;importStatus.dataset.state='error';}
   finally{importer.disabled=false;}
  });
 
- form.addEventListener('submit',async event=>{
-  event.preventDefault();if(testing||saving)return;saving=true;failure.hidden=true;
+ async function saveSettings(){
+  if(testing||saving)return;saving=true;failure.hidden=true;
   const payload={channels:Object.fromEntries(channels.map(name=>[name,channel(name)]))};
   const all=controls();
   const previous=all.map(c=>c.disabled);all.forEach(c=>c.disabled=true);
   status.textContent='正在保存配置…';
-  try{const data=await request('/api/model-settings',payload);render(data);status.textContent=desktop?.restartBackend?'已保存。点击「立即重启服务」后生效；正在运行的任务会中断。':data.message;window.ui?.toast('模型设置已保存');offerRestart(data.restart_required);}
-  catch(e){failure.textContent=e.message;failure.hidden=false;status.textContent='保存失败，修改尚未生效。';}
+  let restartNeeded=false;
+  try{
+   const data=await request('/api/model-settings',payload);render(data);
+   restartNeeded=data.restart_required;
+   status.textContent=restartNeeded&&desktop?.restartBackend?'已保存。':data.message;
+   window.ui?.toast('模型设置已保存');offerRestart(restartNeeded);
+  }catch(e){failure.textContent=e.message;failure.hidden=false;status.textContent='保存失败，修改尚未生效。';}
   finally{saving=false;all.forEach((c,i)=>c.disabled=previous[i]);save.disabled=false;}
- });
+  if(restartNeeded)askRestart();
+ }
+ form.addEventListener('submit',event=>{event.preventDefault();saveSettings();});
  request('/api/model-settings').then(data=>{
   render(data);
   for(const p of data.providers||[]){const option=document.createElement('option');option.value=p.id;option.textContent=`${p.name}（${p.base_url}）`;provider.append(option);}
   controls().forEach(c=>c.disabled=false);
-  status.textContent=data.restart_required?'检测到已保存配置与运行配置不同，请重启服务后生效。':'配置已加载。可用「快速配置」自动填写，也可切换到相应分栏手动填写。先测试连接，再保存。';offerRestart(data.restart_required);
+  status.textContent=!data.restart_required?'配置已加载。用「快速配置」自动填写并保存，或切换到相应分栏手动填写。':desktop?.restartBackend?'配置已加载。':'检测到已保存配置与运行配置不同，请重启服务后生效。';offerRestart(data.restart_required);
  }).catch(e=>{status.textContent='模型配置读取失败，请刷新页面重试。';failure.textContent=e.message;failure.hidden=false;});
 })();

@@ -16,7 +16,7 @@ async function openEditor(){
   const data=await api(`/api/lectures/${lecture.id}/sections?base_revision=${lecture.revision_number||0}`);
   if(token!==session)return;bundle=data;
   $('section-select').replaceChildren(...data.sections.map(s=>{const o=el('option',s.title);o.value=s.index;return o;}));drawBefore();
-  if(!data.sections.length)message('此版本没有二级章节，可在「交给学生前」栏点「开始审核修订」手动调整。');
+  if(!data.sections.length)message('此版本没有二级章节，可在「交给学生前」栏点「编辑正文」手动调整。');
  }catch(e){message(e.message);}finally{lock(false);$('generate-section').disabled=!bundle?.sections.length;}
 }
 function drawProposal(run){
@@ -49,7 +49,7 @@ async function watchSectionJob(id){
   bundle=await api(`/api/lectures/${edit.lecture_id}/sections?base_revision=${edit.base_revision}`);
   $('section-select').replaceChildren(...bundle.sections.map(s=>{const o=el('option',s.title);o.value=s.index;return o;}));
   $('section-select').value=String(edit.index);$('section-action').value=edit.action;
-  $('section-instruction').value=edit.instruction;$('section-recorder').value=edit.recorder;
+  $('section-instruction').value=edit.instruction;
  }catch(e){message(e.message+' 已提交任务可从「记录 → 讲义记录 → 后台任务」恢复，不必重复提交。');}
  finally{setBusy(false);lock(false);$('generate-section').disabled=!bundle;refreshWorkspaceJobs().catch(()=>{});refreshRuns().catch(()=>{});}
 }
@@ -62,7 +62,7 @@ $('section-form').onsubmit=async e=>{
  const section=bundle.sections[Number($('section-select').value)];if(!section)return;
  const data={base_revision:bundle.base_revision,expected_revision:bundle.expected_revision,
   section_index:section.index,section_sha256:section.sha256,action:$('section-action').value,
-  instruction:$('section-instruction').value,recorder:$('section-recorder').value,confirmed:true};
+  instruction:$('section-instruction').value,confirmed:true};
  lock(true);
  try{
   const job=await api(`/api/lectures/${lecture.id}/section-rewrites`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});

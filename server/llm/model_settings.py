@@ -75,7 +75,8 @@ def validate_channel(name, data, old):
         # An empty field keeps the saved key, but never sends it to another service's address.
         result['api_key'] = old.get('api_key', '')
     result['base_url'] = result['base_url'].rstrip('/')
-    if name == 'vlm' and not result['base_url'] and not result['model']:
+    # Only the language model is required. Without an embedding model retrieval ranks by keyword.
+    if name != 'llm' and not result['base_url'] and not result['model']:
         return result
     try:
         url = urlsplit(result['base_url'])
@@ -273,8 +274,10 @@ def register_model_settings(app, env_path):
                 old = saved()
                 channels = {name: validate_channel(name, data['channels'].get(name), old[name]) for name in CHANNELS}
                 persist(app.config['MODEL_ENV_FILE'], channels)
-            return jsonify(channels=public_channels(channels), restart_required=True,
-                           message='已保存。请重启本地服务后生效；正在运行的任务继续使用原配置。')
+                restart = saved() != read_channels(os.environ)
+            return jsonify(channels=public_channels(channels), restart_required=restart,
+                           message='已保存。请重启本地服务后生效；正在运行的任务继续使用原配置。' if restart
+                           else '已保存，和正在使用的配置相同，不用重启。')
         except SettingsError as exc:
             return jsonify(error=str(exc)), 400
         except OSError:
