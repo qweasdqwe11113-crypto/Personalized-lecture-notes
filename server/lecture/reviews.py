@@ -1,4 +1,4 @@
-"""Teacher review audit. All writes lock a lecture and check its event revision."""
+"""Lecture versions and teacher review. All writes lock a lecture and check its event revision."""
 import difflib
 import hashlib
 
@@ -7,7 +7,7 @@ from lecture.quality import REVIEW_ITEMS, check_output
 
 CATEGORIES = {'math','terminology','citation_support','scope','structure','other'}
 SUPPORT = {'unreviewed','supported','unsupported','unclear'}
-STATUS_LABELS = {'draft':'草稿', 'needs_revision':'待修订', 'reviewed':'教师已审核'}
+STATUS_LABELS = {'draft':'草稿', 'needs_revision':'待修订', 'reviewed':'教师已复核'}
 
 
 class ReviewError(ValueError):
@@ -49,7 +49,7 @@ def check_event(lecture, data):
     if type(data.get('expected_revision')) is not int:
         raise ReviewError('缺少审核记录版本，请重新读取。')
     if lecture['review_revision'] != data['expected_revision']:
-        raise ReviewError('审核或问题记录已更新。本次未保存，请保留输入并重新读取后确认。', 409)
+        raise ReviewError('这份讲义在别处有了新的保存。本次未保存，请重新读取后再试。', 409)
     if data.get('confirmed') is not True:
         raise ReviewError('请确认本次问题或修订记录。')
 
@@ -115,47 +115,33 @@ def change_report(before, after):
             'added_lines':sum(len(c['after']) for c in changes)}
 
 
-def save_revision(conn, lecture_id, data, *, preserve_whitespace=False):
+def save_revision(conn, lecture_id, data, *, preserve_whitespace=False, reason=''):
+    """Store a new version. Saving an edit makes a draft; marking a version as reviewed may leave out
+    the content, which keeps that version's text exactly. The teacher is asked for nothing else: the
+    recorder, timing and checklist columns stay in the table for records made by earlier releases."""
     lecture = lecture_row(conn, lecture_id, True)
     check_event(lecture, data)
     base = version_row(conn, lecture, data.get('base_revision'))
-    content = text_field(data, 'content', 16000)
-    if preserve_whitespace:
-        content = data['content']
-    recorder, reason = text_field(data, 'recorder', 80), text_field(data, 'reason', 1500)
-    status, seconds = data.get('status'), data.get('review_seconds')
-    if not isinstance(status, str) or status not in STATUS_LABELS:
-        raise ReviewError('请选择有效的审核状态。')
-    if type(seconds) is not int or not 0 <= seconds <= 86400:
-        raise ReviewError('实际审核/修改用时请填写 0—86400 的整数秒。')
-    checklist = data.get('checklist')
-    if not isinstance(checklist, dict) or set(checklist) != set(REVIEW_ITEMS) or any(type(v) is not bool for v in checklist.values()):
-        raise ReviewError('请核对完整的教师检查表。')
-    issues = conn.execute('SELECT * FROM lecture_issues WHERE lecture_id=%s ORDER BY id', (lecture_id,)).fetchall()
-    issue_ids = {r['id'] for r in issues}
-    resolutions = data.get('resolutions')
-    if not isinstance(resolutions, list) or len(resolutions) > len(issues):
-        raise ReviewError('问题处理记录格式错误。')
-    seen = set()
-    for item in resolutions:
-        if not isinstance(item, dict) or type(item.get('issue_id')) is not int or item['issue_id'] not in issue_ids or item['issue_id'] in seen:
-            raise ReviewError('问题处理引用了重复或不属于本讲义的记录。')
-        item['note'] = text_field(item, 'note', 800)
-        seen.add(item['issue_id'])
-    resolutions = [{'issue_id':item['issue_id'], 'note':item['note']} for item in resolutions]
-    if status == 'reviewed' and (not all(checklist.values()) or issue_ids - seen):
-        raise ReviewError('标记教师已审核前，须确认全部检查项，并说明每个已记录问题如何处理。')
+    status = data.get('status', 'draft')
+    if status not in ('draft', 'reviewed'):
+        raise ReviewError('请选择保存草稿或标记为已复核。')
+    if status == 'reviewed' and data.get('content') is None:
+        content = base['content']
+    else:
+        content = text_field(data, 'content', 16000)
+        if preserve_whitespace:
+            content = data['content']
     report = check_output(content, lecture['context'], lecture['goal'])
     if status == 'reviewed' and report['invalid_source_ids']:
-        raise ReviewError('正文仍含不存在的材料编号，不能标记教师已审核。')
+        raise ReviewError(f'正文引用了不存在的材料编号 {"、".join(report["invalid_source_ids"])}，改正后才能标记为已复核。')
     # Incremental version number is serialized by the lecture row lock.
     number = conn.execute('SELECT COALESCE(max(revision_number),0)+1 AS n FROM lecture_revisions WHERE lecture_id=%s', (lecture_id,)).fetchone()['n']
     row = conn.execute('''INSERT INTO lecture_revisions
         (lecture_id,revision_number,base_revision,content,status,recorder,reason,review_seconds,
          checklist,resolutions,changes,quality_report)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,revision_number''',
-        (lecture_id, number, base['revision_number'], content, status, recorder, reason, seconds,
-         Jsonb(checklist), Jsonb(resolutions), Jsonb(change_report(base['content'], content)),
+        (lecture_id, number, base['revision_number'], content, status, '', reason[:1500], 0,
+         Jsonb({}), Jsonb(base.get('resolutions') or []), Jsonb(change_report(base['content'], content)),
          Jsonb(report))).fetchone()
     conn.execute('UPDATE lectures SET review_revision=review_revision+1 WHERE id=%s', (lecture_id,))
     return row

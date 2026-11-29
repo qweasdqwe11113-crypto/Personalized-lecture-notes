@@ -203,7 +203,7 @@
 @container doc (min-width: 620px) {
   #page-workbench:not(.settings-open) #generate-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
   #page-workbench:not(.settings-open) #generate-form > :not(.setup-field) { grid-column: 1 / -1; }
-  #page-workbench:not(.settings-open) #generate-form > .setup-goal { grid-column: span 1; grid-row: auto; }
+  #page-workbench:not(.settings-open) #generate-form > .setup-goal { grid-column: 1 / -1; }
   #page-workbench:not(.settings-open) #generate-form .lesson-setting-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
@@ -242,14 +242,14 @@
 .handoff-text p { margin: 2px 0 0; overflow-wrap: anywhere; font-size: var(--fs-12); line-height: 1.6; color: var(--fg-2); }
 .handoff-locate { min-block-size: 22px; padding: 0 4px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-12); white-space: nowrap; cursor: pointer; }
 .handoff-locate:hover { background: var(--accent-softer); }
-.handoff .handoff-review { inline-size: 100%; margin: 4px 0 0; border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.handoff .handoff-review:disabled { border-color: var(--line); color: var(--gray-400); }
+.handoff .handoff-review { display: grid; gap: 8px; margin: 6px 0 0; }
+.handoff .handoff-review button { inline-size: 100%; margin: 0; }
+.handoff .error { margin: 8px 0 0; font-size: var(--fs-12); }
 .handoff .result-plan { margin: 14px 0 0; padding: 0; background: transparent; font-size: var(--fs-12); }
 .handoff .result-plan summary { color: var(--fg-2); }
 .handoff .plan-item .secondary { min-height: 30px; font-size: var(--fs-12); }
 .handoff .version-controls { margin-block-start: 14px; padding: 0; border: 0; }
 .handoff .version-controls select { inline-size: 100%; }
-.handoff .version-controls .helper { margin: 6px 0 0; font-size: var(--fs-12); }
 .handoff-foot { margin-block-start: auto; padding-block-start: 18px; }
 .handoff-foot > :is(.helper, .input-trace-note) { margin: 0 0 4px; font-size: var(--fs-12); line-height: 1.6; color: var(--muted); }
 .handoff-foot .link-button { text-decoration: none; }

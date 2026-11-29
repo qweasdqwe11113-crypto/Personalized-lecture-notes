@@ -66,3 +66,9 @@ dialog.lesson-settings-dialog.quick-start-dialog{width:min(720px,calc(100vw - 32
 .quick-add-row select{flex:1;min-width:0}
 .quick-start-dialog .setup-field label span{margin-left:4px;font-size:var(--fs-12);font-weight:400;color: var(--gray-400)}
 .quick-start-dialog #quick-title{width:100%;box-sizing:border-box}
+/* 更多设置: what most lessons leave at its default. */
+.lesson-more > summary { padding: 8px 0; cursor: pointer; font-size: var(--fs-13); font-weight: 600; }
+.lesson-more > summary .helper { margin-inline-start: 8px; font-weight: 400; }
+.lesson-more-teaching { inline-size: auto; }
+#course-generate-note[data-error="true"], #course-knowledge-count[data-over="true"] { color: var(--bad); }
+.setup-more > .setup-field { margin-block-end: 8px; }

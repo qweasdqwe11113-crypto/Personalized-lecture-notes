@@ -2,7 +2,7 @@
 (() => {
   const dialog = $('lecture-comparison-dialog');
   let rootId = null, options = null, result = null, session = 0;
-  const statuses = {unreviewed:'原稿未审核',draft:'草稿',needs_revision:'待修订',reviewed:'教师已审核'};
+  const statuses = {unreviewed:'原稿未复核',draft:'草稿',needs_revision:'待修订',reviewed:'已复核'};
   const labels = {same:'一致',different:'不同',unavailable:'未留存或未能核对'};
   const sectionLabels = {same:'文字一致',changed:'内容有差异',left_only:'仅左侧有此章节',right_only:'仅右侧有此章节'};
   const controls = ['lecture-comparison-left','lecture-comparison-other','lecture-comparison-right',

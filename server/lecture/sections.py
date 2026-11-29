@@ -10,8 +10,8 @@ from psycopg.types.json import Jsonb
 from render import figures
 from lecture.prompts import PreparedRequest, designed_system, designed_view, learner_name, prepare_request, without_name
 from llm.qwen import ModelError, ModelResult
-from lecture.quality import REVIEW_ITEMS, check_output
-from lecture.reviews import ReviewError, check_event, lecture_row, review_bundle, save_revision, text_field, version_row
+from lecture.quality import check_output
+from lecture.reviews import ReviewError, check_event, lecture_row, review_bundle, save_revision, version_row
 from lecture.runs import mark_attempt, run_detail
 
 ACTIONS = {'expand': '展开讲解，补充中间步骤、理由和课堂追问',
@@ -167,10 +167,9 @@ def register_sections(app, db, queue, model):
             raise ReviewError('章节修改要求请控制在 1500 字以内。')
         if action == 'custom' and not instruction.strip():
             raise ReviewError('请填写本节的具体修改要求。')
-        recorder = text_field(data, 'recorder', 80)
         edit = dict(lecture_id=lecture_id, base_revision=version['revision_number'],
                     expected_revision=lecture['review_revision'], base_content=version['content'],
-                    goal=lecture['goal'], action=action, instruction=instruction.strip(), recorder=recorder,
+                    goal=lecture['goal'], action=action, instruction=instruction.strip(),
                     **{key: selected[key] for key in ('index', 'title', 'start', 'end', 'sha256')})
         context = {**lecture['context'], 'section_edit': edit}
         key = 'section_rewrite'
@@ -195,10 +194,9 @@ def register_sections(app, db, queue, model):
                 content = replacement(edit, run['content'])
                 saved = save_revision(conn, edit['lecture_id'], dict(
                     expected_revision=edit['expected_revision'], base_revision=edit['base_revision'],
-                    content=content, status='draft', recorder=edit['recorder'], review_seconds=0,
-                    reason=(f'AI 辅助修改「{edit["title"]}」；生成记录 #{run_id}；{ACTIONS[edit["action"]]}。{edit["instruction"]}')[:1500],
-                    checklist={key: False for key in REVIEW_ITEMS}, resolutions=[], confirmed=True),
-                    preserve_whitespace=True)['revision_number']
+                    content=content, status='draft', confirmed=True), preserve_whitespace=True,
+                    reason=f'AI 辅助修改「{edit["title"]}」；生成记录 #{run_id}；{ACTIONS[edit["action"]]}。{edit["instruction"]}',
+                    )['revision_number']
                 metadata = {**run['response_metadata'], 'saved_revision': saved}
                 conn.execute('UPDATE generation_runs SET response_metadata=%s WHERE id=%s', (Jsonb(metadata), run_id))
             bundle = review_bundle(conn, edit['lecture_id'])

@@ -3,7 +3,7 @@
 (() => {
   const lessons = $('pane-lessons'), lectures = $('pane-lectures');
   if (!lessons || !lectures) return;
-  const statusLabels = {unreviewed: '未审核', draft: '草稿', needs_revision: '待修订', reviewed: '已审核'};
+  const statusLabels = {unreviewed: '未复核', draft: '草稿', needs_revision: '待修订', reviewed: '已复核'};
   let saved = [], timer = 0, token = 0, failed = false;
   const put = (box, nodes) => (window.ui?.morph || ((b, n) => b.replaceChildren(...n)))(box, nodes);
 
@@ -76,7 +76,7 @@
       return;
     }
     put(lectures, rows.map(row => {
-      const parts = [window.ui?.icon('file-text'), text(lectureTitle(row), `${when(row.created_at)} · ${statusLabels[row.status] || '未审核'}`)].filter(Boolean);
+      const parts = [window.ui?.icon('file-text'), text(lectureTitle(row), `${when(row.created_at)} · ${statusLabels[row.status] || '未复核'}`)].filter(Boolean);
       const button = item('pane-lecture', lastResult?.id === row.id, ...parts);
       button.dataset.lectureId = row.id;
       return button;

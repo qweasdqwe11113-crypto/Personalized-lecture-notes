@@ -55,7 +55,7 @@ flowchart TD
 
 | 前端脚本 | 后端模块 | 功能 |
 | --- | --- | --- |
-| `reviews.js`、`handoff.js` | `lecture/reviews.py` | 版本切换、问题记录、编辑与审核。在「交给学生前」查看检查结果，点「开始审核修订」打开编辑与审核弹窗 |
+| `reviews.js`、`handoff.js` | `lecture/reviews.py` | 版本切换、编辑与复核。在「交给学生前」查看检查结果，点「标记为已复核」，或点「编辑正文」修改后保存 |
 | `section-editor.js` | `lecture/sections.py` | 按章节生成候选并另存修订 |
 | `design-review.js` | `lecture/designed.py` | 确认课堂设计：预览、改时间 / 重点 / 题干答案、按意见重做、确认后开始写详案（`/api/lesson-designs/<记录>` 及其 `check`、`expand`、`revise`） |
 | `traces.js` | `lecture/runs.py` | 查看生成输入、失败重试、一次重发全部「服务重启中断」的记录 |
@@ -120,7 +120,7 @@ flowchart TD
 
 | 模块 | 职责 |
 | --- | --- |
-| `lecture/reviews.py` | 修订版本、问题记录、审核事务与并发冲突检查 |
+| `lecture/reviews.py` | 修订版本、复核标记、并发冲突检查；旧版本留下的问题记录仍可读 |
 | `lecture/sections.py`、`lecture/comparisons.py` | 章节候选与采用；讲义与版本比较 |
 | `slides/presentations.py` | 课件请求、输出校验、导出、内部视觉审查与单页微调 |
 | `slides/ppt_story.py`、`slides/ppt_templates.py`、`slides/pptkit_export.py`、`slides/pptx_export.py` | 语义页面契约、模板白名单与映射、排版适配与 PPTX 导出；`build_lesson_pptx` 把按课堂设计排好的页面套到模板上 |
@@ -331,7 +331,7 @@ Electron（45.x，打包工具 electron-builder 26.18）主进程启动自带的
 | 修改内容 | 先看 | 同时检查 |
 | --- | --- | --- |
 | 页面或导航 | `index.html`、`navigation.js`、对应 JS/CSS | DOM ID、脚本顺序、共享事件、窄屏布局 |
-| 备课副本 | `course/catalog.py`、`course-manager.js` | 知识点身份与别名、材料关联、复制 |
+| 备课副本 | `course/catalog.py`、`course-manager.js` | 知识点身份与别名、材料关联、复制、整章与按资料勾选（最多 20 个，超过时提示，不截断）、生成时自动保存、`frontend_regressions.cjs` 的 `lessonPageTicksWholeChaptersAndSavesWhenGenerating` |
 | 学生画像 | `course/profiles.py`、`course/roster_import.py` | 证据确认路径、版本冲突、历史快照 |
 | 课程与班级 | `course/classes.py`、`context.js`、`course-page.js`、`class-page.js` | 一门课一个班的约束、班级讲义的匿名上下文、班级资料范围、`scope-changed` 监听者、`test_classes.py` |
 | 上传与识图 | `retrieval/uploads.py`、`retrieval/assets.py`、`retrieval/vision.py` | SQLite 结构、收录接口、图片指纹 |
@@ -345,7 +345,7 @@ Electron（45.x，打包工具 electron-builder 26.18）主进程启动自带的
 | 课堂设计与按环节写作 | `lecture/design.py`、`lecture/designed.py`、`prompts/lecture-design-*.md`、`lecture-subject-*.md`、`design-review.js` | 设计的字段要同时改校验、排版和提示词里的 JSON 格式；`validate` 对自己的输出再校验结果不变（教师修改后重新提交依赖这一点）；`prompts.designed_view` 决定模型能看到的上下文；`sections.prepare_section` 的调整请求；`test_lesson_design.py` |
 | 分章节生成（旧版） | `lecture/sectioned.py`、`prompts/lecture-sectioned-*.md` | 冻结上下文里的 `sectioned`、章节配额与篇幅检查一致、`test_pipeline_v3.py` |
 | 公式与图 | `render/figures.py`、`render/richdoc.py`、`app.js` 的 `renderMarkdown` | 网页、HTML、Word、纯文本四种输出，`prompts/lecture-format-rich-v1.md` 里的图格式 |
-| 审核与章节调整 | `lecture/reviews.py`、`lecture/sections.py` | 版本锁、问题记录、引用检查 |
+| 审核与章节调整 | `lecture/reviews.py`、`lecture/sections.py` | 版本锁、复核标记、引用检查、旧记录仍能读取和下载 |
 | PPT | `slides/presentations.py`、`slides/ppt_story.py`、`slides/pptkit_export.py`；按课堂设计排版的课件另有 `slides/lesson_slides.py`、`slides/lesson_layout.py`、`render/mathtext.py` | 模板版本、视觉审查、单页微调、`test_presentations.py`；按设计排版的页面改动后跑 `test_lesson_slides.py`（每个模板都要过版式检查），并用 LibreOffice 渲染看一遍 |
 | 出题 / 阅卷 / 授课包 | `quiz/quizzes.py`、`quiz/grading.py`、`render/packages.py`、`render/handouts.py` | 冻结版本与 JSON 模式、题号映射、学生练习 / 课后检测与学生学案不含答案和来源编号、`packages.js` 的导出内容列表、`test_packages.py` 与 `test_lesson_design.py` |
 | 模型配置 | `llm/model_settings.py`、`llm/model_import.py`、`llm/qwen.py`、`retrieval/vision.py`、`llm/embed.py` | 三个通道的区别、密钥遮蔽（导入结果不回传已保存的密钥）、已保存的密钥只在地址仍是同一服务时沿用（`model_settings.same_service`：协议、主机、端口相同；测试、读取模型列表、保存共用）、同一服务保留已配好的模型、重启生效、`test_model_settings.py`、`test_model_import.py` |

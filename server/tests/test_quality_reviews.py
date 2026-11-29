@@ -5,7 +5,8 @@ from unittest.mock import patch
 import unittest
 
 from test_profiles import ProfileDatabaseFixture, module
-from lecture.quality import REVIEW_ITEMS, assess_scope, check_output
+from psycopg.types.json import Jsonb
+from lecture.quality import assess_scope, check_output
 
 
 class QualityTests(unittest.TestCase):
@@ -66,9 +67,7 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
 
     def revision(self, **overrides):
         return {**{'expected_revision':self.bundle()['expected_revision'], 'base_revision':0,
-            'content':'# 教师修订\n明确两边同减的依据 [M3]', 'status':'draft', 'recorder':'测试教师',
-            'reason':'解释等式变形，保存为草稿等待审核。', 'review_seconds':60,
-            'checklist':{k:False for k in REVIEW_ITEMS}, 'resolutions':[], 'confirmed':True}, **overrides}
+            'content':'# 教师修订\n明确两边同减的依据 [M3]', 'status':'draft', 'confirmed':True}, **overrides}
 
     def issue(self, **overrides):
         return {**{'expected_revision':self.bundle()['expected_revision'], 'target_revision':0,
@@ -97,10 +96,9 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
         self.assertTrue(row['name'] and row['created_at'])
         self.assertEqual(row['mode'], 'profile')
         self.assertEqual(self.post_revision().status_code, 201)
-        self.assertEqual(self.post_revision(self.revision(base_revision=1, status='needs_revision',
-                                                          content='# 教师修订二\n另一处修改 [M3]')).status_code, 201)
+        self.assertEqual(self.post_revision(self.revision(base_revision=1, status='reviewed', content=None)).status_code, 201)
         rows = self.client.get('/api/lectures').get_json()['lectures']
-        self.assertEqual([(r['id'], r['status']) for r in rows], [(self.lecture_id, 'needs_revision')])
+        self.assertEqual([(r['id'], r['status']) for r in rows], [(self.lecture_id, 'reviewed')])
 
     def test_scope_api_uses_custom_goal_and_topic_materials(self):
         response=self.client.get('/api/context',query_string={'student_id':2,'topic':'basic','goal':'解释移项和贝叶斯公式。'})
@@ -146,32 +144,54 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
         self.assertEqual(r.status_code,400)
         self.assertIn('多次',r.get_json()['error'])
 
-    def test_revision_keeps_original_and_records_diff_reason_and_seconds(self):
+    def test_saving_an_edit_asks_for_nothing_but_the_text_and_records_the_diff(self):
         original=self.bundle()['original']['content']
         result=self.post_revision().get_json()
         revision=result['revisions'][0]
         self.assertEqual(revision['revision_number'],1)
         self.assertEqual(revision['base_revision'],0)
-        self.assertEqual(revision['review_seconds'],60)
+        self.assertEqual((revision['status'],revision['recorder'],revision['reason'],revision['review_seconds'],
+                          revision['checklist'],revision['resolutions']),('draft','','',0,{},[]))
         self.assertTrue(revision['changes']['changed_blocks'])
         self.assertIn('before_start',revision['changes']['changed_blocks'][0])
         self.assertEqual(result['original']['content'],original)
         self.assertEqual(self.client.get(f'/api/lectures/{self.lecture_id}').get_json()['content'],original)
 
-    def test_reviewed_requires_checklist_resolutions_and_valid_ids(self):
-        all_checked={k:True for k in REVIEW_ITEMS}
-        self.assertEqual(self.post_revision(self.revision(status='reviewed')).status_code,400)
+    def test_marking_reviewed_keeps_the_text_of_that_version_exactly(self):
+        original=self.bundle()['original']['content']
+        result=self.post_revision(self.revision(status='reviewed',content=None))
+        self.assertEqual(result.status_code,201,result.get_json())
+        revision=result.get_json()['revisions'][0]
+        self.assertEqual((revision['status'],revision['content'],revision['base_revision']),('reviewed',original,0))
+        self.assertEqual(revision['changes']['changed_blocks'],[])
+
+    def test_a_lecture_longer_than_the_editor_limit_can_still_be_marked_reviewed(self):
+        with self.fixture_db() as c:
+            c.execute('UPDATE lectures SET content=%s WHERE id=%s',('字'*20000,self.lecture_id))
+        self.assertEqual(self.post_revision(self.revision(status='reviewed',content=None)).status_code,201)
+        self.assertEqual(len(self.bundle()['revisions'][0]['content']),20000)
+
+    def test_reviewed_is_refused_while_a_cited_material_does_not_exist(self):
+        result=self.post_revision(self.revision(status='reviewed',content='# 测试 [M999]'))
+        self.assertEqual(result.status_code,400)
+        self.assertIn('M999',result.get_json()['error'])
+        self.assertEqual(self.post_revision(self.revision(content='# 测试 [M999]')).status_code,201)
+        self.assertEqual(self.post_revision(self.revision(base_revision=1,status='reviewed',content=None)).status_code,400)
+
+    def test_old_issues_and_their_notes_stay_and_never_block_reviewing(self):
         issue=self.post_issue().get_json()['issues'][0]
-        self.assertEqual(self.post_revision(self.revision(status='reviewed',checklist=all_checked)).status_code,400)
-        resolutions=[{'issue_id':issue['id'],'note':'已改写对应表述并核查材料。'}]
-        self.assertEqual(self.post_revision(self.revision(status='reviewed',checklist=all_checked,resolutions=resolutions,content='# 测试 [M999]')).status_code,400)
-        r=self.post_revision(self.revision(status='reviewed',checklist=all_checked,resolutions=resolutions))
-        self.assertEqual(r.status_code,201)
-        self.assertEqual(r.get_json()['pending_issue_ids'],[])
-        self.assertEqual(r.get_json()['revisions'][0]['status'],'reviewed')
+        result=self.post_revision(self.revision(status='reviewed',content=None))
+        self.assertEqual(result.status_code,201)
+        self.assertEqual(result.get_json()['pending_issue_ids'],[issue['id']])
+        notes=[{'issue_id':issue['id'],'note':'旧版本里写下的处理说明'}]
+        with self.fixture_db() as c:
+            c.execute('UPDATE lecture_revisions SET resolutions=%s WHERE lecture_id=%s',(Jsonb(notes),self.lecture_id))
+        later=self.post_revision(self.revision(base_revision=1)).get_json()
+        self.assertEqual(later['revisions'][0]['resolutions'],notes)
+        self.assertEqual(later['pending_issue_ids'],[])
 
     def test_new_issue_after_review_keeps_approval_audit_and_becomes_pending(self):
-        self.post_revision(self.revision(status='reviewed',checklist={k:True for k in REVIEW_ITEMS}))
+        self.post_revision(self.revision(status='reviewed'))
         r=self.post_issue(self.issue(target_revision=1,excerpt='明确两边同减的依据 [M3]'))
         self.assertEqual(r.status_code,201)
         self.assertEqual(r.get_json()['revisions'][0]['status'],'reviewed')
@@ -197,15 +217,14 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
 
     def test_revision_transaction_failure_keeps_event_and_content_unchanged(self):
         with self.fixture_db() as c:
-            c.execute("ALTER TABLE lecture_revisions ADD CONSTRAINT fixture_fail CHECK (reason <> 'force failure')")
-        self.assertEqual(self.post_revision(self.revision(reason='force failure')).status_code,503)
+            c.execute("ALTER TABLE lecture_revisions ADD CONSTRAINT fixture_fail CHECK (content <> 'force failure')")
+        self.assertEqual(self.post_revision(self.revision(content='force failure')).status_code,503)
         self.assertEqual(self.bundle()['expected_revision'],0)
         self.assertEqual(self.bundle()['revisions'],[])
 
-    def test_revision_validation_is_bounded_and_uses_own_issue_ids(self):
-        for change in [{'content':' '},{'content':'字'*16001},{'review_seconds':True}, {'review_seconds':-1},
-            {'review_seconds':86401},{'checklist':{}},{'status':[]}, {'base_revision':True},
-            {'resolutions':[{'issue_id':999,'note':'bad'}]}, {'confirmed':False}]:
+    def test_revision_validation_is_bounded(self):
+        for change in [{'content':' '},{'content':None},{'content':'字'*16001},{'status':[]},{'status':'needs_revision'},
+            {'base_revision':True},{'confirmed':False}]:
             with self.subTest(change=change):
                 self.assertEqual(self.post_revision(self.revision(**change)).status_code,400)
         self.assertEqual(self.bundle()['revisions'],[])

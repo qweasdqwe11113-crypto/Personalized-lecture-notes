@@ -149,7 +149,8 @@ def overview(parts):
         rows.append(('授课课件', '未选择课件'))
     lines.extend(f'| {k} | {cell(v)} |' for k, v in rows)
     if version['revision_number']:
-        lines.extend(['', f"修订记录：{version.get('recorder', '')}，{version.get('created_at'):%Y-%m-%d %H:%M}；理由：{version.get('reason', '')}"])
+        recorded = [f"{label}：{version[key]}" for key, label in (('recorder', '记录者'), ('reason', '说明')) if version.get(key)]
+        lines.extend(['', '；'.join([f"修订记录：{version.get('created_at'):%Y-%m-%d %H:%M}", *recorded])])
     return lines
 
 

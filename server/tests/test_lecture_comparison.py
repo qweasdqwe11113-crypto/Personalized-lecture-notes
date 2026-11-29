@@ -10,7 +10,6 @@ from psycopg.types.json import Jsonb
 from test_profiles import ProfileDatabaseFixture, module
 from lecture.comparisons import align_sections, split_sections
 from lecture.prompts import prepare_request
-from lecture.quality import REVIEW_ITEMS
 
 TEXT = '# 同一课程\n\n## 学习目标\n理解移项的依据。\n\n## 本次学习安排\n先解释两边同减，再核查错误步骤。\n\n## 核心讲解\n两边同减 5 [M3]。\n\n## 例题与检验\n2x + 5 = 17，解得 x=6，并代入检验。\n\n## 易错点与小结\n保持等式两边平衡。\n'
 
@@ -75,8 +74,7 @@ class LectureComparisonTests(ProfileDatabaseFixture):
     def revision(self):
         response=self.client.post(f'/api/lectures/{self.lecture_id}/revisions',json={
             'expected_revision':0,'base_revision':0,'content':TEXT.replace('两边同减 5 [M3]。','两边同时减去 5，等式仍成立 [M3]。'),
-            'status':'draft','recorder':'隔离测试教师','reason':'补充共同目标内的变形依据。','review_seconds':0,
-            'checklist':{key:False for key in REVIEW_ITEMS},'resolutions':[],'confirmed':True})
+            'status':'draft','confirmed':True})
         self.assertEqual(response.status_code,201)
         return response.get_json()['saved_revision']
 
@@ -114,7 +112,7 @@ class LectureComparisonTests(ProfileDatabaseFixture):
         self.assertEqual(data['kind'],'revision')
         self.assertEqual(data['left']['status'],'unreviewed')
         self.assertEqual(data['right']['status'],'draft')
-        self.assertEqual(data['right']['recorder'],'隔离测试教师')
+        self.assertEqual(data['right']['recorder'],'')
         self.assertEqual(data['summary']['different_sections'],1)
         self.assertEqual(next(s['status'] for s in data['sections'] if s['title']=='核心讲解'),'changed')
 

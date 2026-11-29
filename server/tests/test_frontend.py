@@ -12,6 +12,9 @@ class FrontendTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_lesson_page_ticks_whole_chapters_and_saves_when_generating(self):
+        self.run_case('lessonPageTicksWholeChaptersAndSavesWhenGenerating')
+
     def test_changing_page_does_not_play_entry_animations_again(self):
         self.run_case('pageChangeDoesNotReplayEntryAnimations')
 

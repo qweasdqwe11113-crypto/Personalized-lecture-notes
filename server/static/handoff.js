@@ -1,10 +1,10 @@
 /* 交给学生前: what the program checked and what the teacher still has to look at, beside the
    lecture. reviews.js calls drawHandoff whenever it draws the checks of the version being read;
-   a revision's saved checklist ticks the items. Display only. */
+   marking a version as reviewed ticks the items. Display only. */
 (() => {
   const stateLabels = {needs_support: '需要补充', partial: '部分掌握', mastered: '已掌握', unknown: '未诊断'};
   const titles = {goal: '目标与范围', math: '数学正确性', examples: '例题与检验', citations: '资料引用', personalization: '分层安排'};
-  const spoken = {ok: '（已确认）', warn: '（需查看）', todo: '（待你确认）'};
+  const spoken = {ok: '（已确认）', warn: '（需查看）', todo: '（待你查看）'};
 
   function reveal(node, block = 'center') {
     if (!node) return;
@@ -93,7 +93,9 @@
       : row('ok', '程序检查', '结构、篇幅和引用标记未见问题', program)];
     const warning = lastResult.citation_check?.review_warning;
     if (warning) rows.push(row('warn', '引用核对提示', warning));
-    for (const item of report.teacher_review) rows.push(teacherItem(item, report, Boolean(teacherRecord?.checklist?.[item.code])));
+    // Earlier releases saved one tick per item; a version marked reviewed has them all.
+    const reviewed = teacherRecord?.status === 'reviewed';
+    for (const item of report.teacher_review) rows.push(teacherItem(item, report, reviewed || Boolean(teacherRecord?.checklist?.[item.code])));
     list.replaceChildren(...rows);
   };
 })();

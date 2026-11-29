@@ -64,7 +64,7 @@ class TeachingSectionTests(ProfileDatabaseFixture):
         target = sections['sections'][2]
         data = dict(base_revision=0, expected_revision=sections['expected_revision'],
                     section_index=2, section_sha256=target['sha256'], action='expand',
-                    instruction='补充课堂追问。', recorder='测试教师', confirmed=True)
+                    instruction='补充课堂追问。', confirmed=True)
         data.update(changes)
         def model(prepared, attempted):
             attempted()
@@ -95,7 +95,8 @@ class TeachingSectionTests(ProfileDatabaseFixture):
         self.assertEqual(rev['content'][:target['start']], ORIGINAL[:target['start']])
         self.assertTrue(rev['content'].endswith(ORIGINAL[target['end']:]))
         self.assertEqual(rev['status'], 'draft')
-        self.assertFalse(any(rev['checklist'].values()))
+        self.assertEqual((rev['checklist'], rev['recorder']), ({}, ''))
+        self.assertIn('AI 辅助修改', rev['reason'])
         self.assertEqual(rev['resolutions'], [])
         again = self.client.post(url, json={'confirmed': True})
         self.assertEqual(again.json['saved_revision'], accepted.json['saved_revision'])
@@ -155,7 +156,7 @@ class TeachingSectionTests(ProfileDatabaseFixture):
     def test_modified_section_sha_and_missing_custom_instruction_are_rejected(self):
         sections = self.client.get(f'/api/lectures/{self.lecture_id}/sections').json
         data = dict(base_revision=0, expected_revision=0, section_index=2, section_sha256='bad',
-                    action='custom', recorder='教师', confirmed=True)
+                    action='custom', confirmed=True)
         url = f'/api/lectures/{self.lecture_id}/section-rewrites'
         self.assertEqual(self.client.post(url, json=data).status_code, 409)
         data['section_sha256'] = sections['sections'][2]['sha256']
