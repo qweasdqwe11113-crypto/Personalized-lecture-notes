@@ -91,7 +91,9 @@ async function loadLectureReview(result){
   try{
     const data=await api(`/api/lectures/${result.id}/review`);
     if(session!==reviewSession)return;
-    lectureReviewData=data;drawVersionControls();
+    lectureReviewData=data;
+    // Open at the newest version: the lecture list shows its state, and 标记为已复核 marks what is on the page.
+    if(data.revisions.length)showReviewVersion(data.revisions[0].revision_number);else drawVersionControls();
   }catch(err){if(session===reviewSession)reviewError(err.message+' 请重新打开讲义。');}
 }
 function showReviewVersion(number){

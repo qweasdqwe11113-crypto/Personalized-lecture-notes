@@ -448,6 +448,28 @@ async function quickStartSendsTheConfirmedPoints() {
   assert.deepEqual(changed, ['change']);
 }
 
+async function reopenedLectureShowsItsNewestVersion() {
+  const report = {automatic: [], teacher_review: [], citation_locations: [], version: 'v'};
+  const revision = (n, status) => ({revision_number: n, content: 'R' + n, status, quality_report: report,
+    created_at: '2026-11-30T00:00:00Z', resolutions: []});
+  const bundle = {original: {revision_number: 0, content: '原稿', status: 'unreviewed'}, issues: [], expected_revision: 2,
+    revisions: [revision(2, 'needs_revision'), revision(1, 'draft')]};
+  const posts = [], shown = [];
+  const e = environment(async (url, options) => {
+    if (!options) return bundle;
+    posts.push(JSON.parse(options.body));
+    return {...bundle, saved_revision: 3, revisions: [revision(3, 'reviewed'), ...bundle.revisions]};
+  });
+  e.context.showResult = r => shown.push(r.content);
+  e.context.updateDownloadLabel = () => {};
+  e.load('reviews.js');
+  await e.context.loadLectureReview({id: 5, content: '原稿', quality_report: report, context: {materials: []}});
+  assert.deepEqual(shown, ['R2'], 'a reopened lecture opens at its newest version, the one the lecture list describes');
+  assert.equal(e.$('lecture-version').value, '2');
+  await e.$('mark-reviewed').onclick();
+  assert.equal(posts[0].base_revision, 2, '标记为已复核 marks the version on the page');
+}
+
 async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   const point = (id, chapter, upload) => ({id, chapter, name: '点' + id, summary: '', archived: false,
     sources: upload ? [{source_url: `upload:${upload}#p1-2`, source_title: '第二章.pdf'}] : []});
@@ -555,7 +577,7 @@ async function pageChangeDoesNotReplayEntryAnimations() {
   assert.ok(animations.every(one => !one.finished), 'switching a tab inside a page keeps its fade');
 }
 
-const cases = {lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+const cases = {reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');
