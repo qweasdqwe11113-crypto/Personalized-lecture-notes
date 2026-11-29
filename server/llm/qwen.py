@@ -170,7 +170,7 @@ def call_qwen(prepared, on_attempt):
             headers['Authorization'] = 'Bearer ' + key
         req = urllib.request.Request(url, data=prepared.body.encode('utf-8'), headers=headers)
     except ValueError:
-        raise ModelError('invalid_endpoint', '服务地址格式不正确，请在「系统设置」检查语言模型的服务地址。', 'configuration') from None
+        raise ModelError('invalid_endpoint', '服务地址格式不正确，请在「设置 → 语言模型」检查服务地址。', 'configuration') from None
     on_attempt()  # Commit the attempt before network I/O; never recompute the body.
     # A rate limit, a busy service or a dropped connection before any of the reply arrived is waited out and the
     # same bytes are sent again; a timeout is not (the service may still be working), nor is a reply cut short.
@@ -211,7 +211,7 @@ def _exchange(req):
     except urllib.error.URLError as exc:
         timeout = isinstance(exc.reason, TimeoutError)
         raise ModelError('timeout' if timeout else 'unreachable',
-                         '模型请求超时，请稍后重试。' if timeout else '无法连接模型服务，请检查网络，并在「系统设置」确认服务地址。',
+                         '模型请求超时，请稍后重试。' if timeout else '无法连接模型服务，请检查网络，并在「设置 → 语言模型」确认服务地址。',
                          retryable=not timeout) from None
     except TimeoutError:
         raise ModelError('timeout', '模型请求超时，请稍后重试。') from None

@@ -16,7 +16,7 @@ async function checkHealth(){
   const h=await api('/api/health');
   // A short checklist a teacher can read: what is set up on this computer. No model is called.
   $('health-summary').textContent=[[h.database_ok,'课程和讲义数据','正常','打不开'],[h.endpoint_format_ok,'模型服务地址','已填写','还没填好'],[h.model_present,'语言模型名称','已填写','还没填'],[h.key_present,'访问密钥','已填写','未填写（本机模型可以不填）']]
-    .map(([ok,name,yes,no])=>`${ok?'✓':'○'}  ${name}：${ok?yes:no}`).join('\n')+'\n\n这里只看设置是否齐全；能不能连上，请在模型页点「测试」。';
+    .map(([ok,name,yes,no])=>`${ok?'✓':'○'}  ${name}：${ok?yes:no}`).join('\n')+'\n\n这里检查设置是否齐全。要验证连接，请到「设置 → 语言模型」点「测试文本生成」。';
   modelConfigured=h.database_ok&&h.endpoint_format_ok&&h.model_present;
   if(!busy)$('generate').disabled=!modelConfigured||!hasGenerationBasis(current);
  }catch(e){$('health-summary').textContent=e.message;}
@@ -36,7 +36,7 @@ async function watchJob(id){
    const wait=Math.max(0,Math.floor((Date.now()-new Date(job.created_at).getTime())/1000));
    $('progress').textContent=`${labels[job.status]} · 已等待 ${wait} 秒`+(job.status==='queued'?` · 等待位置 ${job.queue_position}`:'');
    if(job.status==='running')$('progress').textContent+=window.liveLecture?.active()?' · 下面是实时预览，保存前还要通过程序检查':' · 正在等待模型响应';
-   if(job.confirmation_pending)throw new Error('任务结束状态未能确认，请核查生成记录并重启本地服务。');
+   if(job.confirmation_pending)throw new Error('任务结束状态未能确认，请到「记录 → 讲义记录 → 生成历史」核查并重启本地服务。');
    if(job.status==='succeeded'&&job.design_review){
      // A design is not a lecture yet: the teacher confirms or edits it, and that starts the writing job.
      window.liveLecture?.stop();$('loading').hidden=true;$('empty').hidden=false;
@@ -53,12 +53,12 @@ async function watchJob(id){
      await refreshHistory();break;
    }
    if(['failed','interrupted','cancelled'].includes(job.status)){
-     error(job.error_message||'任务未完成，请核查生成记录。');$('empty').hidden=false;window.zhiyeDesktop?.notify?.('讲义没有生成完成',job.error_message||'请回到知页查看生成记录。');
+     error(job.error_message||'任务未完成，请到「记录 → 讲义记录 → 生成历史」查看。');$('empty').hidden=false;window.zhiyeDesktop?.notify?.('讲义没有生成完成',job.error_message||'请到「记录 → 讲义记录 → 生成历史」查看。');
      showFailedTrace(job.run_id);await refreshRuns();break;
    }
    await new Promise(resolve=>setTimeout(resolve,1000));
   }
- }catch(e){error(e.message+' 已提交任务可在“后台任务”重新查看，不必重复提交。');$('empty').hidden=false;}
+ }catch(e){error(e.message+' 已提交任务可在「记录 → 讲义记录 → 后台任务」查看，不必重复提交。');$('empty').hidden=false;}
  finally{if(session===watchSession){window.liveLecture?.stop();$('loading').hidden=true;setBusy(false);if(saved)window.ui?.done($('generate'),'已保存');refreshJobs().catch(()=>{});}}
 }
 $('generate-form').onsubmit=async e=>{

@@ -558,7 +558,7 @@ def execute_job(job_id, run_id, sid, topic, goal, context, prepared):
         except ModelError as exc:
             persist_failure(run_id, exc, round(time.monotonic() - start, 2), {}, job_id)
         except Exception:
-            persist_failure(run_id, ModelError('output_error', '课件或章节处理未完成，请核查生成记录后重试。', 'output'),
+            persist_failure(run_id, ModelError('output_error', '课件或章节处理未完成，请到「记录 → 讲义记录 → 生成历史」查看后重试。', 'output'),
                             round(time.monotonic() - start, 2), {}, job_id)
         finally:
             GENERATION_LOCK.release()
@@ -630,7 +630,7 @@ def job_input(data):
     # Exactly one target: a student, or a whole class.
     if class_id is not None:
         if type(class_id) is not int or sid is not None:
-            raise JobError('请选择一个学生或一个班级作为讲义对象。')
+            raise JobError('请在「讲给谁」选择一名学生或「全班」。')
     elif type(sid) is not int:
         raise JobError('请选择有效学生和主题。')
     if not isinstance(topic, str) or topic not in topic_catalog():

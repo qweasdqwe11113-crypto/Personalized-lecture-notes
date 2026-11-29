@@ -76,7 +76,7 @@
        action: '新建备课', run: go('materials/new'), page: 'materials/new',
        alt: {label: '一键备课', run: () => document.querySelector('[data-setting-dialog="quick-start-dialog"]')?.click()}},
       {key: 'lecture', phase: 'write', title: '生成讲义', done: lectures.length > 0,
-       why: '选备课和讲义对象（全班或某个学生），写下本次目标，然后生成。',
+       why: '选好备课，在「讲给谁」里选择全班或某个学生，再写下本次目标。',
        action: '去生成讲义', run: go('workbench'), page: 'workbench'},
       {key: 'review', phase: 'write', title: '复核讲义', done: reviewed,
        why: '对照资料检查内容和例题，确认后标记为已审核，再发给学生。',

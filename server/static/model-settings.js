@@ -185,6 +185,6 @@
   render(data);
   for(const p of data.providers||[]){const option=document.createElement('option');option.value=p.id;option.textContent=`${p.name}（${p.base_url}）`;provider.append(option);}
   controls().forEach(c=>c.disabled=false);
-  status.textContent=data.restart_required?'检测到已保存配置与运行配置不同，请重启服务后生效。':'配置已加载。可以用「快速配置」自动填写，或直接修改下面的卡片；先测试连接，再保存。';offerRestart(data.restart_required);
+  status.textContent=data.restart_required?'检测到已保存配置与运行配置不同，请重启服务后生效。':'配置已加载。可用「快速配置」自动填写，也可切换到相应分栏手动填写。先测试连接，再保存。';offerRestart(data.restart_required);
  }).catch(e=>{status.textContent='模型配置读取失败，请刷新页面重试。';failure.textContent=e.message;failure.hidden=false;});
 })();

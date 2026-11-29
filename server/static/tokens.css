@@ -111,7 +111,7 @@
 }
 
 /* Dark: the same names with dark values. theme-init.js sets data-theme on <html> before the page
-   draws, from the choice in 系统设置 (follow the system by default). The grey and teal ramps turn
+   draws, from the choice in 设置 → 外观. The grey and teal ramps turn
    around, so a background that used a light step gets a dark one and text gets a light one. */
 :root { color-scheme: light; }
 :root[data-theme="dark"] {

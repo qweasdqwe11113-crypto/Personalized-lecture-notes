@@ -191,7 +191,7 @@ details[open]::details-content { block-size: auto; }
 .cite-card-text { color: var(--fg-2); }
 .cite-card-origin, .cite-card-hint { font-size: var(--fs-12); color: var(--muted); }
 
-/* 系统设置 → 外观 */
+/* 设置 → 外观 */
 .appearance-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-block-end: 18px; }
 .appearance-panel h3 { margin: 0 0 4px; font-size: var(--fs-16); }
 .appearance-panel .helper { margin: 0; }

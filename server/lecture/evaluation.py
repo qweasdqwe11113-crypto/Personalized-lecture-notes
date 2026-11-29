@@ -80,7 +80,7 @@ def register_evaluation(app, db, queue, context_builder, model, other_tasks_idle
         manifest=dict(version='lecture-comparison-v2',design='三类虚拟画像 × 有/无画像 × 两次重复，共12次。固定目标、SQL材料、授课要求与模型参数。',
             material_sha256=next(iter(material_hashes)),prompt_version=next(iter(versions)),model=requested_model,
             rubric=['内容正确性','目标覆盖','诊断与讲解对应','引用支持'],
-            note='逐份从讲义的编辑与审核记录问题、检查表和实际用时。助手草稿不代表教师审核；零秒表示未记录。')
+            note='在每份讲义的「交给学生前」栏点「开始审核修订」，记录问题、检查表和实际用时。助手草稿不代表教师审核；零秒表示未记录。')
         with db() as conn:
             conn.execute('INSERT INTO lecture_experiments(id,manifest) VALUES (%s,%s)',(identity,Jsonb(manifest)))
             for cell in cells:

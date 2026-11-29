@@ -40,22 +40,22 @@ flowchart TD
 
 | 页面（路由） | 前端脚本 | 主要接口 |
 | --- | --- | --- |
-| 讲义工作台 `#workbench` | `app.js`、`jobs.js`、`live.js`、`batch.js`、`teaching.js`、`lecture-workflow.js`、`lesson-settings.js`、`vision.js` | `/api/bootstrap`、`/api/context`、`/api/jobs`、`/api/jobs/batch`、`/api/job-status`、`/api/jobs/<id>/stream`、`/api/figures/render` |
+| 首页 `#home`（默认页，显示下一步、备课流程和最近的讲义） | `guide.js`（也负责顶部的「下一步」） | `/api/health`、`/api/courses`、`/api/courses/<id>/knowledge`、`/api/lectures`、`/api/lectures/<id>/presentations`、`/api/quizzes`、`/api/grading` |
+| 讲义 `#workbench` | `app.js`、`workbench.js`、`lecture-list.js`、`handoff.js`、`jobs.js`、`live.js`、`batch.js`、`teaching.js`、`lecture-workflow.js`、`lesson-settings.js`、`vision.js` | `/api/bootstrap`、`/api/context`、`/api/lectures`、`/api/jobs`、`/api/jobs/batch`、`/api/job-status`、`/api/jobs/<id>/stream`、`/api/figures/render` |
 | 出题 `#quizzes` | `quizzes.js` | `/api/quizzes`（`lecture_id` 为配套出题） |
 | 阅卷 `#grading` | `grading.js`、`grading-evidence.js` | `/api/grading`、`/api/grading/<id>/evidence-drafts` |
-| 顶部课程 / 班级切换（全部页面） | `context.js` | `/api/courses` |
-| 课程 `#courses`（全部课程）、`#materials`（备课）、`#materials/resources`（课程资料）、`#materials/knowledge`（知识点库）、`#materials/classes`（班级）、`#materials/<key>`（备课详情） | `course-page.js`、`course-manager.js`、`knowledge.js`、`uploads.js`、`vision.js` | `/api/courses*`（含 `/api/courses/<id>/knowledge`）、`/api/knowledge/*`、`/api/course-tasks*`、`/api/uploads*`、`/api/vision/*` |
-| 班级与画像 `#profiles`（班级画像）、`#profiles/students`、`#profiles/resources`（班级资料）、`#profiles/new`、`#profiles/import`、`#profiles/<id>` | `class-page.js`、`student-roster.js`、`profiles.js`、`roster-import.js`、`uploads.js` | `/api/classes*`、`/api/students*`、`/api/students/import*` |
-| 生成记录 `#records/...` | `jobs.js`、`traces.js`、`evaluation.js` | `/api/generation-runs*`、`/api/lecture-experiments*` |
-| 系统设置 `#settings` | `model-settings.js` | `/api/health`、`/api/model-settings*` |
-| 开始使用引导（讲义工作台顶部） | `getting-started.js` | `/api/health`、`/api/courses`、`/api/courses/<id>/knowledge` |
-| 新手引导（遮罩高亮 + 说明卡片；正式版首次自动出现，左侧「新手引导」或客户端「帮助」菜单重看） | `tour.js`、`tour.css` | `GET /api/onboarding`、`POST /api/onboarding/tour` |
+| 课程 `#materials`（备课）、`#materials/resources`（课程资料）、`#materials/knowledge`（知识点库）、`#materials/classes`（班级）、`#materials/new`（新建备课）、`#materials/<key>`（备课详情）、`#courses`（全部课程） | `course-page.js`、`course-manager.js`、`knowledge.js`、`uploads.js`、`vision.js` | `/api/courses*`（含 `/api/courses/<id>/knowledge`）、`/api/knowledge/*`、`/api/course-tasks*`、`/api/uploads*`、`/api/vision/*` |
+| 班级 `#profiles`（班级画像）、`#profiles/students`（学生）、`#profiles/resources`（班级资料）、`#profiles/new`、`#profiles/import`、`#profiles/<id>` | `class-page.js`、`student-roster.js`、`profiles.js`、`roster-import.js`、`uploads.js` | `/api/classes*`、`/api/students*`、`/api/students/import*` |
+| 记录 `#records`（默认显示讲义记录）、`#records/lectures`（讲义记录，含后台任务和生成历史）、`#records/quizzes`（出题记录）、`#records/grading`（阅卷记录）、`#records/experiments`（开发版固定对照） | `navigation.js`、`jobs.js`、`traces.js`、`quizzes.js`、`grading.js`、`evaluation.js` | `/api/jobs*`、`/api/generation-runs*`、`/api/quizzes`、`/api/grading`、`/api/lecture-experiments*` |
+| 设置 `#settings`（外观、快速配置、语言模型、视觉模型、资料检索、服务检测） | `settings-nav.js`、`model-settings.js`、`shell.js` | `/api/health`、`/api/model-settings*` |
+| 顶部课程、班级下拉框和「全部课程」入口（首页、讲义、出题、阅卷、课程、班级） | `context.js` | `/api/courses`、`/api/workspace-scope` |
+| 新手引导（正式版首次在首页自动出现，共 7 步，完成或跳过后记录结果） | `tour.js`、`tour.css` | `GET /api/onboarding`、`POST /api/onboarding/tour` |
 
 讲义工具栏与弹窗：
 
 | 前端脚本 | 后端模块 | 功能 |
 | --- | --- | --- |
-| `reviews.js` | `lecture/reviews.py` | 版本切换、问题记录、编辑与审核、程序检查面板 |
+| `reviews.js`、`handoff.js` | `lecture/reviews.py` | 版本切换、问题记录、编辑与审核。在「交给学生前」查看检查结果，点「开始审核修订」打开编辑与审核弹窗 |
 | `section-editor.js` | `lecture/sections.py` | 按章节生成候选并另存修订 |
 | `design-review.js` | `lecture/designed.py` | 确认课堂设计：预览、改时间 / 重点 / 题干答案、按意见重做、确认后开始写详案（`/api/lesson-designs/<记录>` 及其 `check`、`expand`、`revise`） |
 | `traces.js` | `lecture/runs.py` | 查看生成输入、失败重试、一次重发全部「服务重启中断」的记录 |
@@ -146,7 +146,7 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant UI as 工作台
+    participant UI as 讲义页
     participant API as app.py
     participant DB as PostgreSQL
     participant Q as jobs.py
@@ -311,14 +311,14 @@ Electron（45.x，打包工具 electron-builder 26.18）主进程启动自带的
 
 | 文件 | 职责 |
 | --- | --- |
-| `src/main.js` | 窗口、菜单、启动页状态、IPC（检查发送方）、导航与权限限制、备份 / 恢复 / 更换数据目录、检查更新（菜单手动查询；每次启动成功后在后台自动查一次，是否提示由 `policy.offerRelease` 判断，开关与跳过的版本存在 `desktop.json`）、安全退出 |
+| `src/main.js` | 窗口、应用菜单操作、启动页状态、IPC（检查发送方）、导航与权限限制、备份 / 恢复 / 更换数据目录、检查更新（可在「应用菜单」手动查询。每次启动成功后在后台自动查一次，是否提示由 `policy.offerRelease` 判断，开关与跳过的版本存在 `desktop.json`）、安全退出 |
 | `src/runtime.js` | 启动顺序：数据目录与版本检查（`upgrade.prepare`）→ `Postgres` → `Backend.migrate`（`init_db.py`）→ `Backend.start`（`app.py`）→ 记录版本；重启与停止 |
 | `src/upgrade.js` | `last-version.json`、版本比较、升级前备份（停库、复制、只留 3 份、失败即停）、拒绝降级、恢复前的版本检查 |
 | `src/postgres.js` | 建库（`initdb`）、追加配置、`pg_ctl` 启停、连接地址 |
 | `src/backend.js` | 服务环境变量（`serviceEnv`）、运行 `init_db.py` 与 `app.py`、等待 `/api/health` |
 | `src/processes.js` | 清理继承的环境变量（`cleanEnv`）、运行子进程、结束进程树、Windows 短路径 |
 | `src/paths.js`、`config.js`、`ports.js`、`logs.js`、`backup.js`、`policy.js` | 程序与数据位置、客户端设置、端口、日志、冷备份（逐个文件复制与删除）、导航与链接规则（均不依赖 Electron，有单元测试） |
-| `src/preload.js` | 页面可用的 `window.zhiyeDesktop`：启动页多几项（状态、重试、更换目录），服务页面只有查看日志、打开数据目录、重启服务，以及接收「帮助 → 新手引导」 |
+| `src/preload.js` | 向启动页和服务页面提供 `window.zhiyeDesktop`。两者共用窗口控制、日志和数据目录入口。启动页通过它获取启动状态、重试、更换数据目录及备份和恢复。服务页面通过它调用应用菜单、重启服务、显示任务进度和系统通知 |
 | `src/launcher/` | 启动页 |
 | `scripts/stage.mjs`、`prune.mjs` | 准备 `build/resources`：便携 Python 及依赖（`prune.mjs` 删去 Tcl/Tk 与标准库测试，按平台只扫描原生库目录）、服务代码白名单（不含演示数据文件）、PostgreSQL |
 | `scripts/smoke.mjs`、`dist.mjs`、`dev.mjs` | 无界面冒烟测试、打包、从源码运行 |

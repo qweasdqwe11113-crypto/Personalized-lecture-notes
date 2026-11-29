@@ -415,11 +415,11 @@
   </div>
  </section>
  <section class="workspace-page" id="page-records" hidden>
-  <div class="record-tabs" role="tablist" aria-label="生成记录类型"><a href="#records/lectures" id="record-tab-lectures" role="tab" aria-selected="true" aria-controls="record-panel-lectures">讲义记录</a><a href="#records/quizzes" id="record-tab-quizzes" role="tab" aria-selected="false" aria-controls="record-panel-quizzes" tabindex="-1">出题记录</a><a href="#records/grading" id="record-tab-grading" role="tab" aria-selected="false" aria-controls="record-panel-grading" tabindex="-1">阅卷记录</a>{% if not release %}<a href="#records/experiments" id="record-tab-experiments" role="tab" aria-selected="false" aria-controls="record-panel-experiments" tabindex="-1">固定对照</a>{% endif %}</div>
+  <div class="record-tabs" role="tablist" aria-label="记录类型"><a href="#records/lectures" id="record-tab-lectures" role="tab" aria-selected="true" aria-controls="record-panel-lectures">讲义记录</a><a href="#records/quizzes" id="record-tab-quizzes" role="tab" aria-selected="false" aria-controls="record-panel-quizzes" tabindex="-1">出题记录</a><a href="#records/grading" id="record-tab-grading" role="tab" aria-selected="false" aria-controls="record-panel-grading" tabindex="-1">阅卷记录</a>{% if not release %}<a href="#records/experiments" id="record-tab-experiments" role="tab" aria-selected="false" aria-controls="record-panel-experiments" tabindex="-1">固定对照</a>{% endif %}</div>
   <div id="record-panel-lectures" role="tabpanel" aria-labelledby="record-tab-lectures">
   <div class="records-columns"><section class="panel"><div class="section-heading"><h2>最近生成</h2></div><div id="history" class="history"><p class="helper">暂无已保存讲义</p></div></section><section class="panel"><div class="section-heading"><h2>后台任务</h2><button id="refresh-jobs" class="secondary" type="button">刷新任务</button></div><p class="helper">一次处理一个任务，其余排队。点任务可回到它的进度。</p><div id="jobs-list" class="history"></div></section><section class="panel"><div class="section-heading"><h2>生成历史</h2><div class="trace-actions"><button id="retry-interrupted" type="button" class="secondary" hidden>重试全部中断的任务</button><button id="refresh-runs" type="button" class="secondary">刷新</button></div></div><p class="helper">最近 10 次，含失败的记录。</p><p id="retry-interrupted-note" class="helper" role="status" aria-live="polite" hidden></p><div id="generation-runs" class="history"><div class="skeleton" role="status"><span class="visually-hidden">正在读取…</span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line"></span></div></div></section></div>
   </div><div id="record-panel-quizzes" role="tabpanel" aria-labelledby="record-tab-quizzes" hidden><section class="panel"><div class="section-heading"><h2>出题记录</h2><div class="quiz-actions"><a href="#quizzes" class="secondary">前往出题</a><button id="quiz-refresh-history" type="button" class="secondary">刷新记录</button></div></div><p class="helper">点一条记录回到出题页查看题目和解析。</p><p id="quiz-history-error" class="error" role="alert" hidden></p><div id="quiz-history" class="quiz-history"></div></section></div>
-  {% if not release %}<div id="record-panel-experiments" role="tabpanel" aria-labelledby="record-tab-experiments" hidden><section class="panel"><div class="section-heading"><h2>当前版本固定对照</h2><button id="prepare-experiment" class="secondary" type="button">冻结新一轮12份输入</button></div><p class="helper">大学概率专题、三类虚拟画像，有／无画像各两次。冻结时不调用模型；开始后顺序执行12次真实调用。成功与失败均保留，已有结果不替换。评审通过讲义的“编辑与审核”逐份记录；助手草稿不计教师批准。</p><div id="experiment-history" class="history"></div><p id="experiment-status" class="helper" role="status"></p><button id="run-experiment" type="button" class="primary" hidden>开始本轮真实生成</button><div id="experiment-detail"></div></section></div>{% endif %}
+  {% if not release %}<div id="record-panel-experiments" role="tabpanel" aria-labelledby="record-tab-experiments" hidden><section class="panel"><div class="section-heading"><h2>当前版本固定对照</h2><button id="prepare-experiment" class="secondary" type="button">冻结新一轮12份输入</button></div><p class="helper">大学概率专题、三类虚拟画像，有／无画像各两次。冻结时不调用模型；开始后顺序执行12次真实调用。成功与失败均保留，已有结果不替换。在每份讲义的「交给学生前」栏点「开始审核修订」记录评审；助手草稿不计教师批准。</p><div id="experiment-history" class="history"></div><p id="experiment-status" class="helper" role="status"></p><button id="run-experiment" type="button" class="primary" hidden>开始本轮真实生成</button><div id="experiment-detail"></div></section></div>{% endif %}
   <div id="record-panel-grading" role="tabpanel" aria-labelledby="record-tab-grading" hidden>
    <section class="panel">
     <div class="section-heading"><h2>阅卷记录</h2><div class="quiz-actions"><a href="#grading" class="secondary">前往阅卷</a><button type="button" id="grading-refresh" class="secondary">刷新记录</button></div></div>
@@ -441,7 +441,7 @@
    <div id="model-settings-error" class="error" role="alert" hidden></div>
    <section class="panel model-quick" data-settings="quick" aria-labelledby="model-quick-title">
     <div class="section-heading"><h2 id="model-quick-title">快速配置</h2></div>
-    <p class="helper">两种方式任选其一，填好后会自动测试连接；确认无误再点「保存配置」。也可以直接在下面三张卡片里手动填写。</p>
+    <p class="helper">两种方式任选其一，填好后会自动测试连接；确认无误再点「保存配置」。也可以在「语言模型」「视觉模型」「资料检索」分栏手动填写。</p>
     <div class="model-quick-grid">
      <div class="model-quick-item">
       <h3>本机模型服务</h3>
@@ -728,7 +728,7 @@
 <dialog id="batch-dialog" class="lesson-settings-dialog batch-dialog" aria-labelledby="batch-title">
  <div class="lesson-dialog-header"><h2 id="batch-title">为班内学生逐个生成</h2><button type="button" class="lesson-dialog-close" data-close-setting aria-label="关闭批量生成"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
  <div class="dialog-body"><p class="lesson-dialog-intro" id="batch-note"></p>
-  <p class="helper">使用左侧当前的备课、教学目标、授课设置和高级设置；每名学生按各自画像的默认讲解安排单独生成、单独保存。需要一份面向全班的讲义时，请在「讲义对象」中选择「全班」。「本次讲解安排」里的手动修改只对单个学生生效，批量时不使用。</p>
+  <p class="helper">使用左侧当前的备课、教学目标、授课设置和高级设置；每名学生按各自画像的默认讲解安排单独生成、单独保存。需要一份面向全班的讲义时，请在「讲给谁」中选择「全班」。「本次讲解安排」里的手动修改只对单个学生生效，批量时不使用。</p>
   <div class="batch-tools"><button type="button" class="secondary" id="batch-all">全选</button><button type="button" class="secondary" id="batch-none">全不选</button><span id="batch-selected" class="helper"></span></div>
   <div id="batch-students" class="batch-students"></div>
   <p id="batch-estimate" class="helper" role="status" aria-live="polite" hidden></p>

@@ -16,7 +16,7 @@ async function openEditor(){
   const data=await api(`/api/lectures/${lecture.id}/sections?base_revision=${lecture.revision_number||0}`);
   if(token!==session)return;bundle=data;
   $('section-select').replaceChildren(...data.sections.map(s=>{const o=el('option',s.title);o.value=s.index;return o;}));drawBefore();
-  if(!data.sections.length)message('此版本没有二级章节，可使用“编辑与审核”手动调整。');
+  if(!data.sections.length)message('此版本没有二级章节，可在「交给学生前」栏点「开始审核修订」手动调整。');
  }catch(e){message(e.message);}finally{lock(false);$('generate-section').disabled=!bundle?.sections.length;}
 }
 function drawProposal(run){
@@ -50,7 +50,7 @@ async function watchSectionJob(id){
   $('section-select').replaceChildren(...bundle.sections.map(s=>{const o=el('option',s.title);o.value=s.index;return o;}));
   $('section-select').value=String(edit.index);$('section-action').value=edit.action;
   $('section-instruction').value=edit.instruction;$('section-recorder').value=edit.recorder;
- }catch(e){message(e.message+' 已提交任务可从“生成记录 → 后台任务”恢复，不必重复提交。');}
+ }catch(e){message(e.message+' 已提交任务可从「记录 → 讲义记录 → 后台任务」恢复，不必重复提交。');}
  finally{setBusy(false);lock(false);$('generate-section').disabled=!bundle;refreshWorkspaceJobs().catch(()=>{});refreshRuns().catch(()=>{});}
 }
 $('section-select').onchange=()=>{clearProposal();drawBefore();};

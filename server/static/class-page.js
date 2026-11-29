@@ -1,4 +1,4 @@
-/* 班级与画像 page for the current class: class profile (#profiles), students (#profiles/students),
+/* Class page: class profile (#profiles), students (#profiles/students),
    class resources (#profiles/resources). Student pages (#profiles/new|import|<id>) sit beside it;
    student-roster.js and roster-import.js fill them, this file decides what is visible. */
 (() => {

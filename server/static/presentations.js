@@ -203,8 +203,8 @@ async function watchPresentationJob(id) {
       return;
     }
     while(token === session) {
-      message(`${labels[job.status]}` + (job.status === 'queued' ? ` · 等待位置 ${job.queue_position}` : '') + '。关闭窗口后可从后台任务恢复。');
-      if(job.confirmation_pending) throw new Error('任务结束状态尚未确认，请核查生成记录并重启本地服务。');
+      message(`${labels[job.status]}` + (job.status === 'queued' ? ` · 等待位置 ${job.queue_position}` : '') + '。关闭窗口后可从「记录 → 讲义记录 → 后台任务」恢复。');
+      if(job.confirmation_pending) throw new Error('任务结束状态尚未确认，请到「记录 → 讲义记录 → 生成历史」核查并重启本地服务。');
       if(job.status === 'succeeded') {
         const data = await api('/api/presentations/' + job.run_id);
         if(token === session) drawDeck(data);
@@ -215,7 +215,7 @@ async function watchPresentationJob(id) {
       if(token !== session) return;
       job = await api('/api/jobs/' + id);
     }
-  } catch(e) { if(token === session) message(e.message + ' 已提交任务保存在“生成记录 → 后台任务”。'); }
+  } catch(e) { if(token === session) message(e.message + ' 已提交任务可在「记录 → 讲义记录 → 后台任务」查看。'); }
   finally {
     if(token === session) {
       working = false; $('ppt-submit').disabled = !source || editWorking;
@@ -280,7 +280,7 @@ async function watchEditJob(id) {
       const job = await api('/api/jobs/' + id);
       if(token !== editToken || currentDeck?.id !== baseId) return;
       $('ppt-trace').hidden = false; $('ppt-trace').onclick = () => openTrace(job.run_id);
-      if(job.confirmation_pending) throw new Error('任务状态待确认，请从生成记录恢复。');
+      if(job.confirmation_pending) throw new Error('任务状态待确认，请到「记录 → 讲义记录 → 后台任务」核查后恢复。');
       if(job.status === 'succeeded') {
         const candidate = await api('/api/presentation-edits/' + job.run_id);
         if(token !== editToken || currentDeck?.id !== baseId) return;
@@ -294,7 +294,7 @@ async function watchEditJob(id) {
         return;
       }
       if(['failed','interrupted','cancelled'].includes(job.status)) throw new Error(job.error_message || '本页修改未完成，原课件保持不变。');
-      editStatus(`${labels[job.status]} · 仅处理选中页面。关闭后可从“生成记录 → 后台任务”恢复。`);
+      editStatus(`${labels[job.status]} · 仅处理选中页面。关闭后可从「记录 → 讲义记录 → 后台任务」恢复。`);
       await new Promise(resolve => setTimeout(resolve, 1200));
     }
   } catch(e) { if(token === editToken) editStatus(e.message); }
