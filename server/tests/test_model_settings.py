@@ -63,6 +63,22 @@ class ModelSettingsTests(unittest.TestCase):
         self.assertNotIn('secret', response.text)
         self.assertTrue(self.client.get('/api/model-settings').json['restart_required'])
 
+    def test_only_the_language_model_is_required(self):
+        data = self.payload()
+        for name in ('vlm', 'embedding'):
+            data['channels'][name] = {'base_url': '', 'model': '', 'api_key': ''}
+        response = self.client.post('/api/model-settings', json=data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(dotenv_values(self.path)['QWEN_EMBEDDING_MODEL'], '')
+        data['channels']['llm'] = {'base_url': '', 'model': '', 'api_key': ''}
+        self.assertEqual(self.client.post('/api/model-settings', json=data).status_code, 400)
+
+    def test_saving_what_is_already_running_does_not_ask_for_a_restart(self):
+        self.assertFalse(self.client.post('/api/model-settings', json=self.payload()).json['restart_required'])
+        data = self.payload()
+        data['channels']['llm']['model'] = 'another-model'
+        self.assertTrue(self.client.post('/api/model-settings', json=data).json['restart_required'])
+
     def test_clear_key_requires_explicit_action(self):
         data = self.payload()
         data['channels']['llm']['clear_key'] = True

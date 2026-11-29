@@ -437,11 +437,11 @@
   <form id="model-settings-form">
    <div class="model-settings-toolbar" data-settings="quick llm vlm embedding"><div><strong>模型连接</strong><p class="helper">支持 OpenAI 兼容接口，包括本机 Ollama 的 /v1 地址。</p></div><button id="save-model-settings" class="primary" type="submit" disabled>保存配置</button></div>
    <p id="model-settings-status" class="model-settings-status helper" role="status" aria-live="polite">正在读取已保存的模型配置…</p>
-   <p class="model-restart-row" hidden><button id="model-restart" class="secondary" type="button">立即重启服务</button><span class="helper">重启约需几秒，正在运行的生成任务会中断。</span></p>
+   <p class="model-restart-row" hidden><span>配置已保存，<strong>重启服务后才会生效</strong>。重启约需几秒，正在运行的生成任务会中断。</span><button id="model-restart" class="primary" type="button">立即重启服务</button></p>
    <div id="model-settings-error" class="error" role="alert" hidden></div>
    <section class="panel model-quick" data-settings="quick" aria-labelledby="model-quick-title">
     <div class="section-heading"><h2 id="model-quick-title">快速配置</h2></div>
-    <p class="helper">两种方式任选其一，填好后会自动测试连接；确认无误再点「保存配置」。也可以在「语言模型」「视觉模型」「资料检索」分栏手动填写。</p>
+    <p class="helper">两种方式任选其一。填好后自动测试连接，全部通过就自动保存。也可以在「语言模型」「视觉模型」「资料检索」分栏手动填写，再点「保存配置」。</p>
     <div class="model-quick-grid">
      <div class="model-quick-item">
       <h3>本机模型服务</h3>
@@ -464,10 +464,10 @@
    {% for key, number, title, description, example in [
      ('llm', '01', '语言模型', '负责生成讲义与文字回答。', 'qwen3.5:9b'),
      ('vlm', '02', '视觉模型 · VLM', '识读上传资料中的图片，解析文字可在生成讲义时选用，也用于阅卷。可与语言模型使用同一个多模态模型；连接测试会发送测试图片。', 'qwen3.5:9b'),
-     ('embedding', '03', '嵌入模型 · Embedding', '把资料转成向量，用于语义检索。更换模型后会在下次向量检索时自动更新索引。', 'bge-m3:latest')
+     ('embedding', '03', '嵌入模型 · Embedding', '把资料转成向量，用于语义检索；没有可用的嵌入模型时按关键词检索。更换模型后会在下次向量检索时自动更新索引。', 'bge-m3:latest')
    ] %}
    <section class="panel model-config-card" data-model-channel="{{ key }}" data-settings="{{ key }}">
-    <div class="section-heading"><div class="model-config-heading"><h2>{{ title }}</h2></div>{% if key == 'vlm' %}<span class="model-config-badge">可选</span>{% endif %}</div>
+    <div class="section-heading"><div class="model-config-heading"><h2>{{ title }}</h2></div>{% if key != 'llm' %}<span class="model-config-badge">可选</span>{% endif %}</div>
     <p class="helper">{{ description }}</p>
     <div class="model-config-fields">
      <div class="model-config-address"><label for="{{ key }}-base-url">服务地址</label><input id="{{ key }}-base-url" name="{{ key }}-base-url" type="url" maxlength="2048" placeholder="http://127.0.0.1:11434/v1" autocomplete="off" {{ 'required' if key != 'vlm' else '' }} disabled><p class="helper">填写基础地址，通常以 /v1 结尾。</p></div>
@@ -477,7 +477,7 @@
     <div class="model-config-test"><button id="test-{{ key }}" class="secondary" type="button" disabled>测试{{ '图片识别' if key == 'vlm' else '向量接口' if key == 'embedding' else '文本生成' }}</button><p id="{{ key }}-test-status" class="helper" role="status" aria-live="polite">尚未测试</p></div>
    </section>
    {% endfor %}
-   <p class="helper" data-settings="quick llm vlm embedding">保存后重启服务生效。测试用当前填写的内容，测试成功不会自动保存。</p>
+   <p class="helper" data-settings="quick llm vlm embedding">保存后重启服务生效。手动填写时，测试用当前填写的内容，测试成功后点「保存配置」。</p>
   </form>
 <section class="panel" data-settings="service"><div class="section-heading"><h2>服务检测</h2><button id="check-health" class="secondary" type="button">重新检测</button></div><p id="health-summary" class="helper" role="status">读取配置状态…</p><p class="helper">课程、学生和讲义都保存在这台电脑上；生成内容时，只把需要的材料发给你配置的模型服务。</p></section>
   </div>
@@ -784,6 +784,12 @@
  <div class="lesson-dialog-footer"><button type="button" class="secondary" id="delete-dialog-cancel">取消</button><button type="button" class="primary delete-confirm" id="delete-dialog-confirm">删除</button></div>
 </dialog>
 <script defer src="/static/deletion.js"></script>
+
+<dialog id="restart-dialog" class="lesson-settings-dialog restart-dialog" aria-labelledby="restart-dialog-title">
+ <div class="lesson-dialog-header"><h2 id="restart-dialog-title">配置已保存，需要重启服务</h2><button type="button" class="lesson-dialog-close" data-close-setting aria-label="关闭重启提示"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
+ <div class="dialog-body"><p class="lesson-dialog-intro" id="restart-dialog-text"></p></div>
+ <div class="lesson-dialog-footer"><button type="button" class="secondary" id="restart-dialog-later" data-close-setting>稍后重启</button><button type="button" class="primary" id="restart-dialog-confirm">立即重启</button></div>
+</dialog>
 
 <dialog id="image-lightbox" class="lightbox" aria-label="放大查看">
   <div class="lightbox-overlay"></div>
