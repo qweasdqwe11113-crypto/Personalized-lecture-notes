@@ -115,4 +115,12 @@ html:not(.entered) #result-paper { animation: rise-in var(--d-3) var(--ease-out)
   /* A spinner is the sign that work goes on, so it keeps turning. */
   .spinner, .icon.spin { animation: spin 1s linear infinite !important; }
 }
+/* 设置 → 外观 → 动画「减少」: the same as the system's reduced-motion setting. */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after, :root[data-motion="reduce"] ::backdrop { animation: none !important; transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+:root[data-motion="reduce"] :is(dialog, .toast, .menu, .cite-card) { transform: none !important; translate: none !important; transition-duration: 100ms !important; }
+:root[data-motion="reduce"] :is(.spinner, .icon.spin) { animation: spin 1s linear infinite !important; }
+
+/* ui.celebrate(): a canvas over the whole window, in the top layer, that takes no clicks. */
+.confetti { position: fixed; inset: 0; inline-size: 100vw; block-size: 100vh; max-inline-size: none; max-block-size: none; margin: 0; padding: 0; border: 0; background: transparent; pointer-events: none; overflow: visible; }
+
 @media print { *, *::before, *::after { animation: none !important; transition: none !important; } }

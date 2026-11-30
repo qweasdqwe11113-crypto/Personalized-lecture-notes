@@ -7,10 +7,10 @@
  <a class="brand" href="#home" aria-label="知页 · 回到首页">{{ mark() }}<span class="brand-name" aria-hidden="true">知页</span></a>
  <div class="app-nav">
   <a href="#home" data-page="home" title="首页"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/app-icons.svg#house"></use></svg><span>首页</span></a>
-  <a href="#workbench" data-page="workbench" title="讲义"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span>讲义</span></a>
+  <a href="#workbench" data-page="workbench" title="备课"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span>备课</span></a>
   <a href="#quizzes" data-page="quizzes" title="出题"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#pencil-line"></use></svg><span>出题</span></a>
   <a href="#grading" data-page="grading" title="阅卷"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#clipboard-check"></use></svg><span>阅卷</span></a>
-  <a href="#materials" data-page="materials" title="课程"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#book-open"></use></svg><span>课程</span></a>
+  <a href="#materials/resources" data-page="materials" title="课程"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#book-open"></use></svg><span>课程</span></a>
   <a href="#profiles" data-page="profiles" title="班级"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#users"></use></svg><span>班级</span></a>
   <a href="#records" data-page="records" title="记录"><svg class="icon nav-icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#history"></use></svg><span>记录</span></a>
   <span class="nav-gap" aria-hidden="true"></span>
@@ -77,9 +77,9 @@
 <aside class="list-pane" id="list-pane" aria-label="备课与讲义">
  <div class="pane-body">
   <div class="pane-title"><h2 id="pane-lessons-title">备课</h2><button type="button" class="text-button" id="pane-new" popovertarget="pane-new-menu"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新建</button></div>
-  <div id="pane-new-menu" class="menu" popover role="group" aria-label="新建备课"><a href="#materials/new">新建备课</a><button type="button" data-setting-dialog="quick-start-dialog" aria-haspopup="dialog" aria-controls="quick-start-dialog">一键备课：写下本课重点</button></div>
+  <div id="pane-new-menu" class="menu new-menu" popover role="group" aria-label="新建备课"><a class="menu-item" href="#lesson/new"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span><strong>新建备课</strong><small>勾选讲哪些内容，选好讲给谁</small></span></a><button type="button" class="menu-item" data-setting-dialog="quick-start-dialog" aria-haspopup="dialog" aria-controls="quick-start-dialog"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span><strong>一键备课</strong><small>写下本课重点，自动找出知识点</small></span></button></div>
   <div id="pane-lessons" class="pane-list" aria-labelledby="pane-lessons-title"></div>
-  <div class="pane-title pane-title-lectures"><h2 id="pane-lectures-title">这节课的讲义</h2><button type="button" class="text-button" id="pane-new-lecture"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新讲义</button></div>
+  <div class="pane-title pane-title-lectures"><h2 id="pane-lectures-title">这节课的讲义</h2><button type="button" class="text-button" id="pane-new-lecture" title="打开这节课的备课，再生成一份讲义"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新讲义</button></div>
   <div id="pane-lectures" class="pane-list" aria-labelledby="pane-lectures-title"></div>
  </div>
 </aside>
@@ -108,15 +108,61 @@
    <div class="settings-strip">
     <span class="strip-label">按这些设置生成</span>
     <span class="strip-pills" id="strip-pills"></span>
+    <button type="button" class="text-button" id="edit-lesson">编辑备课</button>
     <button type="button" class="text-button" id="edit-settings" aria-controls="settings-column" aria-expanded="false">修改设置</button>
    </div>
   </div>
   <div class="doc-scroll" id="doc-scroll">
   <div class="workspace" id="workspace">
    <div class="result-column" id="lecture-results">
+    <div id="lesson-editor" class="lesson-editor" role="region" aria-labelledby="course-editor-heading">
+     <div class="lesson-editor-head">{{ mark('zy-composer is-intro') }}<div class="lesson-editor-title"><h2 id="course-editor-heading">新建一节课</h2><p class="helper" id="course-editor-course"></p></div><div class="lesson-editor-tools"><button type="button" class="secondary" id="lesson-back" hidden><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#arrow-left"></use></svg>回到讲义</button><button id="duplicate-course-task" type="button" class="secondary" hidden disabled>复制为新备课</button></div></div>
+     <div id="composer-need" class="need-card" hidden></div>
+<section class="panel" id="course-manager">
+    <div hidden><button id="new-course-task" type="button">新建备课副本</button><select id="managed-course-task"><option value="">新建副本</option></select></div>
+    <form id="course-task-form" novalidate>
+     <div class="form-col">
+     <fieldset id="course-knowledge-picker" class="knowledge-picker"><legend>讲哪些内容 <span id="course-knowledge-count" class="helper"></span></legend>
+      <div class="knowledge-picker-tools"><select id="course-knowledge-source" aria-label="按资料带入知识点"></select><button type="button" class="text-button" id="course-knowledge-all">全选</button><button type="button" class="text-button" id="course-knowledge-none">清空</button></div>
+      <input id="course-knowledge-filter" type="search" placeholder="筛选知识点" aria-label="筛选知识点">
+      <div id="course-knowledge-groups" class="knowledge-picker-groups"></div>
+      <p class="helper" id="course-knowledge-help">一节课最多 20 个；已确认的资料片段会自动作为参考资料。<a href="#materials/knowledge">管理知识点库</a></p>
+     </fieldset>
+     </div>
+     <div class="form-col">
+     <div id="course-audience-field"><label for="course-audience">讲给谁</label><select id="course-audience"></select></div>
+     <label for="course-goal">本次目标</label><textarea id="course-goal" maxlength="400" rows="3" placeholder="勾选知识点后自动填好，也可以自己写"></textarea>
+     <details class="lesson-more" id="course-more"><summary>更多设置 <span class="helper" data-teaching-summary></span></summary>
+      <div class="lesson-more-buttons"><button type="button" class="secondary lesson-more-teaching" data-setting-dialog="lesson-teaching-dialog" aria-haspopup="dialog" aria-controls="lesson-teaching-dialog">时长、课型和例题练习…</button><button type="button" class="secondary lesson-more-teaching" data-setting-dialog="lesson-advanced-dialog" aria-haspopup="dialog" aria-controls="lesson-advanced-dialog">写作方式与材料取用…</button></div>
+      <label for="course-requirements">备注 <span class="helper">只对这一份讲义有效</span></label><textarea id="course-requirements" maxlength="2000" rows="2" placeholder="例如：多给一个反例"></textarea>
+      <label for="course-knowledge">新增知识点 <span class="helper">每行一个，保存时加入知识点库</span></label><textarea id="course-knowledge" rows="2" placeholder="位移与路程&#10;速度与速率"></textarea>
+      <datalist id="course-stages"><option value="小学"><option value="初中"><option value="高中"><option value="大学"><option value="职业教育"><option value="其他 / 培训"></datalist>
+      <div class="course-fields">
+       <div><label for="course-chapter">章节</label><input id="course-chapter" maxlength="100" placeholder="自动填写"></div>
+       <div><label for="course-task-title">备课名称</label><input id="course-task-title" maxlength="120" placeholder="自动填写"></div>
+       <div><label for="course-task-level">任务层次</label><input id="course-task-level" maxlength="40" placeholder="例如：巩固练习"></div>
+      </div>
+      <label for="course-lesson-plan">教案 / 备课正文</label><textarea id="course-lesson-plan" maxlength="20000" rows="6" placeholder="可从自己的教案复制粘贴"></textarea>
+     </details>
+     </div>
+     <div class="form-foot"><p class="helper" id="course-generate-note" role="status" aria-live="polite"></p><button id="lesson-batch" class="text-button" type="button" aria-haspopup="dialog" aria-controls="batch-dialog">为班内学生逐个生成…</button><button id="save-course-task" class="secondary" type="submit">只保存备课</button><button id="use-course-task" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>生成讲义</button></div>
+    </form>
+    <p id="course-manager-status" class="helper" role="status" aria-live="polite"></p>
+   </section>
+   <section class="panel" id="course-reference-panel" hidden>
+   <div class="section-heading"><div><h2>此备课的参考资料</h2><p class="helper">从本课程或其班级的资料中选择，收录到对应知识点；班级资料只用于该班。<a href="#materials/resources">前往课程资料上传</a></p></div><button id="refresh-course-uploads" class="secondary" type="button">刷新资料列表</button></div>
+   <p id="course-reference-status" class="helper" role="status"></p><div id="course-reference-list" class="sources"></div>
+   <details id="course-attach-details"><summary>添加参考资料</summary>
+   <form id="course-material-form" class="course-fields">
+    <div hidden><label for="attach-topic">备课材料副本</label><select id="attach-topic" required></select></div>
+    <div><label for="attach-knowledge">知识点</label><select id="attach-knowledge" required></select></div>
+    <div><label for="attach-upload">课程或班级资料</label><select id="attach-upload" required></select></div>
+    <button id="attach-course-material" class="primary" type="submit">收录资料</button>
+   </form><p id="course-material-status" class="helper" role="status" aria-live="polite"></p></details>
+  </section>
+    </div>
     <section class="paper" id="result-paper">
      <div id="empty" class="empty composer-head">{{ mark('zy-composer is-intro') }}<div><h2>生成这节课的讲义</h2><p>选好备课和对象，点「生成讲义」。看过没问题就标记为已复核，再导出给学生。</p><ol class="mini-steps" aria-label="步骤"><li class="is-current">设置本节课</li><li>生成讲义</li><li>复核后导出</li></ol></div></div>
-     <div id="composer-need" class="need-card" hidden></div>
      <p id="progress" class="progress-line" role="status" aria-live="polite"></p>
     <ol id="gen-steps" class="gen-steps" aria-label="生成进度" hidden></ol>
     <div id="loading" class="loading-paper" hidden><div class="loading-head">{{ mark('is-busy') }}<div><strong>正在写这份讲义</strong><span>按学情和课程资料生成，完成后自动保存。</span></div></div><div class="skeleton skeleton-paper" role="status"><span class="visually-hidden">正在组织这份讲义</span><span class="skeleton-line skeleton-title"></span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-heading"></span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line"></span></div></div>
@@ -210,7 +256,7 @@
     </form><p id="quiz-status" class="helper" role="status" aria-live="polite"></p><div id="quiz-error" class="error" role="alert" hidden></div>
    </section>
    <div class="quiz-main"><section class="panel"><div class="section-heading"><h2 id="quiz-preview-title">题组预览</h2><div class="quiz-actions"><button id="quiz-student-view" class="secondary" type="button" aria-pressed="true">学生版</button><button id="quiz-teacher-view" class="secondary" type="button" aria-pressed="false">教师版 · 含解析</button></div></div>
-    <p id="quiz-preview-note" class="helper">学生版不含答案，教师版带解析与易错点。想和某份讲义的讲法一致，在「讲义」里打开它，到「配套练习」点「配套出题」。</p>
+    <p id="quiz-preview-note" class="helper">学生版不含答案，教师版带解析与易错点。想和某份讲义的讲法一致，在「备课」页打开它，到「配套练习」点「配套出题」。</p>
     <div id="quiz-export" class="quiz-actions" hidden><label for="quiz-format">下载格式</label><select id="quiz-format"><option value="docx">Word (.docx)</option><option value="md">Markdown (.md)</option><option value="txt">纯文本 (.txt)</option><option value="html">网页 (.html)</option></select><a id="quiz-download" class="secondary">下载学生版</a></div>
     <div id="quiz-questions" class="quiz-questions"></div><button id="quiz-retry" class="secondary" type="button" hidden>按原输入重试</button>
    </section>
@@ -285,8 +331,7 @@
    <div class="trace-actions"><button id="edit-course" class="secondary" type="button">编辑课程</button><a class="secondary" href="#courses">切换课程</a></div>
    <form id="edit-course-form" class="editor-form scope-edit" hidden><div class="course-fields"><div><label for="edit-course-name">课程名称</label><input id="edit-course-name" maxlength="80" required></div><div><label for="edit-course-stage">学段</label><input id="edit-course-stage" list="course-stages" maxlength="40"></div><div><label for="edit-course-subject">学科</label><select id="edit-course-subject"><option value="general">其他</option><option value="math">数学</option><option value="probability">概率统计</option></select></div></div><p class="helper">学科决定之后生成时附加的学科要求和程序检查；已生成的讲义和课堂设计不变。</p><label for="edit-course-description">课程说明</label><textarea id="edit-course-description" rows="2" maxlength="600"></textarea><div class="trace-actions"><button class="primary" type="submit">保存课程</button><button id="cancel-course-edit" class="secondary" type="button">取消</button></div></form>
    <p id="course-home-status" class="helper" role="status" aria-live="polite"></p></section>
-  <div class="record-tabs" role="tablist" aria-label="课程内容"><a href="#materials" id="course-tab-lessons" role="tab" aria-selected="true" aria-controls="course-list-page">备课</a><a href="#materials/resources" id="course-tab-resources" role="tab" aria-selected="false" aria-controls="course-panel-resources" tabindex="-1">课程资料</a><a href="#materials/knowledge" id="course-tab-knowledge" role="tab" aria-selected="false" aria-controls="course-panel-knowledge" tabindex="-1">知识点库</a><a href="#materials/classes" id="course-tab-classes" role="tab" aria-selected="false" aria-controls="course-panel-classes" tabindex="-1">班级</a></div>
-  <div id="course-list-page" role="tabpanel" aria-labelledby="course-tab-lessons"><section class="panel"><div class="section-heading"><h2 id="course-list-title">我的备课</h2><div class="quick-start-actions"><button type="button" class="secondary" data-setting-dialog="quick-start-dialog" aria-haspopup="dialog" aria-controls="quick-start-dialog">一键备课</button><a href="#materials/new" class="primary student-page-link">新建备课</a></div></div><div id="course-copy-list" class="student-roster"></div></section><section class="panel" id="course-example-panel"><h2>预设示例</h2><p class="helper">打开示例后可复制成自己的备课，再独立修改。</p><div id="course-example-list" class="student-roster"></div></section></div>
+  <div class="record-tabs" role="tablist" aria-label="课程内容"><a href="#materials/resources" id="course-tab-resources" role="tab" aria-selected="false" aria-controls="course-panel-resources" tabindex="-1">课程资料</a><a href="#materials/knowledge" id="course-tab-knowledge" role="tab" aria-selected="false" aria-controls="course-panel-knowledge" tabindex="-1">知识点库</a><a href="#materials/classes" id="course-tab-classes" role="tab" aria-selected="false" aria-controls="course-panel-classes" tabindex="-1">班级</a></div>
   <div id="course-panel-resources" role="tabpanel" aria-labelledby="course-tab-resources" hidden><div class="resource-host" id="course-resource-host">
   <div id="resource-workspace" class="resource-workspace">
   <div class="upload-grid">
@@ -325,52 +370,7 @@
    <form id="new-class-form" class="editor-form scope-edit" hidden><div class="course-fields"><div><label for="new-class-name">班级名称</label><input id="new-class-name" maxlength="80" required placeholder="例如：初二（3）班"></div></div><label for="new-class-profile">班级特点 <span class="helper">选填，之后可在班级画像中修改</span></label><textarea id="new-class-profile" rows="2" maxlength="1200"></textarea><div class="trace-actions"><button class="primary" type="submit">创建班级</button></div></form>
    <p id="course-classes-status" class="helper" role="status" aria-live="polite"></p><div id="course-class-cards" class="student-roster"></div></section></div>
   </div>
-  <div id="course-editor-page" hidden><div class="section-heading"><a href="#materials" class="student-page-link"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#arrow-left"></use></svg>返回备课列表</a><h2 id="course-editor-heading">新建一节课</h2></div>
-   <section class="panel" id="course-manager">
-    <div hidden><button id="new-course-task" type="button">新建备课副本</button><select id="managed-course-task"><option value="">新建副本</option></select></div>
-    <div class="trace-actions" id="course-saved-actions" hidden><button id="duplicate-course-task" type="button" class="secondary" disabled>复制为新备课</button></div>
-    <form id="course-task-form" novalidate>
-     <div class="form-col">
-     <p class="helper" id="course-editor-course"></p>
-     <fieldset id="course-knowledge-picker" class="knowledge-picker"><legend>讲哪些内容 <span id="course-knowledge-count" class="helper"></span></legend>
-      <div class="knowledge-picker-tools"><select id="course-knowledge-source" aria-label="按资料带入知识点"></select><button type="button" class="text-button" id="course-knowledge-all">全选</button><button type="button" class="text-button" id="course-knowledge-none">清空</button></div>
-      <input id="course-knowledge-filter" type="search" placeholder="筛选知识点" aria-label="筛选知识点">
-      <div id="course-knowledge-groups" class="knowledge-picker-groups"></div>
-      <p class="helper" id="course-knowledge-help">一节课最多 20 个；已确认的资料片段会自动作为参考资料。<a href="#materials/knowledge">管理知识点库</a></p>
-     </fieldset>
-     </div>
-     <div class="form-col">
-     <div id="course-audience-field"><label for="course-audience">讲给谁</label><select id="course-audience"></select></div>
-     <label for="course-goal">本次目标</label><textarea id="course-goal" maxlength="400" rows="3" placeholder="勾选知识点后自动填好，也可以自己写"></textarea>
-     <details class="lesson-more" id="course-more"><summary>更多设置 <span class="helper" data-teaching-summary></span></summary>
-      <button type="button" class="secondary lesson-more-teaching" data-setting-dialog="lesson-teaching-dialog" aria-haspopup="dialog" aria-controls="lesson-teaching-dialog">时长、课型和例题练习…</button>
-      <label for="course-requirements">备注 <span class="helper">只对这一份讲义有效</span></label><textarea id="course-requirements" maxlength="2000" rows="2" placeholder="例如：多给一个反例"></textarea>
-      <label for="course-knowledge">新增知识点 <span class="helper">每行一个，保存时加入知识点库</span></label><textarea id="course-knowledge" rows="2" placeholder="位移与路程&#10;速度与速率"></textarea>
-      <datalist id="course-stages"><option value="小学"><option value="初中"><option value="高中"><option value="大学"><option value="职业教育"><option value="其他 / 培训"></datalist>
-      <div class="course-fields">
-       <div><label for="course-chapter">章节</label><input id="course-chapter" maxlength="100" placeholder="自动填写"></div>
-       <div><label for="course-task-title">备课名称</label><input id="course-task-title" maxlength="120" placeholder="自动填写"></div>
-       <div><label for="course-task-level">任务层次</label><input id="course-task-level" maxlength="40" placeholder="例如：巩固练习"></div>
-      </div>
-      <label for="course-lesson-plan">教案 / 备课正文</label><textarea id="course-lesson-plan" maxlength="20000" rows="6" placeholder="可从自己的教案复制粘贴"></textarea>
-     </details>
-     </div>
-     <div class="form-foot"><p class="helper" id="course-generate-note" role="status" aria-live="polite"></p><button id="save-course-task" class="secondary" type="submit">只保存备课</button><button id="use-course-task" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>生成讲义</button></div>
-    </form>
-    <p id="course-manager-status" class="helper" role="status" aria-live="polite"></p>
-   </section>
-   <section class="panel" id="course-reference-panel" hidden>
-   <div class="section-heading"><div><h2>此备课的参考资料</h2><p class="helper">从本课程或其班级的资料中选择，收录到对应知识点；班级资料只用于该班。<a href="#materials/resources">前往课程资料上传</a></p></div><button id="refresh-course-uploads" class="secondary" type="button">刷新资料列表</button></div>
-   <p id="course-reference-status" class="helper" role="status"></p><div id="course-reference-list" class="sources"></div>
-   <details id="course-attach-details"><summary>添加参考资料</summary>
-   <form id="course-material-form" class="course-fields">
-    <div hidden><label for="attach-topic">备课材料副本</label><select id="attach-topic" required></select></div>
-    <div><label for="attach-knowledge">知识点</label><select id="attach-knowledge" required></select></div>
-    <div><label for="attach-upload">课程或班级资料</label><select id="attach-upload" required></select></div>
-    <button id="attach-course-material" class="primary" type="submit">收录资料</button>
-   </form><p id="course-material-status" class="helper" role="status" aria-live="polite"></p></details>
-  </section>
-  </div><div hidden>
+  <div hidden>
   <div class="panel context-selector"><div><label for="material-topic-select">课程任务</label><select id="material-topic-select" disabled></select></div><p class="helper">切换课程任务后，展示对应材料；已打开讲义使用生成时的材料快照。</p></div>
    <section class="panel sources-panel"><div class="section-heading"><div><h2>本次课程证据</h2><p class="helper">按主题知识点从 PostgreSQL 查询 · 中文整理，例题自编</p></div><span id="source-count" class="count">—</span></div><div id="sources" class="sources"></div></section>
   </div>
@@ -441,9 +441,9 @@
  </section>
  <section class="workspace-page" id="page-settings" hidden>
   <div class="settings-layout">
-  <div class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类"><button type="button" role="tab" id="set-tab-appearance" data-section="appearance" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#palette"></use></svg><span>外观</span></button><button type="button" role="tab" id="set-tab-quick" data-section="quick" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span>快速配置</span></button><button type="button" role="tab" id="set-tab-llm" data-section="llm" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span>语言模型</span></button><button type="button" role="tab" id="set-tab-vlm" data-section="vlm" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#expand"></use></svg><span>视觉模型</span></button><button type="button" role="tab" id="set-tab-embedding" data-section="embedding" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#link"></use></svg><span>资料检索</span></button><button type="button" role="tab" id="set-tab-service" data-section="service" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#power"></use></svg><span>服务检测</span></button></div>
+  <div class="settings-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类"><button type="button" role="tab" id="set-tab-appearance" data-section="appearance" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#palette"></use></svg><span>外观</span></button><button type="button" role="tab" id="set-tab-quick" data-section="quick" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span>快速配置</span></button><button type="button" role="tab" id="set-tab-llm" data-section="llm" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span>语言模型</span></button><button type="button" role="tab" id="set-tab-vlm" data-section="vlm" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#expand"></use></svg><span>视觉模型</span></button><button type="button" role="tab" id="set-tab-embedding" data-section="embedding" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#link"></use></svg><span>嵌入模型</span></button><button type="button" role="tab" id="set-tab-service" data-section="service" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#power"></use></svg><span>服务检测</span></button><span class="settings-nav-gap" aria-hidden="true"></span><button type="button" role="tab" id="set-tab-data" data-section="data" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#archive"></use></svg><span>数据与备份</span></button><button type="button" role="tab" id="set-tab-privacy" data-section="privacy" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#shield"></use></svg><span>隐私说明</span></button><button type="button" role="tab" id="set-tab-about" data-section="about" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#info"></use></svg><span>关于知页</span></button></div>
   <div class="settings-body" id="settings-body">
-  <section class="panel appearance-panel" data-settings="appearance" aria-labelledby="appearance-title"><h2 id="appearance-title">外观</h2><p class="menu-label" id="appearance-accent">主题色</p><div class="swatches" role="radiogroup" aria-labelledby="appearance-accent"><label class="swatch" data-swatch="teal"><input type="radio" name="accent" value="teal"><i aria-hidden="true"></i><span>青竹</span></label><label class="swatch" data-swatch="blue"><input type="radio" name="accent" value="blue"><i aria-hidden="true"></i><span>湖蓝</span></label><label class="swatch" data-swatch="violet"><input type="radio" name="accent" value="violet"><i aria-hidden="true"></i><span>靛紫</span></label><label class="swatch" data-swatch="rose"><input type="radio" name="accent" value="rose"><i aria-hidden="true"></i><span>胭脂</span></label><label class="swatch" data-swatch="amber"><input type="radio" name="accent" value="amber"><i aria-hidden="true"></i><span>赭橙</span></label><label class="swatch" data-swatch="graphite"><input type="radio" name="accent" value="graphite"><i aria-hidden="true"></i><span>墨灰</span></label></div><p class="menu-label" id="appearance-mode">明暗</p><div class="appearance-options" role="radiogroup" aria-labelledby="appearance-mode"><label><input type="radio" name="theme" value="light">浅色</label><label><input type="radio" name="theme" value="dark">深色</label><label><input type="radio" name="theme" value="auto">随系统</label></div></section>
+  <section class="panel appearance-panel" data-settings="appearance" aria-labelledby="appearance-title"><h2 id="appearance-title">外观</h2><div class="look-group"><div class="look-head"><h3 id="appearance-accent">主题色</h3><p class="helper">按钮、链接和选中项用这个颜色。</p></div><div class="swatches" role="radiogroup" aria-labelledby="appearance-accent"><label class="swatch" data-swatch="teal"><input type="radio" name="accent" value="teal"><i aria-hidden="true"></i><span>青竹</span></label><label class="swatch" data-swatch="blue"><input type="radio" name="accent" value="blue"><i aria-hidden="true"></i><span>湖蓝</span></label><label class="swatch" data-swatch="violet"><input type="radio" name="accent" value="violet"><i aria-hidden="true"></i><span>靛紫</span></label><label class="swatch" data-swatch="rose"><input type="radio" name="accent" value="rose"><i aria-hidden="true"></i><span>胭脂</span></label><label class="swatch" data-swatch="amber"><input type="radio" name="accent" value="amber"><i aria-hidden="true"></i><span>赭橙</span></label><label class="swatch" data-swatch="graphite"><input type="radio" name="accent" value="graphite"><i aria-hidden="true"></i><span>墨灰</span></label></div></div><div class="look-group"><div class="look-head"><h3 id="appearance-mode">明暗</h3><p class="helper">「跟随系统」会随电脑的深浅色设置切换。</p></div><div class="mode-tiles" role="radiogroup" aria-labelledby="appearance-mode"><label class="mode-tile"><input type="radio" name="theme" value="light"><span class="mode-preview" data-mode="light" aria-hidden="true"><i></i><b></b><b></b><b></b></span><span>浅色</span></label><label class="mode-tile"><input type="radio" name="theme" value="dark"><span class="mode-preview" data-mode="dark" aria-hidden="true"><i></i><b></b><b></b><b></b></span><span>深色</span></label><label class="mode-tile"><input type="radio" name="theme" value="auto"><span class="mode-preview" data-mode="auto" aria-hidden="true"><i></i><b></b><b></b><b></b></span><span>跟随系统</span></label></div></div><div class="look-group look-row"><div class="look-head"><h3 id="appearance-text">文字大小</h3><p class="helper">整个界面的文字，包括讲义正文。</p></div><div class="appearance-options" role="radiogroup" aria-labelledby="appearance-text"><label><input type="radio" name="text-size" value="standard">标准</label><label><input type="radio" name="text-size" value="large">大</label><label><input type="radio" name="text-size" value="larger">特大</label></div></div><div class="look-group look-row"><div class="look-head"><h3 id="appearance-reading">讲义正文字体</h3><p class="helper reading-sample">条件概率 P(A|B) 是在 B 发生的前提下 A 发生的概率。</p></div><div class="appearance-options" role="radiogroup" aria-labelledby="appearance-reading"><label><input type="radio" name="reading-font" value="sans">黑体</label><label><input type="radio" name="reading-font" value="serif">宋体</label></div></div><div class="look-group look-row"><div class="look-head"><h3 id="appearance-motion">动画</h3><p class="helper">「减少」后不再有移动和缩放，只保留淡入和进度提示。</p></div><div class="appearance-options" role="radiogroup" aria-labelledby="appearance-motion"><label><input type="radio" name="motion" value="standard">标准</label><label><input type="radio" name="motion" value="reduce">减少</label></div></div></section>
   <form id="model-settings-form">
    <div class="model-settings-toolbar" data-settings="quick llm vlm embedding"><div><strong>模型连接</strong><p class="helper">支持 OpenAI 兼容接口，包括本机 Ollama 的 /v1 地址。</p></div><button id="save-model-settings" class="primary" type="submit" disabled>保存配置</button></div>
    <p id="model-settings-status" class="model-settings-status helper" role="status" aria-live="polite">正在读取已保存的模型配置…</p>
@@ -451,7 +451,7 @@
    <div id="model-settings-error" class="error" role="alert" hidden></div>
    <section class="panel model-quick" data-settings="quick" aria-labelledby="model-quick-title">
     <div class="section-heading"><h2 id="model-quick-title">快速配置</h2></div>
-    <p class="helper">两种方式任选其一。填好后自动测试连接，全部通过就自动保存。也可以在「语言模型」「视觉模型」「资料检索」分栏手动填写，再点「保存配置」。</p>
+    <p class="helper">两种方式任选其一。填好后自动测试连接，全部通过就自动保存。也可以在「语言模型」「视觉模型」「嵌入模型」分栏手动填写，再点「保存配置」。</p>
     <div class="model-quick-grid">
      <div class="model-quick-item">
       <h3>本机模型服务</h3>
@@ -470,6 +470,7 @@
       <p id="model-import-status" class="helper" role="status" aria-live="polite"></p>
      </div>
     </div>
+    <div id="model-quick-result" class="quick-result" role="status" aria-live="polite" hidden></div>
    </section>
    {% for key, number, title, description, example in [
      ('llm', '01', '语言模型', '负责生成讲义与文字回答。', 'qwen3.5:9b'),
@@ -489,7 +490,51 @@
    {% endfor %}
    <p class="helper" data-settings="quick llm vlm embedding">保存后重启服务生效。手动填写时，测试用当前填写的内容，测试成功后点「保存配置」。</p>
   </form>
-<section class="panel" data-settings="service"><div class="section-heading"><h2>服务检测</h2><button id="check-health" class="secondary" type="button">重新检测</button></div><p id="health-summary" class="helper" role="status">读取配置状态…</p><p class="helper">课程、学生和讲义都保存在这台电脑上；生成内容时，只把需要的材料发给你配置的模型服务。</p></section>
+<section class="panel" data-settings="service"><div class="section-heading"><h2>服务检测</h2><button id="check-health" class="secondary" type="button">重新检测</button></div><p id="health-summary" class="helper" role="status">读取配置状态…</p><p class="helper">课程、学生和讲义都保存在这台电脑上；生成内容时，只把需要的材料发给你配置的模型服务。详见「隐私说明」。</p></section>
+<section class="panel data-panel" data-settings="data" aria-labelledby="data-title"><h2 id="data-title">数据与备份</h2>
+ <p class="helper">课程、备课、讲义、学生和上传的资料都在数据目录里，卸载或升级程序不会删除它。</p>
+ <div class="data-where" data-client-only><span class="helper">数据目录</span><code id="data-dir-path">—</code></div>
+ <div class="settings-actions" data-client-only>
+  <button type="button" class="secondary" data-app="open-data"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#folder"></use></svg>打开数据目录</button>
+  <button type="button" class="secondary" data-app="backup"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#archive"></use></svg>备份数据…</button>
+  <button type="button" class="secondary" data-app="restore"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#restore"></use></svg>从备份恢复…</button>
+  <button type="button" class="secondary" data-app="change-data"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#folder"></use></svg>更换数据目录…</button>
+  <button type="button" class="secondary" data-app="logs"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#file-text"></use></svg>查看日志</button>
+ </div>
+ <ul class="settings-list">
+  <li>「备份数据」把整个数据目录存成一份备份，换电脑时用「从备份恢复」导入。</li>
+  <li>升级到新版本后第一次打开时，程序会先在数据目录里自动备份一份（「升级前备份-旧版本号-时间」），只保留最近 3 份。</li>
+ </ul>
+ <p class="helper" data-browser-only hidden>在浏览器中使用时，数据保存在运行教学服务的电脑上；备份和恢复请在桌面客户端里操作。</p>
+</section>
+<section class="panel privacy-panel" data-settings="privacy" aria-labelledby="privacy-title"><h2 id="privacy-title">隐私说明</h2>
+ <div class="privacy-items">
+  <div><h3>数据存在这台电脑上</h3><p>课程、学生档案、讲义和上传的资料都保存在本机的数据目录里。知页没有账号，不会把这些内容上传到我们的服务器。</p></div>
+  <div><h3>只把需要的内容发给模型服务</h3><p>生成讲义、出题、阅卷和识别知识点时，会把本次用到的目标、知识点、资料片段和学情发给你在「设置」里配置的模型服务。云服务会按服务商自己的隐私政策处理这些内容；用本机模型时内容不出这台电脑。</p></div>
+  <div><h3>学生姓名不发出去</h3><p>为某个学生生成讲义、练习和课件时，发给模型的请求里用「该生」代替学生姓名。</p></div>
+  <div><h3>密钥只存在本机</h3><p>模型服务的密钥保存在数据目录的配置文件里，界面上不再显示，只发给你保存它时填写的那个服务地址。</p></div>
+  <div><h3>什么时候会联网</h3><p>除了调用模型服务、用「网址上传」读取你填写的网页，只有检查更新时会访问 GitHub 读取最新版本号（可在「关于知页」里关掉启动时检查）；点「使用说明」「问题反馈」会在浏览器里打开 GitHub 上的页面。知页不收集使用数据。</p></div>
+  <div><h3>删除</h3><p>在各页面删除的课程、学生和讲义会从数据库中删除。卸载程序不会删除数据目录，不再使用时可以自己删掉它。</p></div>
+ </div>
+</section>
+<section class="panel about-panel" data-settings="about" aria-labelledby="about-title">
+ <div class="about-head">{{ mark('zy-about') }}<div><h2 id="about-title">知页</h2><p class="helper">按学生情况备课：讲义、配套练习、课件和阅卷。</p><p class="about-version" id="about-version" data-client-only></p></div></div>
+ <div class="settings-actions" data-client-only>
+  <button type="button" class="secondary" data-app="updates"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#refresh"></use></svg>检查更新</button>
+  <button type="button" class="secondary" data-app="guide"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#book-open"></use></svg>使用说明</button>
+  <button type="button" class="secondary" data-app="feedback"><svg class="icon" aria-hidden="true"><use href="/static/app-icons.svg#message"></use></svg>问题反馈</button>
+ </div>
+ <label class="settings-check" data-client-only><input type="checkbox" id="about-auto-update">启动时检查更新</label>
+ <h3>开源许可</h3>
+ <p class="helper">知页自己的代码按 MIT 许可发布。用到的第三方组件各自保留原有许可：</p>
+ <table class="license-table"><tbody>
+  <tr><th>KaTeX 0.16.11</th><td>公式排版</td><td>MIT</td></tr>
+  <tr><th>Lucide 0.469.0</th><td>图标</td><td>ISC（部分来自 Feather，MIT）</td></tr>
+  <tr><th>AutoAnimate 0.10.2</th><td>列表动画</td><td>MIT</td></tr>
+  <tr><th>课件模板</th><td>授课课件的版式</td><td>CC0 与 MIT</td></tr>
+  <tr><th>Electron、PostgreSQL 17、Python 3.12</th><td>客户端、数据库与教学服务</td><td>各自的许可，随安装包附带</td></tr>
+ </tbody></table>
+</section>
   </div>
   </div>
  </section>

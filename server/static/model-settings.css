@@ -14,3 +14,32 @@ dialog.lesson-settings-dialog.restart-dialog{width:min(460px,calc(100vw - 32px))
 #model-import-status[data-state=success]{color: var(--ok)}#model-import-status[data-state=error]{color: var(--bad)}#model-import-status[data-state=warning]{color: var(--warn)}
 .link-button{background:none;border:0;padding:0;margin:0;color: var(--brand-500);font:inherit;font-size:var(--fs-12);cursor:pointer;text-decoration:underline;text-underline-offset:2px}.link-button:disabled{color:var(--gray-400);cursor:default}
 @media(max-width:700px){.model-quick-grid{grid-template-columns:minmax(0,1fr)}.model-service{flex-direction:column;align-items:stretch}.model-quick-item select,.model-quick-item textarea{font-size:var(--fs-16)}}
+/* 快速配置的结果卡片: what was found, one row per model with its test, and the outcome on top. */
+.quick-result{margin-top:18px;border:1px solid var(--line);border-radius:var(--r-3);background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:12px;transition:border-color var(--d-2),background-color var(--d-2)}
+.quick-result-head{display:flex;align-items:center;gap:12px}
+.quick-result-mark{display:grid;place-items:center;inline-size:36px;block-size:36px;border-radius:50%;flex:none;background:var(--accent-softer);color:var(--accent)}
+.quick-result-mark .icon{inline-size:20px;block-size:20px}
+.quick-result-words{display:flex;flex-direction:column;gap:2px;min-width:0}
+.quick-result-title{font-size:var(--fs-16);color:var(--fg-strong)}
+.quick-result-sub{font-size:var(--fs-13);color:var(--muted)}
+.quick-result-rows{display:grid;gap:0;margin:0;border-top:1px solid var(--gray-100)}
+.quick-result-row{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--gray-100)}
+.quick-result-row dt{font-size:var(--fs-13);color:var(--muted)}
+.quick-result-row dd{margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;font-size:var(--fs-14);color:var(--fg)}
+.quick-result-value{min-width:0;overflow-wrap:anywhere}
+.quick-result-row.is-address .quick-result-value{font-family:var(--font-mono);font-size:var(--fs-13);color:var(--fg-2)}
+.quick-result-state{flex:none;font-size:var(--fs-12);border-radius:var(--r-pill);padding:2px 10px;background:var(--gray-100);color:var(--muted)}
+.quick-result-state:empty{display:none}
+.quick-result-row[data-state=success] .quick-result-state{background:var(--ok-soft);color:var(--ok)}
+.quick-result-row[data-state=error] .quick-result-state{background:var(--bad-soft);color:var(--bad)}
+.quick-result-row[data-state=warning] .quick-result-state,.quick-result-row[data-state=stale] .quick-result-state{background:var(--warn-soft);color:var(--warn)}
+.quick-result-notes{margin:0;padding-left:18px;font-size:var(--fs-13);color:var(--fg-2);line-height:1.7}
+.quick-result-note{margin:0;font-size:var(--fs-13);color:var(--fg-2);line-height:1.7}
+.quick-result[data-state=success]{border-color:var(--ok-line);background:linear-gradient(180deg,var(--ok-soft),var(--surface) 70%)}
+.quick-result[data-state=success] .quick-result-mark{background:var(--ok);color:var(--surface);animation:pop var(--d-3) var(--ease-spring) both}
+.quick-result[data-state=success] .quick-result-title{font-size:var(--fs-18)}
+.quick-result[data-state=error]{border-color:var(--bad-line)}
+.quick-result[data-state=error] .quick-result-mark{background:var(--bad-soft);color:var(--bad)}
+.quick-result[data-state=warning]{border-color:var(--warn-line)}
+.quick-result[data-state=warning] .quick-result-mark{background:var(--warn-soft);color:var(--warn)}
+@media(max-width:700px){.quick-result-row{grid-template-columns:minmax(0,1fr);gap:2px}}

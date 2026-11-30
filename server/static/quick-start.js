@@ -127,7 +127,9 @@ async function createQuickLesson() {
     await refreshWorkspaceCatalog(d.key);
     // The lesson's points give all their material; the rest of the course adds passages for the learner.
     $('retrieval-mode').value = 'anchored';
-    if (typeof openWorkspacePage === 'function') openWorkspacePage('workbench');
+    // The new lesson opens in the 备课 page's editor, ready for 生成讲义.
+    await window.refreshCourseCatalog?.();
+    location.hash = 'lesson/' + d.key;
     $('topic').dispatchEvent(new Event('change'));
   } catch (e) { $('quick-status').textContent = '创建失败：' + e.message; }
   finally { quick.busy = false; drawQuickPoints(); }

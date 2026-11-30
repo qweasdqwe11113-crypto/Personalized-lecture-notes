@@ -41,14 +41,14 @@ flowchart TD
 | 页面（路由） | 前端脚本 | 主要接口 |
 | --- | --- | --- |
 | 首页 `#home`（默认页，显示下一步、备课流程和最近的讲义） | `guide.js`（也负责顶部的「下一步」） | `/api/health`、`/api/courses`、`/api/courses/<id>/knowledge`、`/api/lectures`、`/api/lectures/<id>/presentations`、`/api/quizzes`、`/api/grading` |
-| 讲义 `#workbench` | `app.js`、`workbench.js`、`lecture-list.js`、`handoff.js`、`jobs.js`、`live.js`、`batch.js`、`teaching.js`、`lecture-workflow.js`、`lesson-settings.js`、`vision.js` | `/api/bootstrap`、`/api/context`、`/api/lectures`、`/api/jobs`、`/api/jobs/batch`、`/api/job-status`、`/api/jobs/<id>/stream`、`/api/figures/render` |
+| 备课 `#workbench`（打开的讲义；没有讲义时是左栏所选备课的编辑区）、`#lesson/new`（新建备课）、`#lesson/<key>`（编辑这节课；`#page-workbench[data-view="lesson"]` 显示编辑区，`"lecture"` 显示讲义） | `app.js`、`workbench.js`、`lecture-list.js`、`course-manager.js`、`handoff.js`、`jobs.js`、`live.js`、`batch.js`、`teaching.js`、`lecture-workflow.js`、`lesson-settings.js`、`quick-start.js`、`vision.js` | `/api/bootstrap`、`/api/context`、`/api/lectures`、`/api/jobs`、`/api/jobs/batch`、`/api/job-status`、`/api/jobs/<id>/stream`、`/api/figures/render`、`/api/course-tasks*` |
 | 出题 `#quizzes` | `quizzes.js` | `/api/quizzes`（`lecture_id` 为配套出题） |
 | 阅卷 `#grading` | `grading.js`、`grading-evidence.js` | `/api/grading`、`/api/grading/<id>/evidence-drafts` |
-| 课程 `#materials`（备课）、`#materials/resources`（课程资料）、`#materials/knowledge`（知识点库）、`#materials/classes`（班级）、`#materials/new`（新建备课）、`#materials/<key>`（备课详情）、`#courses`（全部课程） | `course-page.js`、`course-manager.js`、`knowledge.js`、`uploads.js`、`vision.js` | `/api/courses*`（含 `/api/courses/<id>/knowledge`）、`/api/knowledge/*`、`/api/course-tasks*`、`/api/uploads*`、`/api/vision/*` |
+| 课程 `#materials/resources`（课程资料，`#materials` 也到这里）、`#materials/knowledge`（知识点库）、`#materials/classes`（班级）、`#courses`（全部课程）；旧链接 `#materials/new`、`#materials/<key>` 改到 `#lesson/…` | `course-page.js`、`knowledge.js`、`uploads.js`、`vision.js` | `/api/courses*`（含 `/api/courses/<id>/knowledge`）、`/api/knowledge/*`、`/api/course-tasks*`、`/api/uploads*`、`/api/vision/*` |
 | 班级 `#profiles`（班级画像）、`#profiles/students`（学生）、`#profiles/resources`（班级资料）、`#profiles/new`、`#profiles/import`、`#profiles/<id>` | `class-page.js`、`student-roster.js`、`profiles.js`、`roster-import.js`、`uploads.js` | `/api/classes*`、`/api/students*`、`/api/students/import*` |
 | 记录 `#records`（默认显示讲义记录）、`#records/lectures`（讲义记录，含后台任务和生成历史）、`#records/quizzes`（出题记录）、`#records/grading`（阅卷记录）、`#records/experiments`（开发版固定对照） | `navigation.js`、`jobs.js`、`traces.js`、`quizzes.js`、`grading.js`、`evaluation.js` | `/api/jobs*`、`/api/generation-runs*`、`/api/quizzes`、`/api/grading`、`/api/lecture-experiments*` |
-| 设置 `#settings`（外观、快速配置、语言模型、视觉模型、资料检索、服务检测） | `settings-nav.js`、`model-settings.js`、`shell.js` | `/api/health`、`/api/model-settings*` |
-| 顶部课程、班级下拉框和「全部课程」入口（首页、讲义、出题、阅卷、课程、班级） | `context.js` | `/api/courses`、`/api/workspace-scope` |
+| 设置 `#settings`（外观、快速配置、语言模型、视觉模型、嵌入模型、服务检测；数据与备份、隐私说明、关于知页） | `settings-nav.js`、`model-settings.js`、`shell.js`（外观选项、数据与关于两栏接客户端的 `zhiyeDesktop.info()` 和 `menu.run()`）、`theme-init.js`（外观选择存在 `localStorage`，写到 `<html>` 的 `data-theme`、`data-accent`、`data-text`、`data-reading`、`data-motion`） | `/api/health`、`/api/model-settings*` |
+| 顶部课程、班级下拉框和「全部课程」入口（首页、备课、出题、阅卷、课程、班级） | `context.js` | `/api/courses`、`/api/workspace-scope` |
 | 新手引导（正式版首次在首页自动出现，共 7 步，完成或跳过后记录结果） | `tour.js`、`tour.css` | `GET /api/onboarding`、`POST /api/onboarding/tour` |
 
 讲义工具栏与弹窗：

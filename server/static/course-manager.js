@@ -1,4 +1,6 @@
-/* The lesson page: what to teach and for whom; 生成讲义 saves the lesson and starts writing.
+/* The lesson editor in the middle of the 备课 page: what to teach and for whom; 生成讲义 saves the
+   lesson and starts writing in the same place. It shows for #lesson/new and #lesson/<key>, and on
+   #workbench whenever no lecture is open or being written (then for the lesson chosen on the left).
    Chapter, name and goal follow the ticked points until the teacher writes their own. */
 (() => {
   const LIMIT = 20;   // the most knowledge points one lesson holds (catalog.save_task)
@@ -11,17 +13,6 @@
   const scope = window.workspaceScope;
   // Lessons belong to one course; the list shows the current course only.
   const inCourse = t => !scope?.course() || t.course_id === scope.courseId();
-  function drawList() {
-    const cards = custom => Object.entries(catalog).filter(([,t])=>Boolean(t.custom)===custom&&inCourse(t)).map(([key,t])=>{
-      const link=el('a',undefined,'student-card');link.href='#materials/'+encodeURIComponent(key);
-      link.append(el('strong',t.title||'未命名备课'),el('span',[t.chapter,t.task_level].filter(Boolean).join(' · '),'helper'),el('p',t.goal,'evidence'),el('span',custom?'编辑备课 →':'查看示例 →','student-card-action'));return link;
-    });
-    const copies=cards(true),examples=cards(false);
-    $('course-list-title').textContent=`${scope?.course()?.name||'我的'}备课 · ${copies.length} 份`;
-    $('course-copy-list').replaceChildren(...copies);
-    if(!copies.length)$('course-copy-list').append(el('p',examples.length?'还没有备课。可新建备课，或打开下方示例复制成自己的备课。':'还没有备课，点击「新建备课」开始。','helper'));
-    $('course-example-list').replaceChildren(...examples);$('course-example-panel').hidden=!examples.length;
-  }
   function courseText(t){
     const c=scope?.courses.find(x=>x.id===(t?t.course_id:scope.courseId()));
     $('course-editor-course').textContent=c?'所属课程：'+scope.courseLabel(c):t&&(t.stage||t.course)?'所属课程：'+[t.stage,t.course].filter(Boolean).join(' · '):'';
@@ -39,19 +30,49 @@
       if(!d.materials.length)$('course-reference-list').append(el('p','尚未添加参考资料。也可以直接根据教学目标和教案生成讲义。','helper'));
     }catch(e){if(token===referenceVersion)status('course-reference-status',e.message,true);}
   }
+  const page = $('page-workbench');
+  const hashKey = () => /^#lesson\/([\w-]+)$/.exec(location.hash)?.[1];
+  // The editor or the lecture: #lesson/… always shows the editor; #workbench shows it while there is
+  // no lecture to read and none being written.
+  function lessonView() {
+    return hashKey() !== undefined || (location.hash === '#workbench' && !lastResult && !busy);
+  }
+  // The lesson the editor should hold: '' for a new one, a key, or null to leave it as it is.
+  function wantedKey() {
+    const fromHash = hashKey();
+    if (fromHash !== undefined) return fromHash === 'new' ? '' : fromHash;
+    if (location.hash !== '#workbench' || !lessonView()) return null;
+    const topic = $('topic').value;
+    if (!topic || catalog[topic]) return topic;
+    // A lesson made elsewhere (一键备课, another window) that this list has not read yet: read it once.
+    if (catalogLoaded && !askedFor.has(topic)) { askedFor.add(topic); refreshCatalog().catch(() => {}); }
+    return null;
+  }
+  const askedFor = new Set();
+  let shown = null;   // the key the editor was last filled for
+  let modeChosen = false;   // 材料取用方式 picked by hand while this lesson is in the editor
+  $('retrieval-mode').addEventListener('change', event => { if (event.isTrusted && page?.dataset.view === 'lesson') modeChosen = true; });
+  function syncView() {
+    if (!page) return;
+    page.dataset.view = lessonView() ? 'lesson' : 'lecture';
+    $('lesson-back').hidden = !(hashKey() !== undefined && lastResult);
+    route();
+  }
   function route() {
-    const found=/^#materials\/([\w-]+)$/.exec(location.hash);const match=found&&!['resources','classes','knowledge'].includes(found[1])?found:null;const key=match?.[1];
-    $('course-list-page').hidden=location.hash!=='#materials';$('course-editor-page').hidden=!match;
+    const key = wantedKey();
+    if (key === null || (key && !catalogLoaded) || key === shown) return;
+    shown = key; modeChosen = false;
     $('course-reference-panel').hidden=true;referenceVersion++;
     status('course-manager-status','');status('course-material-status','');
-    if(!match)return;
-    if(key==='new'){fillTask();$('course-editor-heading').textContent='新建一节课';return;}
-    if(!catalogLoaded)return;
-    if(!catalog[key]){fillTask();$('course-task-form').hidden=true;status('course-manager-status','找不到这份备课，请返回备课列表。',true);return;}
+    if(!key){fillTask();$('course-editor-heading').textContent='新建一节课';return;}
+    if(!catalog[key]){fillTask();$('course-task-form').hidden=true;$('course-editor-heading').textContent='备课';status('course-manager-status','找不到这份备课，请在左侧重新选择。',true);return;}
     $('course-task-form').hidden=false;fillTask(key);$('course-editor-heading').textContent=catalog[key].title||'未命名备课';
     refreshUploads().catch(e=>status('course-material-status',e.message,true));
     $('attach-topic').value=key;drawKnowledge();$('course-reference-panel').hidden=false;
     $('course-attach-details').hidden=!catalog[key].custom;drawReferences(key);
+    // The list on the left marks the lesson being edited, and 修改设置 then speaks about it too.
+    const listed=[...($('topic').options||[])].some(o=>o.value===key);
+    if(listed&&$('topic').value!==key&&!busy){$('topic').value=key;$('topic').dispatchEvent(new Event('change'));}
   }
   const isSample = () => Boolean(editing && !editing.custom);
   const nameOf = id => shelf.find(p => p.id === id)?.name || own.get(id);
@@ -76,7 +97,7 @@
   function fillTask(key = '') {
     $('course-task-form').hidden=false;
     editing = key ? {key, ...catalog[key]} : null;
-    $('course-saved-actions').hidden=!editing;
+    $('duplicate-course-task').hidden=!editing;
     $('managed-course-task').value = key;
     const values = editing || {};
     courseText(editing);
@@ -113,7 +134,7 @@
     try{
       const d=await window.courseKnowledge.load(course);if(token!==shelfVersion)return;
       shelf=d.points.filter(p=>!p.archived);if(!dirty)auto=suggestions();drawPicker();
-      if(pendingUpload&&location.hash==='#materials/new'){
+      if(pendingUpload&&location.hash==='#lesson/new'){
         if(!bringIn(pendingUpload))status('course-manager-status','这份资料的知识点不在当前课程的知识点库中。',true);
         pendingUpload=null;
       }
@@ -210,9 +231,9 @@
     $('managed-course-task').replaceChildren(option('', '新建备课'), ...Object.entries(catalog).map(([k,t])=>option(k,label(t))));
     $('attach-topic').replaceChildren(...Object.entries(catalog).map(([k,t])=>option(k,label(t))));
     if(catalog[attach])$('attach-topic').value=attach;
-    catalogLoaded=true;drawList();
-    if(preferred){location.hash='materials/'+preferred;}
-    route();
+    catalogLoaded=true;
+    if(preferred&&location.hash!=='#lesson/'+preferred){location.hash='lesson/'+preferred;}
+    syncView();
     return d;
   }
   async function refreshUploads() {
@@ -229,7 +250,7 @@
     for(const id of ['managed-course-task','new-course-task','duplicate-course-task','use-course-task','save-course-task'])$(id).disabled=value;
     if(!value)fillTask(editing?.key||'');
   }
-  $('new-course-task').onclick=()=>{if(!saving)location.hash='materials/new';};
+  $('new-course-task').onclick=()=>{if(!saving)location.hash='lesson/new';};
   $('managed-course-task').onchange=()=>{status('course-manager-status','');fillTask($('managed-course-task').value);};
   $('course-task-form').addEventListener('input',event=>{
     const id=event.target.id;
@@ -245,7 +266,7 @@
   $('course-knowledge-none').onclick=()=>{picked=[];chooseAgain();};
   $('course-knowledge-source').onchange=()=>{const id=$('course-knowledge-source').value;$('course-knowledge-source').value='';if(id)bringIn(id);};
   // 知识点库's 用这些知识点备课: a new lesson with that upload's points already ticked.
-  window.prepareLessonFromUpload=uploadId=>{pendingUpload=uploadId;if(location.hash==='#materials/new')route();else location.hash='materials/new';};
+  window.prepareLessonFromUpload=uploadId=>{pendingUpload=uploadId;if(location.hash==='#lesson/new'){shown=null;route();}else location.hash='lesson/new';};
   $('attach-topic').onchange=drawKnowledge;
   $('course-knowledge-filter').oninput=drawPicker;
   $('refresh-course-uploads').onclick=async()=>{try{await refreshUploads();status('course-material-status','资料列表已更新。');}catch(e){status('course-material-status',e.message,true);}};
@@ -275,25 +296,41 @@
     }
     return saved;
   }
+  // Save the lesson if it changed and point the generation form at it, as the editor holds it.
+  // Returns the key, or nothing when saving failed. leave: go over to the lecture side as well.
+  async function useLesson(leave) {
+    // Read before saving: saving a new lesson moves the editor to its key, which clears the choice.
+    const audience=$('course-audience').value,requirements=$('course-requirements').value,keepMode=modeChosen;
+    const key=isSample()||(editing&&!dirty)?editing.key:await save();
+    if(!key)return null;
+    const course=editing.course_id??scope?.courseId(),student=audience.startsWith('class:')?null:Number(audience);
+    scope?.set(course,student==null?Number(audience.slice(6)):scope.classOf(student,course),'courses');
+    await refreshWorkspaceCatalog(key,audience);
+    // The lesson default, unless the teacher chose another way in 写作方式与材料取用 for this lesson.
+    if(!keepMode)$('retrieval-mode').value='anchored';
+    $('goal').value=editing.goal;$('teaching-requirements').value=requirements;
+    if(typeof restoreVisualSelection==='function')restoreVisualSelection([]);
+    if(leave)openWorkspacePage('workbench');
+    await loadContext();
+    return key;
+  }
   async function generateLesson() {
     if(saving||busy)return;
     if(!modelConfigured){status('course-manager-status','请先在「设置」里连接语言模型，再生成讲义。',true);return;}
-    const audience=$('course-audience').value,requirements=$('course-requirements').value;
-    const key=isSample()||(editing&&!dirty)?editing.key:await save();
-    if(!key)return;
+    const audience=$('course-audience').value;
     try{
-      const course=editing.course_id??scope?.courseId(),student=audience.startsWith('class:')?null:Number(audience);
-      scope?.set(course,student==null?Number(audience.slice(6)):scope.classOf(student,course),'courses');
-      await refreshWorkspaceCatalog(key,audience);
-      $('retrieval-mode').value='anchored';
-      $('goal').value=editing.goal;$('teaching-requirements').value=requirements;
-      if(typeof restoreVisualSelection==='function')restoreVisualSelection([]);
-      openWorkspacePage('workbench');
-      await loadContext();
-      // The lecture page takes over: the same request its own 生成讲义 button sends.
-      if($('topic').value===key&&$('student').value===audience&&!$('generate').disabled)$('generate-form').requestSubmit();
+      const key=await useLesson(true);
+      // The lecture side takes over: the same request its own 生成讲义 button sends.
+      if(key&&$('topic').value===key&&$('student').value===audience&&!$('generate').disabled)$('generate-form').requestSubmit();
     }catch(e){status('course-manager-status',e.message,true);}
   }
+  // 为班内学生逐个生成: the batch window for this lesson, before any lecture of it is open.
+  $('lesson-batch').onclick=async()=>{
+    if(saving||busy)return;
+    if(!modelConfigured){status('course-manager-status','请先在「设置」里连接语言模型，再生成讲义。',true);return;}
+    try{if(await useLesson(false))$('batch-open').click();}
+    catch(e){status('course-manager-status',e.message,true);}
+  };
   $('course-task-form').onsubmit=event=>{event.preventDefault();save();};
   $('duplicate-course-task').onclick=async()=>{
     if(!editing||saving||busy)return;freezeForm(true);
@@ -313,16 +350,21 @@
       if($('topic').value===key)await loadContext();
     }catch(e){status('course-material-status',e.message,true);}finally{button.disabled=false;}
   };
-  window.addEventListener('hashchange',route);route();
+  window.addEventListener('hashchange',syncView);
+  // A lecture opened, closed, started or finished: app.js tells before it has finished changing.
+  window.addEventListener('lecture-version-changed',()=>queueMicrotask(syncView));
+  $('topic').addEventListener('change',()=>queueMicrotask(syncView));
+  $('lesson-back').onclick=()=>{location.hash='workbench';};
+  syncView();
   window.addEventListener('scope-changed',event=>{
-    if(!catalogLoaded)return;drawList();
-    // Switching course while a lesson of another course is open returns to the new course's list.
-    const open=/^#materials\/([\w-]+)$/.exec(location.hash)?.[1];
-    if(event.detail!=='refresh'&&open&&catalog[open]&&catalog[open].course_id!==scope.courseId())location.hash='materials';
-    else if(open==='new'){courseText(null);drawAudience();loadShelf();}
+    if(!catalogLoaded)return;
+    // Switching course while a lesson of another course is open goes back to the 备课 page.
+    const open=hashKey();
+    if(event.detail!=='refresh'&&open&&catalog[open]&&catalog[open].course_id!==scope.courseId())location.hash='workbench';
+    else if(open==='new'||(shown===''&&page?.dataset.view==='lesson')){courseText(null);drawAudience();loadShelf();}
   });
   // Students arrive with the workspace data; redraw the choice when that changes.
-  window.addEventListener('workspace-context',()=>{if(!$('course-editor-page').hidden){drawAudience();syncGenerate();}});
+  window.addEventListener('workspace-context',()=>{if(page?.dataset.view==='lesson'){drawAudience();syncGenerate();}});
   window.refreshCourseCatalog=()=>refreshCatalog();
   (scope?scope.ready.catch(()=>{}):Promise.resolve()).then(()=>refreshCatalog()).catch(e=>status('course-manager-status',e.message,true));
 })();

@@ -97,7 +97,7 @@
 .settings-body > *, #model-settings-form > * { max-inline-size: 820px; }
 .settings-body .panel { margin: 0 0 14px; }
 .settings-body .model-settings-toolbar { margin: 0 0 10px; }
-#page-settings:is([data-section="appearance"], [data-section="service"]) #model-settings-form { display: none; }
+#page-settings:is([data-section="appearance"], [data-section="service"], [data-section="data"], [data-section="privacy"], [data-section="about"]) #model-settings-form { display: none; }
 #model-settings-form [data-settings]:not([hidden]) { animation: compose-in var(--d-2) var(--ease-out) both; }
 #health-summary { white-space: pre-wrap; line-height: 2; }
 #version-status:empty { display: none; }
@@ -186,3 +186,30 @@ body[data-release="true"] .dev-only { display: none !important; }
   .workspace-page:not([hidden]) { display: block; overflow: visible; padding: 0; }
   .page-head { display: none; }
 }
+
+/* 设置: the gap before 数据与备份, 隐私说明 and 关于知页, and those three sections. */
+.settings-nav-gap { block-size: 1px; margin: 8px 12px; background: var(--frame-line); }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 14px 6px; }
+.settings-actions .secondary { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; font-size: var(--fs-13); }
+.settings-actions .icon { inline-size: 16px; block-size: 16px; }
+.settings-list { margin: 14px 0 0; padding-inline-start: 18px; font-size: var(--fs-13); color: var(--fg-2); line-height: 1.8; }
+.data-where { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-block-start: 14px; padding: 10px 12px; border-radius: var(--r-2); background: var(--surface-2); border: 1px solid var(--gray-100); }
+.data-where .helper { margin: 0; }
+.data-where code { font-family: var(--font-mono); font-size: var(--fs-13); color: var(--fg); overflow-wrap: anywhere; }
+.privacy-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block-start: 14px; }
+.privacy-items > div { padding: 14px 16px; border: 1px solid var(--gray-100); border-radius: var(--r-2); background: var(--surface-2); }
+.privacy-items h3 { margin: 0 0 6px; font-size: var(--fs-14); color: var(--fg-strong); }
+.privacy-items p { margin: 0; font-size: var(--fs-13); color: var(--fg-2); line-height: 1.75; }
+.about-head { display: flex; align-items: center; gap: 16px; }
+.about-head .zy-logo { --size: 60px; flex: none; }
+.about-head h2 { font-size: var(--fs-22); }
+.about-head .helper { margin: 2px 0 0; }
+.about-version { margin: 4px 0 0; font-size: var(--fs-13); color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.settings-check { display: inline-flex; align-items: center; gap: 8px; margin-block: 6px 4px; font-size: var(--fs-13); color: var(--fg-2); cursor: pointer; }
+.about-panel h3 { margin: 22px 0 0; font-size: var(--fs-14); }
+.license-table { inline-size: 100%; margin-block-start: 10px; border-collapse: collapse; font-size: var(--fs-13); }
+.license-table th, .license-table td { padding: 8px 10px; border-block-end: 1px solid var(--gray-100); text-align: start; vertical-align: top; }
+.license-table th { font-weight: 600; color: var(--fg); white-space: nowrap; }
+.license-table td { color: var(--fg-2); }
+.license-table td:last-child { white-space: nowrap; }
+@media (max-width: 760px) { .privacy-items { grid-template-columns: minmax(0, 1fr); } .license-table td:last-child { white-space: normal; } }

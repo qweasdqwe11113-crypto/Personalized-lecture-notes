@@ -59,8 +59,34 @@
   }
   for (const radio of radios('accent')) radio.addEventListener('change', () => { if (radio.checked) change(() => theme?.setAccent(radio.value)); });
   for (const radio of radios('theme')) radio.addEventListener('change', () => { if (radio.checked) change(() => theme?.set(radio.value)); });
+  // 文字大小, 讲义正文字体 and 动画 change at once, without the cross-fade.
+  const CHOICES = {'text-size': 'text', 'reading-font': 'reading', motion: 'motion'};
+  for (const [field, name] of Object.entries(CHOICES)) for (const radio of radios(field)) {
+    if (theme) radio.checked = radio.value === theme.choice(name);
+    radio.addEventListener('change', () => { if (radio.checked) theme?.setChoice(name, radio.value); });
+  }
   drawTheme();
   if (theme) tellClient();
+
+  // ---- 设置 → 数据与备份 and 关于知页: the client's own actions; a browser gets a note instead ----
+  const settingsPage = byId('page-settings');
+  for (const part of settingsPage?.querySelectorAll('[data-client-only]') || []) part.hidden = !client?.menu;
+  for (const part of settingsPage?.querySelectorAll('[data-browser-only]') || []) part.hidden = Boolean(client?.menu);
+  if (client?.menu && settingsPage) {
+    for (const button of settingsPage.querySelectorAll('button[data-app]')) button.addEventListener('click', () => {
+      client.menu.run(button.dataset.app).catch(error => window.ui?.toast(error.message || '操作没有完成', {tone: 'bad'}));
+    });
+    client.info?.().then(info => {
+      byId('data-dir-path').textContent = info?.dataDir || '—';
+      byId('about-version').textContent = info?.version ? '版本 ' + info.version : '';
+    }, () => {});
+    const auto = byId('about-auto-update');
+    const readAuto = () => client.menu.state().then(state => { auto.checked = Boolean(state?.autoCheckUpdates); }, () => {});
+    // The menu item flips the setting; read it back so the box shows what the client keeps.
+    auto.addEventListener('change', () => client.menu.run('auto-update').then(() => setTimeout(readAuto, 150), readAuto));
+    readAuto();
+    window.addEventListener('hashchange', () => { if (location.hash === '#settings') readAuto(); });
+  }
 
   // ---- Desktop client: our own window buttons and application menu ----
   if (!client?.window) return;

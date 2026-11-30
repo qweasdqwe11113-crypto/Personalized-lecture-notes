@@ -30,7 +30,7 @@ function environment(api = () => new Promise(() => {})) {
     createTextNode: text => new Element('text', text), querySelectorAll: () => [], addEventListener() {}};
   const context = vm.createContext({$, el, document, api, window: {addEventListener() {}, dispatchEvent() {}},
     console, setTimeout, clearTimeout, URLSearchParams, Event, fetch: () => new Promise(() => {}),
-    busy: false, current: {}, modelConfigured: true, hasGenerationBasis: () => true,
+    busy: false, lastResult: null, current: {}, modelConfigured: true, hasGenerationBasis: () => true,
     setBusy(value) { context.busy = value; }, error() {}, clearResult() {},
     readTeachingOptions: () => ({}), refreshRuns: async () => {}, showFailedTrace() {}});
   context.window = context;
@@ -421,9 +421,11 @@ async function quickStartSendsTheConfirmedPoints() {
     throw new Error('unexpected ' + url);
   };
   const e = environment(api), opened = [], changed = [];
+  let hash = '#workbench';
+  e.context.location = {get hash() { return hash; }, set hash(value) { hash = '#' + value.replace(/^#/, ''); }};
   e.context.workspaceScope = {courseId: () => 2, classId: () => 22, course: () => ({name: '概率论'})};
   e.context.refreshWorkspaceCatalog = async key => { opened.push(key); };
-  e.context.openWorkspacePage = page => opened.push(page);
+  e.context.refreshCourseCatalog = async () => { opened.push('lesson list'); };
   e.$('topic').dispatchEvent = event => changed.push(event.type);
   e.load('quick-start.js');
   await e.context.openQuickStart();
@@ -443,7 +445,8 @@ async function quickStartSendsTheConfirmedPoints() {
   await e.context.createQuickLesson();
   assert.deepEqual(calls[2], ['/api/quick-lesson', {course_id: 2, class_id: 22, text: '用贝叶斯公式求次品来自哪条产线', title: '',
     chapter: '第一章', suggested_ids: [12, 16], knowledge_ids: [11, 16]}]);
-  assert.deepEqual(opened, ['quick-1', 'workbench']);
+  assert.deepEqual(opened, ['quick-1', 'lesson list']);
+  assert.equal(hash, '#lesson/quick-1', 'the new lesson opens in the 备课 page editor');
   assert.equal(e.$('retrieval-mode').value, 'anchored');
   assert.deepEqual(changed, ['change']);
 }
@@ -489,7 +492,7 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
     if (url.endsWith('/materials')) return {materials: []};
     throw new Error('unexpected ' + url);
   });
-  let hash = '#materials/new';
+  let hash = '#lesson/new';
   e.context.location = {get hash() { return hash; }, set hash(value) { hash = '#' + value.replace(/^#/, ''); }};
   const course = {id: 2, name: '概率论', classes: [{id: 7, name: '一班', student_ids: [1]}]};
   e.context.workspaceScope = {courses: [course], course: () => course, courseId: () => 2, classId: () => 7, classOf: () => 7,
@@ -506,6 +509,7 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   // In a browser's order: the box changes, the form hears `input`, then the box's own handler runs.
   const tick = (box, on = true) => { box.checked = on; e.$('course-task-form').listeners.input({target: box}); box.onchange(); };
   const single = (n, i) => e.$('course-knowledge-groups').children[n].children[1].children[1 + i].children[0];
+  assert.equal(e.$('page-workbench').dataset.view, 'lesson', '#lesson/new shows the editor on the 备课 page');
   assert.equal(e.$('course-audience').value, 'class:7', 'the whole current class is the default');
   assert.equal(e.$('use-course-task').disabled, true, 'nothing chosen yet');
 
@@ -544,6 +548,7 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   assert.equal(e.$('teaching-requirements').value, '多给一个反例');
   assert.equal(e.$('retrieval-mode').value, 'anchored');
   assert.deepEqual(submitted, ['class:7']);
+  assert.equal(hash, '#lesson/k1', 'the saved lesson is the one in the editor');
 }
 
 async function pageChangeDoesNotReplayEntryAnimations() {

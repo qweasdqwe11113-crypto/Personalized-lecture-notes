@@ -111,7 +111,7 @@
       }
       row.append(head, groups); return row;
     }));
-    if (!d.points.length) $('class-profile-points').append(el('p', total ? '在「课程 → 备课」中为本课程新建含知识点的备课后，这里会显示班级分布。' : '先在「学生」中添加学生。', 'helper'));
+    if (!d.points.length) $('class-profile-points').append(el('p', total ? '在「备课」页为本课程新建含知识点的备课后，这里会显示班级分布。' : '先在「学生」中添加学生。', 'helper'));
     $('class-profile-rule').textContent = d.rule;
     $('class-focus-list').replaceChildren(...d.focus_students.map(s => {
       const item = el('div', undefined, 'class-focus-item'); item.append(studentLink(s), el('span', s.points.join('、'), 'helper')); return item;
@@ -153,7 +153,7 @@
   };
   $('class-start-lecture').onclick = () => {
     const k = scope.klass(); if (!k) return;
-    if (!window.prepareLectureFor('class:' + k.id)) status(busy ? '讲义正在生成，请完成后再切换。' : '本课程还没有备课，请先在「课程 → 备课」新建或复制示例。', true);
+    if (!window.prepareLectureFor('class:' + k.id)) status(busy ? '讲义正在生成，请完成后再切换。' : '本课程还没有备课，请先在「备课」页新建，或打开左侧的示例备课复制一份。', true);
   };
   const keys = Object.values(tabs);
   keys.forEach(([tab], index) => $(tab).addEventListener('keydown', event => {
