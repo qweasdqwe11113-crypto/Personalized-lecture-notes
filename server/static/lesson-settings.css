@@ -70,5 +70,6 @@ dialog.lesson-settings-dialog.quick-start-dialog{width:min(720px,calc(100vw - 32
 .lesson-more > summary { padding: 8px 0; cursor: pointer; font-size: var(--fs-13); font-weight: 600; }
 .lesson-more > summary .helper { margin-inline-start: 8px; font-weight: 400; }
 .lesson-more-teaching { inline-size: auto; }
+.lesson-more-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 #course-generate-note[data-error="true"], #course-knowledge-count[data-over="true"] { color: var(--bad); }
 .setup-more > .setup-field { margin-block-end: 8px; }

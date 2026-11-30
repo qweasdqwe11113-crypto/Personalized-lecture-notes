@@ -127,13 +127,68 @@ function morph(box, nodes) {
   wanted.forEach((node, i) => { if (box.children[i] !== node) box.insertBefore(node, box.children[i] || null); });
 }
 
+// A short burst of confetti from an element, for a moment worth marking (a model service that
+// works). The canvas sits in the top layer, so it also shows over a dialog opened just before; it
+// takes no clicks and is gone after about two seconds. Nothing plays when motion is turned down.
+const reducedMotion = () => document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Resolves once the confetti has fallen (at once when motion is reduced), so what follows waits for it.
+function celebrate(from) {
+  if (reducedMotion()) return Promise.resolve();
+  const canvas = document.createElement('canvas');
+  canvas.className = 'confetti';
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.popover = 'manual';
+  document.body.append(canvas);
+  canvas.showPopover?.();
+  const w = innerWidth, h = innerHeight, ratio = devicePixelRatio || 1;
+  canvas.width = w * ratio; canvas.height = h * ratio;
+  const pen = canvas.getContext('2d');
+  if (!pen) { canvas.remove(); return Promise.resolve(); }
+  pen.scale(ratio, ratio);
+  // The chosen colour (any preset) as an rgb() a canvas reads, with a few festive ones beside it.
+  const probe = document.createElement('i');
+  document.body.append(probe);
+  const resolve = value => { probe.style.color = value; return getComputedStyle(probe).color; };
+  const colours = [resolve('var(--brand-500)'), resolve('var(--brand-300)'), '#f5b83d', '#ef6f6c', '#5fb8f0', '#7cd992', '#b48cf2'];
+  probe.remove();
+  const box = from?.getBoundingClientRect?.() || {left: w / 2, top: h / 3, width: 0};
+  const pieces = Array.from({length: 140}, (_, i) => {
+    // Two fountains, from the left and right thirds of the element, leaning outwards.
+    const side = i % 2 ? 1 : -1, angle = -Math.PI / 2 + side * (0.15 + Math.random() * 0.75), speed = 7 + Math.random() * 9;
+    return {x: box.left + box.width * (side > 0 ? 0.7 : 0.3), y: box.top + 8, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      size: 5 + Math.random() * 6, turn: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 0.4,
+      wobble: Math.random() * 6, colour: colours[i % colours.length], round: i % 5 === 0};
+  });
+  const start = performance.now(), length = 2200;
+  const frame = now => {
+    const t = now - start;
+    pen.clearRect(0, 0, w, h);
+    pen.globalAlpha = Math.max(0, Math.min(1, (length - t) / 600));
+    for (const p of pieces) {
+      p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.32; p.x += p.vx; p.y += p.vy; p.turn += p.spin; p.wobble += 0.12;
+      pen.save();
+      pen.translate(p.x + Math.sin(p.wobble) * 2, p.y);
+      pen.rotate(p.turn);
+      pen.fillStyle = p.colour;
+      if (p.round) { pen.beginPath(); pen.arc(0, 0, p.size / 2.4, 0, Math.PI * 2); pen.fill(); }
+      else pen.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2 * (0.6 + Math.abs(Math.cos(p.turn)) * 0.8));
+      pen.restore();
+    }
+    if (t < length) requestAnimationFrame(frame); else { canvas.remove(); finished(); }
+  };
+  let finished;
+  const over = new Promise(resolve => { finished = resolve; });
+  requestAnimationFrame(frame);
+  return over;
+}
+
 // A menu (a popover of actions) closes once one of its actions is chosen.
 document.addEventListener('click', event => {
   const item = event.target.closest?.('.menu button, .menu a');
   if (item) item.closest('[popover]')?.hidePopover();
 });
 
-window.ui = {icon, toast, done, skeleton, tabIndicator, morph};
+window.ui = {icon, toast, done, skeleton, tabIndicator, morph, celebrate};
 document.addEventListener('DOMContentLoaded', () => {
   // The entry sequence (motion.css) plays once; after it, pages that appear later come in plainly.
   setTimeout(() => document.documentElement.classList.add('entered'), 900);

@@ -277,7 +277,7 @@ def register_model_settings(app, env_path):
                 restart = saved() != read_channels(os.environ)
             return jsonify(channels=public_channels(channels), restart_required=restart,
                            message='已保存。请重启本地服务后生效；正在运行的任务继续使用原配置。' if restart
-                           else '已保存，和正在使用的配置相同，不用重启。')
+                           else '已保存。')
         except SettingsError as exc:
             return jsonify(error=str(exc)), 400
         except OSError:

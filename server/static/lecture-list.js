@@ -1,5 +1,6 @@
-/* The list column of the lecture page: the current course's lessons by chapter, and the saved
-   lectures of the open lesson. Reads the same state as app.js (topics, lastResult, busy). */
+/* The list column of the 备课 page: the current course's lessons by chapter, and the saved
+   lectures of the open lesson. A lesson opens its newest lecture, or its editor when it has none
+   (course-manager.js). Reads the same state as app.js (topics, lastResult, busy). */
 (() => {
   const lessons = $('pane-lessons'), lectures = $('pane-lectures');
   if (!lessons || !lectures) return;
@@ -39,7 +40,9 @@
   }
 
   function drawLessons() {
-    const keys = scopedTopicKeys(), chosen = $('topic').value;
+    // The lesson in the editor (#lesson/…) is the one marked; otherwise the lesson chosen for generating.
+    const fromHash = /^#lesson\/([\w-]+)$/.exec(location.hash)?.[1];
+    const keys = scopedTopicKeys(), chosen = fromHash !== undefined ? fromHash : $('topic').value;
     if (!keys.length) {
       put(lessons, [el('p', '本课程还没有备课。点上面的「新建」开始。', 'pane-empty')]);
       return;
@@ -105,11 +108,7 @@
     window.closePane?.();
     const latest = lecturesOf(key)[0];
     if (latest) { window.openLecture(latest.id); return; }
-    if ($('topic').value !== key || lastResult) {
-      $('topic').value = key;
-      $('topic').dispatchEvent(new Event('change'));
-      window.openWorkspacePage?.('workbench');
-    }
+    location.hash = 'lesson/' + key;
   }
   // One listener per list: morph() keeps unchanged rows, so the rows carry their key or id.
   lessons.addEventListener('click', event => {
@@ -122,10 +121,11 @@
     window.closePane?.();
     window.openLecture(Number(button.dataset.lectureId));
   });
+  // 新讲义: back to this lesson's editor, where 生成讲义 makes another one.
   $('pane-new-lecture').onclick = () => {
     if (busy) return;
     window.closePane?.();
-    loadContext();
+    location.hash = 'lesson/' + ($('topic').value || 'new');
     $('doc-scroll').scrollTo?.({top: 0});
   };
 
@@ -133,7 +133,7 @@
   // changed from the records page, so returning to the lecture page reads the list again.
   window.addEventListener('lecture-version-changed', () => { queueMicrotask(draw); schedule(); });
   window.addEventListener('lectures-changed', schedule);
-  window.addEventListener('hashchange', () => { if (document.body.dataset.page === 'workbench') schedule(); });
+  window.addEventListener('hashchange', () => { if (document.body.dataset.page === 'workbench') { queueMicrotask(draw); schedule(); } });
   window.addEventListener('workspace-context', () => queueMicrotask(draw));
   window.addEventListener('scope-changed', () => queueMicrotask(draw));
   $('topic').addEventListener('change', () => queueMicrotask(draw));

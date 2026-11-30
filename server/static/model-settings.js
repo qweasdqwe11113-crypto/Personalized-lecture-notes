@@ -109,22 +109,33 @@
   const setup=++setups,before=snapshot();
   const tested=names.filter(name=>input(name,'model').value.trim());
   if(!tested.length)return;
-  const outcomes=await Promise.all(tested.map(runTest));
+  tested.forEach(name=>rowState(name,'pending'));
+  const outcomes=await Promise.all(tested.map(name=>runTest(name).then(state=>{if(setup===setups)rowState(name,state);return state;})));
   if(setup!==setups)return;   // a newer setup takes over
-  const hold=reason=>{status.textContent=reason+'配置还没有保存，确认后点「保存配置」。';};
+  const heading=card.querySelector('.quick-result-title')?.textContent||'';
+  const hold=(reason,state='warning',title=heading)=>{const text=reason+'配置还没有保存，确认后点「保存配置」。';status.textContent=text;cardState(state,title,text);};
   if(outcomes.includes('stale')||snapshot()!==before)return hold('测试期间有改动或重新测试，');
   const failed=tested.filter((name,i)=>outcomes[i]!=='success');
-  if(failed.length)return hold(`${labels(failed)}的测试没有通过，`);
+  if(failed.length){
+   const why=failed.map(name=>`${LABELS[name]}：${document.getElementById(name+'-test-status').textContent.replace(/[。.]$/,'')}`).join('；');
+   return hold(why+'。','error',`${labels(failed)}没有通过测试`);
+  }
   if(!input('llm','model').value.trim())return hold('语言模型还没有填好，');
   const untested=channels.filter(name=>!tested.includes(name)&&edited(name));
   if(untested.length)return hold(`${labels(untested)}有还没测试的改动，`);
   if(testing||saving)return hold('还有连接测试没有结束，');
-  await saveSettings();
+  const saved=await saveSettings(true);
+  if(!saved)return cardState('error','测试通过，但没有保存成功',failure.textContent);
+  cardState('success','连接成功，已保存');
+  // The card is the news: bring it into sight and let the confetti fall before asking to restart.
+  card.scrollIntoView({block:'nearest'});
+  await window.ui?.celebrate(card);
+  if(saved.restart)askRestart();
  }
  for(const name of channels){
   const result=document.getElementById(name+'-test-status');
   for(const field of ['base-url','model','api-key','clear-key'])input(name,field).addEventListener('input',()=>{
-   versions[name]++;keyHint(name);result.textContent='配置已修改，请重新测试。';delete result.dataset.state;
+   versions[name]++;keyHint(name);result.textContent='配置已修改，请重新测试。';delete result.dataset.state;rowState(name,'stale');
    status.textContent='有未保存的修改。测试成功后点「保存配置」。';
   });
   document.getElementById('test-'+name).addEventListener('click',()=>runTest(name));
@@ -151,6 +162,39 @@
  const provider=document.getElementById('model-provider'),pasted=document.getElementById('model-import-text');
  const importAll=document.getElementById('model-import-all'),importer=document.getElementById('model-import');
  const importStatus=document.getElementById('model-import-status');
+ // What a quick setup found and filled, one row per model with how its test went, and at the top
+ // whether it all worked and was saved.
+ const card=document.getElementById('model-quick-result');
+ const make=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
+ const MARKS={pending:['loader-circle','spin'],success:['circle-check'],warning:['circle-alert'],error:['circle-alert']};
+ const ROW_STATES={pending:'测试中…',success:'通过',warning:'有提示',error:'未通过',stale:'已改动，未测试'};
+ let cardRows={};
+ function cardState(state,title,note=''){
+  if(!card.firstChild)return;
+  card.dataset.state=state;
+  const mark=card.querySelector('.quick-result-mark'),icon=window.ui?.icon(...MARKS[state]);
+  mark.replaceChildren(...(icon?[icon]:[]));
+  card.querySelector('.quick-result-title').textContent=title;
+  const foot=card.querySelector('.quick-result-note');foot.textContent=note;foot.hidden=!note;
+ }
+ function drawCard({title,subtitle,address,plan,notes=[]}){
+  cardRows={};
+  const head=make('div',null,'quick-result-head'),words=make('div',null,'quick-result-words');
+  words.append(make('strong',null,'quick-result-title'),make('span',subtitle,'quick-result-sub'));
+  head.append(make('span',null,'quick-result-mark'),words);
+  const rows=make('dl',null,'quick-result-rows');
+  const row=(label,value)=>{const line=make('div',null,'quick-result-row'),dd=make('dd');dd.append(make('span',value,'quick-result-value'));line.append(make('dt',label),dd);rows.append(line);return line;};
+  if(address)row('服务地址',address).classList.add('is-address');
+  for(const name of channels)if(plan[name]){const line=row(LABELS[name],plan[name]);line.querySelector('dd').append(make('span','','quick-result-state'));cardRows[name]=line;}
+  const extra=make('ul',null,'quick-result-notes');extra.append(...notes.map(note=>make('li',note)));extra.hidden=!notes.length;
+  card.replaceChildren(head,rows,extra,make('p',null,'quick-result-note'));
+  card.hidden=false;
+  cardState('pending',title);
+ }
+ function rowState(name,state){
+  const line=cardRows[name];if(!line)return;
+  line.dataset.state=state;line.querySelector('.quick-result-state').textContent=ROW_STATES[state]||'';
+ }
  function describeFill(plan){return channels.filter(name=>plan[name]).map(name=>`${LABELS[name]} ${plan[name]}`).join('，');}
  function useService(service){
   const plan={};
@@ -162,8 +206,11 @@
    fillModels(name,service.models);
   }
   const missing=channels.filter(name=>!plan[name]).map(name=>LABELS[name]);
-  status.textContent=`已填入 ${service.name}（端口 ${service.port}）：${describeFill(plan)||'没有可用的模型'}。`+
-   (missing.length?`没有找到${missing.join('、')}，这几项保持原样。`:'')+(Object.keys(plan).length?'正在测试连接，全部通过后自动保存。':'');
+  drawCard({title:`已选择 ${service.name}`,subtitle:`本机 · 端口 ${service.port} · ${service.models.length} 个模型`,address:service.base_url,plan,
+   notes:missing.length?[`没有找到${missing.join('、')}，这几项保持原样。`]:[]});
+  if(!Object.keys(plan).length){cardState('warning',`${service.name} 里没有可用的模型`);status.textContent=`${service.name} 里没有可用的模型。`;return;}
+  status.textContent=`已填入 ${service.name}：${describeFill(plan)}。正在测试连接，全部通过后自动保存。`;
+  cardState('pending',`已选择 ${service.name}`,'正在测试连接，全部通过后自动保存。');
   testThenSave(Object.keys(plan));
  }
  function renderServices(services){
@@ -206,34 +253,37 @@
     if(importAll.checked&&suggested[name]){plan[name]=suggested[name];setChannel(name,{base_url:found.base_url,model:suggested[name],api_key:found.api_key,clear_key:noKey&&keyPresent[name]});fillModels(name,models);}
    }
    pasted.value='';   // it held a key
-   const parts=[`从${found.source}读到：${found.provider?found.provider+'，':''}地址 ${found.base_url}${found.api_key?'，密钥已填入（不显示）':''}。`];
-   if(models)parts.push(`这个服务有 ${models.length} 个模型。`);
-   const filled=describeFill(plan);
-   if(filled)parts.push(`已填入：${filled}。`);
-   if(!plan.llm)parts.push(models?'请在语言模型的「模型名称」里选择一个模型。':'请在语言模型里填写模型名称（按服务商文档）。');
-   parts.push(...found.notes);
-   importStatus.textContent=parts.join('');importStatus.dataset.state=plan.llm?'success':'warning';
-   status.textContent=plan.llm?'已按粘贴的配置填入，正在测试连接；全部通过后自动保存。':'请先选择语言模型的模型名称，再测试并点「保存配置」。';
+   importStatus.textContent='';delete importStatus.dataset.state;
+   const title=`已识别 ${found.provider||'模型服务'}`;
+   drawCard({title,subtitle:[`从${found.source}读到`,models&&`${models.length} 个可用模型`].filter(Boolean).join(' · '),address:found.base_url,plan,notes:found.notes||[]});
+   if(!plan.llm){
+    const next=models?'请在「语言模型」的「模型名称」里选择一个模型，再测试并点「保存配置」。':'请在「语言模型」里填写模型名称（按服务商文档），再测试并点「保存配置」。';
+    cardState('warning',title,next);status.textContent=next;return;
+   }
+   cardState('pending',title,'正在测试连接，全部通过后自动保存。');
+   status.textContent=`已填入：${describeFill(plan)}。正在测试连接，全部通过后自动保存。`;
    testThenSave(Object.keys(plan).filter(name=>plan[name]));
   }catch(e){importStatus.textContent=e.message;importStatus.dataset.state='error';}
   finally{importer.disabled=false;}
  });
 
- async function saveSettings(){
+ // A quick setup shows its own card and asks about restarting itself, after the celebration.
+ async function saveSettings(quick=false){
   if(testing||saving)return;saving=true;failure.hidden=true;
   const payload={channels:Object.fromEntries(channels.map(name=>[name,channel(name)]))};
   const all=controls();
   const previous=all.map(c=>c.disabled);all.forEach(c=>c.disabled=true);
   status.textContent='正在保存配置…';
-  let restartNeeded=false;
+  let restartNeeded=false,saved=false;
   try{
    const data=await request('/api/model-settings',payload);render(data);
-   restartNeeded=data.restart_required;
+   restartNeeded=data.restart_required;saved=true;
    status.textContent=restartNeeded&&desktop?.restartBackend?'已保存。':data.message;
-   window.ui?.toast('模型设置已保存');offerRestart(restartNeeded);
+   if(!quick)window.ui?.toast('模型设置已保存');offerRestart(restartNeeded);
   }catch(e){failure.textContent=e.message;failure.hidden=false;status.textContent='保存失败，修改尚未生效。';}
   finally{saving=false;all.forEach((c,i)=>c.disabled=previous[i]);save.disabled=false;}
-  if(restartNeeded)askRestart();
+  if(restartNeeded&&!quick)askRestart();
+  return saved&&{restart:restartNeeded};
  }
  form.addEventListener('submit',event=>{event.preventDefault();saveSettings();});
  request('/api/model-settings').then(data=>{

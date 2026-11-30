@@ -1,20 +1,19 @@
-/* 课程 page: all courses (#courses), and one course's home with tabs for lessons (#materials),
-   course resources (#materials/resources), the knowledge library (#materials/knowledge, knowledge.js)
-   and classes (#materials/classes). The lesson list and
-   lesson editor stay in course-manager.js; uploads.js fills the resources tab. */
+/* 课程 page: all courses (#courses), and one course's home with tabs for course resources
+   (#materials/resources), the knowledge library (#materials/knowledge, knowledge.js) and classes
+   (#materials/classes). Lessons live on the 备课 page (course-manager.js); uploads.js fills the
+   resources tab. */
 (() => {
   const scope = window.workspaceScope;
-  const tabs = {lessons: ['course-tab-lessons', 'course-list-page', 'materials'], resources: ['course-tab-resources', 'course-panel-resources', 'materials/resources'], knowledge: ['course-tab-knowledge', 'course-panel-knowledge', 'materials/knowledge'], classes: ['course-tab-classes', 'course-panel-classes', 'materials/classes']};
+  const tabs = {resources: ['course-tab-resources', 'course-panel-resources', 'materials/resources'], knowledge: ['course-tab-knowledge', 'course-panel-knowledge', 'materials/knowledge'], classes: ['course-tab-classes', 'course-panel-classes', 'materials/classes']};
   const status = (id, message, failed = false) => { $(id).textContent = message || ''; $(id).dataset.error = String(failed); };
   const json = (method, body) => ({method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   function view() {
     const hash = location.hash.slice(1);
     if (hash === 'courses') return 'all';
-    if (hash === 'materials') return 'lessons';
-    if (hash === 'materials/resources') return 'resources';
+    if (hash === 'materials' || hash === 'materials/resources') return 'resources';
     if (hash === 'materials/classes') return 'classes';
     if (hash === 'materials/knowledge') return 'knowledge';
-    return /^materials\/[\w-]+$/.test(hash) ? 'editor' : null;
+    return null;
   }
   function route() {
     const v = view();
@@ -24,7 +23,7 @@
     for (const [key, [tab, panel]] of Object.entries(tabs)) {
       const on = key === v;
       $(tab).setAttribute('aria-selected', String(on)); $(tab).tabIndex = on ? 0 : -1;
-      if (key !== 'lessons') $(panel).hidden = !on;
+      $(panel).hidden = !on;
     }
     if (v === 'all') drawAll();
     if (tabs[v]) { drawHeader(); if (v === 'classes') drawClasses(); }
@@ -40,7 +39,7 @@
       card.append(el('span', c.stage || '未填写学段', 'scope-kicker'), el('strong', c.name), el('span', meta(c), 'helper'));
       if (c.description) card.append(el('p', c.description, 'evidence'));
       card.append(el('span', c.id === now ? '当前课程 · 进入 →' : '进入课程 →', 'student-card-action'));
-      card.onclick = () => { scope.set(c.id, undefined, 'courses'); location.hash = 'materials'; };
+      card.onclick = () => { scope.set(c.id, undefined, 'courses'); location.hash = 'materials/resources'; };
       return card;
     }));
     if (!scope.courses.length) $('course-cards').append(el('p', '还没有课程，点击「新建课程」开始。', 'helper'));
@@ -86,8 +85,8 @@
         description: $('new-course-description').value, subject: $('new-course-subject').value}));
       await scope.refresh(); scope.set(d.course.id, undefined, 'courses');
       $('new-course-form').reset(); toggle($('toggle-new-course'), $('new-course-form'), false);
-      location.hash = 'materials';
-      status('course-home-status', '课程已创建。接下来可以新建备课、上传课程资料，或在「班级」中新建班级。');
+      location.hash = 'materials/resources';
+      status('course-home-status', '课程已创建。接下来上传课程资料、在「班级」中新建班级，再到「备课」页新建备课。');
     } catch (e) { status('course-all-status', e.message, true); }
     finally { button.disabled = false; }
   };

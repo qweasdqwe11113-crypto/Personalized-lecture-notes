@@ -11,7 +11,7 @@
     {title: '欢迎使用知页', welcome: true,
      text: () => '花半分钟认识一下界面，随时可以跳过。'},
     {target: () => one('.app-nav'), title: '功能都在左侧',
-     text: '首页、讲义、出题、阅卷、课程、班级和记录，都从这里进入。'},
+     text: '首页、备课、出题、阅卷、课程、班级和记录，都从这里进入。'},
     {target: () => [$('side-toggle'), one('.tb-history')], title: '收起侧栏，前进后退',
      text: '侧栏可以收成一列图标，也可以展开带文字；旁边两个箭头在看过的页面间来回。'},
     {target: () => $('context-bar'), title: '当前课程与班级',

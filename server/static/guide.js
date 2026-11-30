@@ -31,9 +31,9 @@
   // ---- What is there ----
   async function facts() {
     const read = (url, fallback) => api(url).then(value => value, () => fallback);
-    const [health, listing, lectures, quizzes, grading] = await Promise.all([
+    const [health, listing, lectures, quizzes] = await Promise.all([
       read('/api/health', null), read('/api/courses', null), read('/api/lectures', {lectures: []}),
-      read('/api/quizzes', {quizzes: []}), read('/api/grading', {records: []}),
+      read('/api/quizzes', {quizzes: []}),
     ]);
     if (!listing) throw new Error('课程读取失败');
     const courses = listing.courses;
@@ -42,16 +42,17 @@
     const keys = new Set(course?.lesson_keys || []);
     const own = lectures.lectures.filter(row => keys.has(row.topic_key));
     const decks = own[0] ? (await read(`/api/lectures/${own[0].id}/presentations`, {presentations: []})).presentations || [] : [];
-    // Only this course's work counts. A marked paper carries no lesson, so it counts once the course has lectures.
+    // Only this course's work counts.
     const made = (quizzes.quizzes || []).filter(row => keys.has(row.topic_key));
-    return {health, courses, course, points, lectures: own, quizzes: made, grading: own.length ? grading.records || [] : [], decks};
+    return {health, courses, course, points, lectures: own, quizzes: made, decks};
   }
 
   // ---- The flow ----
-  const PHASES = [['prepare', '准备'], ['write', '备课'], ['class', '课堂'], ['after', '课后']];
+  // One lesson from start to class. Marking papers comes after the class and has its own page (阅卷).
+  const PHASES = [['prepare', '准备'], ['write', '备课'], ['class', '课堂']];
 
   function steps(data) {
-    const {health, courses, course, points, lectures, quizzes, grading, decks} = data;
+    const {health, courses, course, points, lectures, quizzes, decks} = data;
     const classes = course?.classes || [];
     const seated = classes.some(c => c.student_ids.length);
     const lessons = course?.lesson_keys.length || 0;
@@ -71,12 +72,12 @@
        why: '讲义会按学生的特点和掌握情况来写。可以逐个添加，也可以下载模板批量导入。',
        action: classes.length ? '添加学生' : '新建班级', run: go(classes.length ? 'profiles/import' : 'materials/classes'),
        page: classes.length ? 'profiles/import' : 'materials/classes'},
-      {key: 'lesson', phase: 'prepare', title: '新建备课', done: lessons > 0,
+      {key: 'lesson', phase: 'write', title: '新建备课', done: lessons > 0,
        why: '勾选这次讲的内容，选好讲给谁，直接点「生成讲义」；也可以用「一键备课」，只写本课重点。',
-       action: '新建备课', run: go('materials/new'), page: 'materials/new',
+       action: '新建备课', run: go('lesson/new'), page: 'lesson/new',
        alt: {label: '一键备课', run: () => document.querySelector('[data-setting-dialog="quick-start-dialog"]')?.click()}},
       {key: 'lecture', phase: 'write', title: '生成讲义', done: lectures.length > 0,
-       why: '打开备课点「生成讲义」；本次目标已按知识点填好，可以改。',
+       why: '在「备课」页打开这节课，点「生成讲义」；本次目标已按知识点填好，可以改。',
        action: '去生成讲义', run: go('workbench'), page: 'workbench'},
       {key: 'review', phase: 'write', title: '复核讲义', done: reviewed,
        why: '对照资料看一眼内容和例题，点「标记为已复核」，再发给学生。',
@@ -84,13 +85,12 @@
       {key: 'quiz', phase: 'class', title: '配套练习', done: quizzes.some(q => q.status === 'succeeded'),
        why: '按本节内容出一套练习，学生版不含答案。', action: '去出题', run: go('quizzes'), page: 'quizzes'},
       {key: 'slides', phase: 'class', title: '授课课件', optional: true, done: decks.some(d => d.status === 'succeeded'),
-       why: '需要投屏时，在讲义页的「授课课件」里生成。', action: '打开讲义', run: () => lectures[0] ? openLecture(lectures[0].id) : (location.hash = 'workbench'), page: 'workbench'},
-      {key: 'grading', phase: 'after', title: '批改作答', done: grading.some(r => r.status === 'completed'),
-       why: '上传学生作答，逐题给出建议分和错因，确认后记入学生画像。', action: '去阅卷', run: go('grading'), page: 'grading'},
+       why: '需要投屏时，打开讲义，在「授课课件」里生成。', action: '打开讲义', run: () => lectures[0] ? openLecture(lectures[0].id) : (location.hash = 'workbench'), page: 'workbench'},
     ];
   }
 
-  const finished = {key: 'done', title: '这节课的流程走完了', why: '可以接着准备下一节课。', action: '新建下一节备课', run: go('materials/new'), page: 'materials/new'};
+  const finished = {key: 'done', title: '这节课的流程走完了', why: '课后可以在「阅卷」上传学生作答；也可以接着准备下一节课。', action: '新建下一节备课', run: go('lesson/new'), page: 'lesson/new',
+    alt: {label: '去阅卷', run: go('grading')}};
   const nextOf = list => list.find(step => !step.done && !step.optional) || finished;
 
   // ---- Home ----
@@ -119,6 +119,20 @@
       mark.setAttribute('aria-hidden', 'true');
       mark.append((done && icon('check')) || document.createTextNode(String(index + 1)));
       const rows = el('ul', undefined, 'phase-steps');
+      // Once the course is set up, 准备 is one quiet line: those steps are done once, not per lesson.
+      if (phase === 'prepare' && done) {
+        const row = el('li'), ready = el('span', undefined, 'flow-step is-done is-summary');
+        const tick = el('span', undefined, 'flow-dot');
+        tick.setAttribute('aria-hidden', 'true');
+        if (icon('check')) tick.append(icon('check'));
+        ready.append(tick, el('span', '已就绪'));
+        ready.title = mine.map(step => step.title).join('、') + '都已完成';
+        row.append(ready);
+        rows.append(row);
+        item.classList.add('is-folded');
+        item.append(mark, el('h3', name), rows);
+        return item;
+      }
       rows.append(...mine.map(step => {
         const row = el('li'), button = el('button', undefined, 'flow-step' + (step.done ? ' is-done' : '') + (step === next ? ' is-current' : ''));
         button.type = 'button';
@@ -172,8 +186,9 @@
     const page = document.body.dataset.page;
     const next = latest?.next;
     // Not on the home page (it says it in full), and not where the step is already being done.
+    const nextPage = next?.page.startsWith('lesson/') ? 'workbench' : next?.page;
     const show = Boolean(next) && next.key !== 'done' && page !== 'home' && here() !== next.page
-      && !(page === 'workbench' && next.page === 'workbench') && !(next.page === page && !next.page.includes('/'));
+      && !(page === 'workbench' && nextPage === 'workbench') && !(next.page === page && !next.page.includes('/'));
     if (!show) { pill.hidden = true; return; }
     const changed = byId('next-pill-text').textContent !== next.title;
     byId('next-pill-text').textContent = next.title;

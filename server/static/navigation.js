@@ -2,18 +2,19 @@
 (() => {
   const pages = {
     home: ['首页', '备课流程和下一步。'],
-    workbench: ['讲义', '选好备课，在「讲给谁」里选择全班或学生，再补充本次备注。'],
+    workbench: ['备课', '左边是这门课的备课和讲义；中间新建、编辑备课，生成讲义后在原地阅读和复核。'],
     quizzes: ['出题', '按课程目标与班级或学生水平生成练习题。'],
     grading: ['阅卷', '上传学生作答与参考答案，自动提取并逐题批改。'],
     profiles: ['班级', '班级画像汇总班内学生的诊断；学生档案在各课程间共享。'],
-    materials: ['课程', '每门课程有自己的备课、课程资料和班级。'],
+    materials: ['课程', '每门课程有自己的课程资料、知识点库和班级。'],
     records: ['记录', '已保存的讲义、后台任务和生成历史。'],
-    settings: ['设置', '外观、模型服务和服务检测。'],
+    settings: ['设置', '外观、模型服务、数据与隐私。'],
   };
   const aliases = {'lecture-results': 'workbench', 'support-modules': 'records'};
-  // Old bookmarks: the upload page now lives inside the course.
-  const redirects = {uploads: 'materials/resources'};
-  const subTitles = {courses: '全部课程', 'materials/resources': '课程资料', 'materials/knowledge': '知识点库', 'materials/classes': '班级', 'materials/new': '新建备课',
+  // Old bookmarks: the upload page now lives inside the course, and lessons are edited on the 备课 page.
+  const redirects = {uploads: 'materials/resources', materials: 'materials/resources', 'materials/new': 'lesson/new'};
+  const oldLesson = /^materials\/(?!(?:resources|knowledge|classes)$)([\w-]+)$/;
+  const subTitles = {courses: '全部课程', 'materials/resources': '课程资料', 'materials/knowledge': '知识点库', 'materials/classes': '班级', 'lesson/new': '新建备课',
     'profiles/students': '学生名单', 'profiles/resources': '班级资料', 'profiles/new': '新建学生', 'profiles/import': '批量导入学生资料'};
   // The desktop release has no fixed-experiment tab.
   const recordTypes = ['lectures', 'quizzes', 'grading', 'experiments'].filter(key => $('record-tab-' + key));
@@ -34,12 +35,13 @@
     let hash = location.hash.slice(1);
     // No hash is the home page.
     if (!hash) hash = 'home';
-    if (redirects[hash]) { hash = redirects[hash]; history.replaceState(null, '', '#' + hash); }
+    if (redirects[hash] || oldLesson.test(hash)) { hash = redirects[hash] || hash.replace(oldLesson, 'lesson/$1'); history.replaceState(null, '', '#' + hash); }
+    const lessonRoute = /^lesson\/[\w-]+$/.test(hash);
     const profileRoute = /^profiles\/(new|import|students|resources|[1-9]\d*)$/.test(hash);
     const materialRoute = hash === 'courses' || /^materials\/[\w-]+$/.test(hash);
     const recordsRoute = /^records\/(lectures|quizzes|grading|experiments)$/.test(hash);
-    const page = recordsRoute ? 'records' : materialRoute ? 'materials' : profileRoute ? 'profiles' : pages[hash] ? hash : aliases[hash] || 'home';
-    if (!pages[hash] && !profileRoute && !materialRoute && !recordsRoute) history.replaceState(null, '', '#' + page);
+    const page = recordsRoute ? 'records' : materialRoute ? 'materials' : profileRoute ? 'profiles' : lessonRoute ? 'workbench' : pages[hash] ? hash : aliases[hash] || 'home';
+    if (!pages[hash] && !profileRoute && !materialRoute && !recordsRoute && !lessonRoute) history.replaceState(null, '', '#' + page);
     if (active === hash) return;
     const changed = shown !== undefined && shown !== page;
     active = hash; shown = page;
@@ -48,7 +50,7 @@
       if (link.dataset.page === page) { link.setAttribute('aria-current', 'page'); if (link.scrollIntoView && link.parentElement.scrollWidth > link.parentElement.clientWidth) link.scrollIntoView({block: 'nearest', inline: 'nearest'}); }
       else link.removeAttribute('aria-current');
     }
-    const title = subTitles[hash] || (materialRoute ? '备课详情' : profileRoute ? '学生档案' : pages[page][0]);
+    const title = subTitles[hash] || (profileRoute ? '学生档案' : pages[page][0]);
     $('page-title').textContent = title;
     document.body.dataset.page = page;
     const recordsTab = recordsRoute && recordTypes.includes(hash.split('/')[1]) ? hash.split('/')[1] : 'lectures';

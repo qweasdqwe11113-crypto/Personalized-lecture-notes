@@ -40,7 +40,7 @@
     $('roster-student-profile').textContent=data.student.profile;
     $('roster-student-classes').textContent=data.classes?.length?'所在班级：'+data.classes.map(c=>`${c.course_name} · ${c.class_name}`).join('；'):'尚未加入任何班级。';
     $('student-states-title').textContent=(scope?.course()?scope.course().name+' · ':'')+'知识点掌握情况';
-    $('profile-view-note').textContent='该同学在本课程知识点上的长期诊断与教师记录；本次生成备注在「讲义」页填写。';
+    $('profile-view-note').textContent='该同学在本课程知识点上的长期诊断与教师记录；本次生成备注在「备课」页填写。';
     drawHistory(data.profile_history||[]);
     renderStates(data);$('edit-profile').disabled=busy;$('edit-student').disabled=busy;
   }

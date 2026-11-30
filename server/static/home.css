@@ -36,7 +36,11 @@
 .card-link:hover { text-decoration: underline; }
 
 /* ---- 备课流程 ---- */
-.flow { display: grid; grid-template-columns: 5fr 2.6fr 3fr 1.8fr; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.flow { display: grid; grid-template-columns: 4.6fr 3.6fr 3fr; gap: 14px; margin: 0; padding: 0; list-style: none; }
+/* 准备 done: one quiet line, and the other phases get the room. */
+.flow:has(.phase.is-folded) { grid-template-columns: 1.6fr 4fr 3.2fr; }
+.flow-step.is-summary { cursor: default; }
+.flow-step.is-summary:hover { border-color: var(--line); transform: none; }
 .phase { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 30px auto; gap: 8px 10px; align-content: start; align-items: center; }
 .phase-mark { display: grid; place-items: center; inline-size: 30px; block-size: 30px; border: 2px solid var(--line-2); border-radius: 50%; font-size: var(--fs-13); font-weight: 700; color: var(--muted); }
 .phase-mark .icon { inline-size: 15px; block-size: 15px; }

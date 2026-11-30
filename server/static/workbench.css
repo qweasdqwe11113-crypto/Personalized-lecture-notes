@@ -95,14 +95,27 @@
 #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr) var(--panel-w); }
 #page-workbench > .handoff { grid-column: 3; grid-row: 1; }
 
-/* ---- Before a lecture: the setup in the middle ---- */
-#page-workbench:has(#empty:not([hidden])) .doc { background: var(--bg); }
-#page-workbench:has(#empty:not([hidden])) .doc-top { display: none; }
-/* Centred in what is there: no scrolling at the usual window size, no gap under a short form. */
-#page-workbench:has(#empty:not([hidden])) .doc-scroll { display: flex; flex-direction: column; }
-#page-workbench:has(#empty:not([hidden])) .doc-scroll > .workspace { flex: none; inline-size: 100%; margin-block: auto; }
-#page-workbench:has(#empty:not([hidden])) .result-column { max-inline-size: 860px; margin: 0 auto; padding: 14px 24px 18px; }
-#page-workbench:has(#empty:not([hidden])) #result-paper { border: 0; background: transparent; box-shadow: none; }
+/* ---- The lesson editor in the middle (course-manager.js sets data-view) ---- */
+#lesson-editor { display: none; }
+#page-workbench[data-view="lesson"] .doc { background: var(--bg); }
+#page-workbench[data-view="lesson"] .doc-top { display: none; }
+#page-workbench[data-view="lesson"] .result-column { max-inline-size: 1000px; margin: 0 auto; padding: 18px 28px 32px; }
+#page-workbench[data-view="lesson"] .result-column > :not(#lesson-editor) { display: none !important; }
+#page-workbench[data-view="lesson"] #lesson-editor { display: grid; gap: 14px; animation: rise-in var(--d-3) var(--ease-out) both; }
+/* Editing the lesson of an open lecture: the review column waits until the lecture is back. */
+#page-workbench[data-view="lesson"]:has(#lesson-editor) { grid-template-columns: var(--pane-w) minmax(0, 1fr); }
+#page-workbench[data-view="lesson"] > .handoff { display: none; }
+.lesson-editor-head { display: flex; align-items: center; gap: 16px; padding: 2px 2px 2px; }
+.lesson-editor-head .zy-logo { --size: 52px; flex: none; }
+.lesson-editor-title { flex: 1; min-inline-size: 0; }
+.lesson-editor-title h2 { margin: 0; font-size: var(--fs-22); font-weight: 750; color: var(--fg-strong); overflow-wrap: anywhere; }
+.lesson-editor-title .helper { margin: 2px 0 0; }
+.lesson-editor-title .helper:empty { display: none; }
+.lesson-editor-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-editor-tools .secondary { display: inline-flex; align-items: center; gap: 6px; }
+.lesson-editor-tools .icon { inline-size: 15px; block-size: 15px; }
+#lesson-editor .need-card { margin: 0; }
+#lesson-editor > .panel { margin: 0; box-shadow: var(--shadow-1); }
 #page-workbench .composer-head { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; min-block-size: 0; margin: 0; padding: 0 2px 12px; background: transparent; text-align: start; }
 #page-workbench .composer-head[hidden] { display: none; }
 .composer-head .zy-logo { --size: 56px; }
@@ -170,14 +183,10 @@
 .outputs-package { align-items: center; margin-block-start: 28px; padding-block-start: 18px; border-block-start: 1px solid var(--line); }
 .outputs-package .secondary { margin: 0; }
 
-/* ---- 生成设置: in the middle before a lecture, a drawer over it afterwards ---- */
+/* ---- 生成设置 (修改设置): a drawer over the lecture ---- */
 #page-workbench #settings-column { display: none; }
-#page-workbench:has(#empty:not([hidden])) #settings-column { display: block; animation: rise-in var(--d-3) var(--ease-out) 120ms both; }
 #page-workbench .drawer-head { display: none; }
 #settings-column .panel.setup { padding: 0; border: 0; background: transparent; box-shadow: none; }
-#page-workbench:not(.settings-open):has(#empty:not([hidden])) #settings-column .panel.setup { padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-2); }
-/* A course with no lesson yet has nothing to set up: the note above says what to do first. */
-#page-workbench[data-no-lesson]:has(#empty:not([hidden])):has(#composer-need:not([hidden])) #settings-column { display: none; }
 #page-workbench.settings-open #settings-column {
   position: fixed; inset: var(--top-h) 0 0 auto; z-index: 40; display: block; inline-size: min(440px, 100%); max-inline-size: none;
   margin: 0; padding: 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface);
@@ -200,24 +209,11 @@
 /* Who and which lesson are named by the choice itself; the long notes stay to one or two lines. */
 #generate-form :is(#student-profile, #task-level) { margin: 4px 0 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--fs-12); line-height: 1.6; }
 #task-level:empty, #student-profile:empty { display: none; }
-@container doc (min-width: 620px) {
-  #page-workbench:not(.settings-open) #generate-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
-  #page-workbench:not(.settings-open) #generate-form > :not(.setup-field) { grid-column: 1 / -1; }
-  #page-workbench:not(.settings-open) #generate-form > .setup-goal { grid-column: 1 / -1; }
-  #page-workbench:not(.settings-open) #generate-form .lesson-setting-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-/* The smallest window the client allows (960×640): the head shrinks to one line so 生成讲义 stays in view. */
+/* The smallest window the client allows (960×640): the editor's head shrinks to one line. */
 @media (max-height: 700px) {
-  #page-workbench:has(#empty:not([hidden])) .result-column { padding-block: 4px 8px; }
-  #page-workbench .composer-head { gap: 12px; padding-block-end: 8px; }
-  .composer-head .zy-logo { --size: 36px; }
-  #page-workbench .composer-head p, .composer-head .mini-steps { display: none; }
-  #page-workbench .composer-head h2 { margin: 0; font-size: var(--fs-18); }
-  #page-workbench:not(.settings-open):has(#empty:not([hidden])) #settings-column .panel.setup { padding: 10px 16px; }
-  #page-workbench:not(.settings-open) #generate-form { gap: 8px 14px; }
-  #page-workbench:not(.settings-open) #generate-form .lesson-setting-link { min-height: 40px; padding-block: 2px; }
-  #page-workbench:not(.settings-open) #generate-form #student-profile { -webkit-line-clamp: 1; line-clamp: 1; }
+  #page-workbench[data-view="lesson"] .result-column { padding-block: 8px 16px; }
+  .lesson-editor-head .zy-logo { --size: 36px; }
+  .lesson-editor-title h2 { font-size: var(--fs-18); }
 }
 
 /* ---- 交给学生前 ---- */
@@ -274,9 +270,10 @@
   #page-workbench:not([hidden]), #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   #page-workbench > .doc { grid-column: 1; }
   #page-workbench .pane-toggle { display: inline-grid; }
-  #page-workbench:has(#empty:not([hidden])) .doc-top { display: block; }
-  #page-workbench:has(#empty:not([hidden])) .doc-bar > :not(.pane-toggle) { display: none; }
-  #page-workbench:has(#empty:not([hidden])) .doc-bar { min-block-size: 46px; background: var(--bg); border: 0; padding-inline-start: 12px; }
+  #page-workbench[data-view="lesson"]:has(#lesson-editor) { grid-template-columns: minmax(0, 1fr); }
+  #page-workbench[data-view="lesson"] .doc-top { display: block; }
+  #page-workbench[data-view="lesson"] :is(.doc-bar > :not(.pane-toggle), .settings-strip) { display: none; }
+  #page-workbench[data-view="lesson"] .doc-bar { min-block-size: 46px; background: var(--bg); border: 0; padding-inline-start: 12px; }
   #page-workbench > .list-pane { display: none; position: absolute; inset: 0 auto 0 0; z-index: 35; inline-size: min(290px, 100%); box-shadow: var(--shadow-3); }
   .pane-open #page-workbench > .list-pane { display: flex; animation: pane-in var(--d-2) var(--ease-out); }
   .pane-open #page-workbench > .pane-scrim { display: block; position: absolute; inset: 0; z-index: 34; padding: 0; border: 0; background: var(--scrim); cursor: default; }
@@ -300,7 +297,7 @@
 }
 
 @media (max-width: 760px) {
-  #page-workbench:has(#empty:not([hidden])) .result-column { padding: 14px 12px 20px; }
+  #page-workbench[data-view="lesson"] .result-column { padding: 14px 12px 20px; }
   .composer-head .zy-logo { --size: 48px; }
   .composer-head .mini-steps { display: none; }
   #page-workbench .progress-line { padding-inline: 18px; }
@@ -316,7 +313,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   #page-workbench.settings-open #settings-column, #page-workbench.handoff-open > .handoff, .need-card, .pane-open #page-workbench > .list-pane { animation: none; }
-  #page-workbench:has(#empty:not([hidden])) #settings-column { animation: none; }
+  #page-workbench[data-view="lesson"] #lesson-editor { animation: none; }
   .pane-item { transition: none; }
 }
 

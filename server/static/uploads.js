@@ -165,7 +165,7 @@
       const keys = Object.keys(attachCatalog), keep = $('attach-dialog-topic').value;
       $('attach-dialog-topic').replaceChildren(...keys.map(k => { const o = el('option', attachCatalog[k].title || '未命名备课'); o.value = k; return o; }));
       if (keys.includes(keep)) $('attach-dialog-topic').value = keep;
-      if (!keys.length) $('attach-dialog-status').textContent = '本课程还没有自己的备课。请先在「课程 → 备课」新建备课，或复制示例。';
+      if (!keys.length) $('attach-dialog-status').textContent = '本课程还没有自己的备课。请先在「备课」页新建备课，或复制示例。';
       drawAttachPoints();
     } catch (e) { $('attach-dialog-status').textContent = e.message; }
   }

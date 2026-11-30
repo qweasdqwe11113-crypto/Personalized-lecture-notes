@@ -81,6 +81,7 @@
   /* Type. Chinese uses the system font: bundling one would add 10 MB or more. */
   --font-sans: Inter, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-serif: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;   /* 讲义正文「宋体」 */
   --fs-12: 12px;  /* notes, times */
   --fs-13: 13px;  /* secondary text, buttons */
   --fs-14: 14px;  /* body, forms */
@@ -165,6 +166,10 @@
   --shadow-2: 0 1px 2px rgb(0 0 0 / .3), 0 8px 22px rgb(0 0 0 / .35);
   --shadow-3: 0 6px 16px rgb(0 0 0 / .4), 0 22px 52px rgb(0 0 0 / .5);
 }
+
+/* 设置 → 外观 → 文字大小: the type scale one or two steps up; spacing stays as it is. */
+:root[data-text="large"] { --fs-12: 13px; --fs-13: 14px; --fs-14: 15px; --fs-16: 17px; --fs-18: 19px; --fs-22: 23px; --fs-28: 27px; }
+:root[data-text="larger"] { --fs-12: 14px; --fs-13: 15px; --fs-14: 16px; --fs-16: 18px; --fs-18: 20px; --fs-22: 24px; --fs-28: 28px; }
 
 /* The preset colours. Each one is a single value; the ramp above follows. */
 :root[data-accent="blue"] { --base: #2563c4; }

@@ -124,6 +124,8 @@
     drawerReturn = null;
   }
   edit.onclick = () => drawerOpen() ? closeDrawer() : openDrawer(edit);
+  // 编辑备课: the open lecture's lesson in the editor; 回到讲义 or the back button returns here.
+  $('edit-lesson').onclick = () => { location.hash = 'lesson/' + ($('topic').value || 'new'); };
   $('close-settings').onclick = () => closeDrawer();
   $('generate-form').addEventListener('submit', () => closeDrawer(false));
 
