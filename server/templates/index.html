@@ -678,7 +678,7 @@
  <div class="dialog-body">
   <section id="ppt-design" class="ppt-design" hidden aria-labelledby="ppt-design-title">
    <h3 id="ppt-design-title">按课堂设计排版的课件</h3>
-   <p class="helper">程序按这节课的课堂设计直接排版：例题、顺序和符号与学生学案、教师用书相同，公式是可编辑的文字，讲法、答案和学情写在演讲者备注里。不调用模型，换模板后重新下载即可。课件和讲义一样，上课前请老师核对。</p>
+   <p class="helper">程序按这节课的课堂设计直接排版：例题、顺序和符号与学生学案、教师用书相同，公式是可编辑的文字，讲法、答案和学情写在演讲者备注里。下面可以按段调整顺序、删页、改文字、压页数，或者写意见让模型改；改过的地方会标出「与学案不同」，学案和教师用书不变。课件和讲义一样，上课前请老师核对。</p>
    <div class="ppt-design-actions"><label for="ppt-design-template">模板</label><select id="ppt-design-template"></select><a id="ppt-design-download" class="primary" href="#">下载可编辑 PPTX</a><button id="ppt-design-model" type="button" class="secondary">改用模型改编</button></div>
    <p id="ppt-design-status" class="helper" role="status" aria-live="polite"></p>
    <ol id="ppt-design-outline" class="ppt-design-outline"></ol>
@@ -689,6 +689,7 @@
    <div class="ppt-actions"><button id="ppt-submit" type="submit" class="primary">生成授课 PPT</button><a id="ppt-download" class="secondary" hidden>下载可编辑 PPTX</a><button id="ppt-trace" type="button" class="secondary" hidden>查看记录 / 重试</button></div>
   </form>
   <p id="ppt-status" class="current-summary" role="status" aria-live="polite"></p>
+  <section id="ppt-editor" class="ppt-editor" hidden aria-label="在线修改课件"></section>
   <details><summary>这份讲义的课件记录</summary><div id="ppt-history" class="ppt-history"></div></details>
   <div id="ppt-workspace" class="ppt-workspace">
    <div id="ppt-preview"></div>
@@ -709,7 +710,7 @@
   </div>
  </div>
 </dialog>
-<link rel="stylesheet" href="/static/presentations.css"><script defer src="/static/presentations.js"></script>
+<link rel="stylesheet" href="/static/presentations.css"><script defer src="/static/slide-editor.js"></script><script defer src="/static/presentations.js"></script>
 <dialog id="package-dialog" class="package-dialog" aria-labelledby="package-title">
  <div class="editor-top"><div class="editor-heading"><div><h2 id="package-title">导出授课包</h2><p id="package-source" class="helper"></p></div><button id="close-package" type="button" class="secondary">关闭</button></div></div>
  <div class="dialog-body">

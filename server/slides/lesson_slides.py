@@ -11,6 +11,9 @@ a page is composed from what the segment teaches, on the template's own frame:
   with the problem kept in a strip above it (continued on another page only when long);
 - summary and homework; a figure that does not fit beside its text gets a page of its own.
 
+A teacher can ask for fewer pages (deck_edits keeps the number they aim for). fit() then plans the deck again
+with more of it said than shown, one step at a time, until it is short enough: DENSER names the steps.
+
 Text is set as large as the page allows, never below lesson_layout.SMALLEST (18 pt on a standard slide)
 unless a single problem or step would not fit even then, and a short page sits near the optical centre.
 Students see no source markers, AI notices or category labels. Teaching notes and questions with
@@ -33,6 +36,10 @@ SIZES = dict(cover=(30, 28, 26, 24), points=(36, 32, 30, 28, 26, 24), problems=(
 SMALLER = (22, 20)    # only for one problem, step or note that does not fit on a page even at the smallest size
 BESIDE = 28           # text next to a figure is not set smaller than this; otherwise the figure gets its own page
 PER_PAGE = 4          # practice problems on one page at most
+# What a shorter deck leaves to the teacher's voice, in the order fit() tries it; each step keeps the ones before.
+DENSER = ('例题不单独放题目页：解答页顶部的题干条就是题目',
+          '前测和练习不放答案页：答案在演讲者备注里，讲评时说出或写在黑板上',
+          '学案填空不放答案页：答案在演讲者备注里')
 _VERB = re.compile(r'^(?:屏幕上?)?(?:展示|显示|呈现|播放|出示|投影|放映|给出)[：:]?\s*')
 
 
@@ -104,8 +111,8 @@ def _composed(values, need, room, sizes, spec, g):
 
 
 class _Deck:
-    def __init__(self, design, frame=L.DEFAULT):
-        self.design, self.g = design, frame
+    def __init__(self, design, frame=L.DEFAULT, dense=0):
+        self.design, self.g, self.dense = design, frame, dense
         self.names = D.labels(design)
         self.bank = {item['id']: item for item in design['items']}
         self.slides, self.pages = [], {}
@@ -289,8 +296,8 @@ class _Deck:
             blanks = take(self.bullets(segment, title, [self.notes_of(note, False) for note in notes], ask,
                                        figure=offer[0] if offer else None))
             for page in blanks:
-                page.update(fill='blank', key=key)
-            answers = self.filled(segment, title + '（填空答案）', blanks, key)
+                page.update(fill='blank', key=key, answered=self.dense < 3)
+            answers = self.filled(segment, title + '（填空答案）', blanks, key) if self.dense < 3 else []
             for page in answers:
                 page['fill'] = 'answers'
             made += blanks + answers
@@ -304,14 +311,21 @@ class _Deck:
         examples = [item for item in items if item['role'] == 'example']
         others = [item for item in items if item['role'] != 'example']
         for item in examples:
-            made += take(self.problems(segment, [item], f'{self.names[item["id"]]} {item["title"]}', ask, labelled=False,
+            posed = take(self.problems(segment, [item], f'{self.names[item["id"]]} {item["title"]}', ask, labelled=False,
                                        figure=offer[0] if offer else None))
+            solved = self.solution(segment, item)
+            if self.dense >= 1 and solved[0].get('strip') and not any(page.get('figure') for page in posed):
+                # The strip above the solution is the problem; the question to the class stays in the notes.
+                for page in posed:
+                    del self.slides[self.position(page)]
+                posed = []
             ask = ''
-            made += self.solution(segment, item)
+            made += posed + solved
         if others:
             heading = title if kind != 'practice' or '练' in title else f'{HEADINGS[kind]}：{title}'
             made += take(self.problems(segment, others, heading, ask, figure=offer[0] if offer else None))
-            made += self.answers(segment, others, f'{heading} · 答案')
+            if self.dense < 2:
+                made += self.answers(segment, others, f'{heading} · 答案')
         rest = figures[1:] if figures and not offer else figures
         for number, spec in enumerate(rest):
             page = dict(layout='figure', segment=segment['id'], heading=HEADINGS[kind],
@@ -367,7 +381,7 @@ def _page_notes(deck, page):
     if page.get('fill') == 'answers':
         lines.append('这一页是学案填空的答案。')
     elif page.get('fill') == 'blank':
-        lines.append('学生在学案上填空；下一页给出答案：')
+        lines.append('学生在学案上填空；下一页给出答案：' if page.get('answered', True) else '学生在学案上填空；讲评时说出答案：')
         lines += ['· ' + mathtext.plain(point['text'], point['answers']) for point in page['key']]
     if page['layout'] == 'homework':
         for _, entries in page['groups']:
@@ -378,13 +392,14 @@ def _page_notes(deck, page):
     return lines
 
 
-def plan(design, label='', lines=(), frame=L.DEFAULT):
+def plan(design, label='', lines=(), frame=L.DEFAULT, dense=0):
     """The deck as data: pages with their content and font size, the speaker notes, and the pages of each segment.
 
     label: the footer text (the lesson title by default); lines: short facts printed on the cover; frame: the
     template's frame (lesson_layout.frame_for). Pages are cut to fit it, so a deck is drawn on the template it was
-    planned for."""
-    deck = _Deck(design, frame)
+    planned for. dense: how many of the DENSER steps to take. A segment marked hidden keeps its pages in the file,
+    skipped in the slide show."""
+    deck = _Deck(design, frame, dense)
     goals = [deck.shown(o['text']) for o in design['objectives']]
     facts = [deck.shown(line) for line in lines] + ['本课重点：' + '；'.join(deck.shown(t) for t in design['focus']['key_points'])]
     size, line_size, plain = L.cover_sizes(deck.shown(design['title']), facts, goals, SIZES['cover'] + SMALLER, frame)
@@ -415,27 +430,48 @@ def plan(design, label='', lines=(), frame=L.DEFAULT):
                                           + ([''] + own if own else []))
             for page in made:
                 page['progress'] = [len(design['segments']), index]
+                page['hidden'] = bool(segment.get('hidden'))
     if not homework_placed:
         made = deck.homework(None)
         for page in made:
             page.update(heading='课后作业', progress=[len(design['segments']), len(design['segments'])],
-                        notes='\n'.join(['课后作业（布置时说明必做和选做）', ''] + _page_notes(deck, page)))
+                        notes='\n'.join(['课后作业（布置时说明必做和选做）', ''] + _page_notes(deck, page)),
+                        hidden=bool(design.get('homework_hidden')))
         if made:
             deck.pages['homework'] = [len(deck.slides)] * 2
-    visible = len(deck.slides)
+    visible = sum(not page.get('hidden') for page in deck.slides)
     for page in deck.slides:
         page.setdefault('notes', '')
         page.setdefault('progress', [len(design['segments']), -1])
     return dict(version=VERSION, title=deck.shown(design['title']), label=deck.shown(label or design['title']),
-                slides=deck.slides, pages=deck.pages, visible=visible, frame=frame.key)
+                slides=deck.slides, pages=deck.pages, visible=visible, frame=frame.key, dense=dense)
+
+
+def fit(design, target=None, label='', lines=(), frame=L.DEFAULT, measure=False):
+    """The deck planned with as few of the DENSER steps as bring it to target pages shown or fewer (all of them
+    when nothing does; none without a target). deck['fit'] = dict(target, dense, steps taken, most: the pages with
+    no step, fewest: with all of them, only when measure or when it was planned anyway)."""
+    decks = [plan(design, label, lines, frame, 0)]
+    while target is not None and decks[-1]['visible'] > target and len(decks) <= len(DENSER):
+        decks.append(plan(design, label, lines, frame, len(decks)))
+    chosen = decks[-1]
+    if measure and len(decks) <= len(DENSER):
+        decks.append(plan(design, label, lines, frame, len(DENSER)))
+    fewest = decks[-1]['visible'] if decks[-1]['dense'] == len(DENSER) else None
+    chosen['fit'] = dict(target=target, dense=chosen['dense'], steps=list(DENSER[:chosen['dense']]),
+                         most=decks[0]['visible'], fewest=fewest)
+    return chosen
 
 
 def page_range(deck, segment_id):
-    """「第 3—4 页」 / 「第 5 页」 for the run sheet, or '' when the segment has no slide."""
+    """「第 3—4 页」 / 「第 5 页」 for the run sheet, or '' when the segment has no slide; a segment the slide show
+    skips says so."""
     pages = deck['pages'].get(segment_id)
     if not pages:
         return ''
-    return f'第 {pages[0]} 页' if pages[0] == pages[1] else f'第 {pages[0]}—{pages[1]} 页'
+    text = f'第 {pages[0]} 页' if pages[0] == pages[1] else f'第 {pages[0]}—{pages[1]} 页'
+    hidden = all(page.get('hidden') for page in deck['slides'][pages[0] - 1:pages[1]])
+    return text + ('（放映时跳过）' if hidden else '')
 
 
 def outline(deck):

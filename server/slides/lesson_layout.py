@@ -736,4 +736,5 @@ def draw(slide, th, page, progress, label, index, total, skin=None, g=DEFAULT):
         PAGES[page['layout']](slide, th, page, g)
     if page.get('question') and page['layout'] in ('points', 'problems', 'figure'):
         question(slide, th, page['question'], g)
-    footer(slide, th, label, 0 if page.get('hidden') else index, total, g)
+    # A page the slide show skips keeps its number, as PowerPoint numbers it; the teacher's book says it is skipped.
+    footer(slide, th, label, index, total, g)

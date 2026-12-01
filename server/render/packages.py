@@ -99,8 +99,14 @@ def collect(db, lecture_id, number, quiz_id=None, presentation_id=None, slides_t
             raise ReviewError('该课件不是由这份讲义生成的，请重新选择。')
         deck = dict(run=run, slides=slides, pptx=payload)
     elif slides_template is not None:
-        plan, template, payload = lesson_pptx(lecture, slides_template)
-        deck = dict(design=True, plan=plan, template=template, pptx=payload)
+        from slides import deck_edits
+        from slides.slide_editor import latest_edits
+        with db() as conn:
+            edits = latest_edits(conn, lecture_id)
+        plan, template, payload = lesson_pptx(lecture, slides_template, edits)
+        # What the teacher changed in the deck online is not in the handout: the book says where they differ.
+        changes = deck_edits.changes(lecture['context']['lesson_design'], edits) if edits else None
+        deck = dict(design=True, plan=plan, template=template, pptx=payload, changes=changes)
     report = lecture['citation_check'].get('quality_report') if number == 0 else version.get('quality_report')
     origin = '生成时留存' if number == 0 else '修订保存时留存'
     if not report:
@@ -283,9 +289,24 @@ def handbook_markdown(parts):
 
 def deck_label(deck, revision=0):
     """A deck built from the lesson design: how many pages, on which template. The design is the one the
-    lecture was written from, so wording changed in a revision is not on the slides."""
+    lecture was written from, so wording changed in a revision is not on the slides; what the teacher changed in
+    the deck online is not in the handout."""
     label = f"{deck['plan']['visible']} 页 · {deck['template']['name']}（各环节用到的页码见课堂流程表）"
-    return label + ('；修订稿改动的文字不在课件里，请对照修改' if revision else '')
+    label += '；修订稿改动的文字不在课件里，请对照修改' if revision else ''
+    return label + edited_note(deck.get('changes'))
+
+
+def edited_note(changes):
+    """「；课件在线改过，与学案不同：……」, or '' when the deck is as the design made it."""
+    if not changes:
+        return ''
+    titles = changes['titles']
+    parts = [f"「{titles[identity]}」{'、'.join(what)}" for identity, what in changes['segments'].items() if identity in titles]
+    parts += [f"删掉了「{titles[identity]}」" for identity in changes['removed']]
+    parts += [f"「{titles[identity]}」放映时跳过" for identity in changes['hidden'] if identity in titles]
+    if changes['moved']:
+        parts.append('环节顺序有调整')
+    return ('；课件在线改过，与学案不同：' + '；'.join(parts)) if parts else ''
 
 
 def slide_pages(parts):
@@ -552,6 +573,7 @@ def package_options(db, lecture_id):
         decks = conn.execute('''SELECT r.id AS run_id,r.created_at,r.context->'ppt_export'->>'base_revision' AS base_revision,
             r.context->'ppt_export'->>'slide_count' AS slide_count,r.context->'ppt_export'->>'template_name' AS template_name
             FROM generation_runs r WHERE r.status='succeeded' AND r.context->'ppt_export'->>'lecture_id'=%s
+            AND NOT (r.context ? 'slide_feedback')
             AND (NOT (r.context ? 'ppt_slide_edit') OR r.response_metadata->>'edit_state'='accepted')
             ORDER BY r.id DESC LIMIT 30''', (str(lecture_id),)).fetchall()
     designed_lecture = bool(lecture['context'].get('lesson_design'))

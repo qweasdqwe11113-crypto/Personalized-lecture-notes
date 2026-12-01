@@ -146,7 +146,7 @@ def build_lesson_pptx(deck, template_id):
         slide.name = plain(page['title'])
         if page.get('hidden'):
             slide._element.set('show', '0')
-        lesson_layout.draw(slide, theme, page, page['progress'], plain(deck['label']), index, deck['visible'],
+        lesson_layout.draw(slide, theme, page, page['progress'], plain(deck['label']), index, len(pages),
                            skin=skin, g=frame)
         scale_shapes(slide, unit)
         slide.notes_slide.notes_text_frame.text = plain(page['notes'])

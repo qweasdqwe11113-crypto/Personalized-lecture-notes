@@ -47,10 +47,10 @@ def parts(deck):
     return deck['beats'] if 'beats' in deck else deck['slides']
 
 
-def build_pptx(deck, source, context):
+def build_pptx(deck, source, context, edits=None):
     version = source.get('export_version', 'pptx-v1')
     if version == lesson_beats.VERSION:
-        return lesson_beats.build(deck, source, context)[1]
+        return lesson_beats.build(deck, source, context, edits)[1]
     if version == 'pptx-v1':
         return build_legacy_pptx(deck, source, context)
     if version == EXPORT_VERSION:
@@ -346,6 +346,9 @@ def refine_presentation(run_id, deck, payload, context, prepared, call_model, on
 
 
 def execute_presentation(db, call_model, job_id, run_id, context, prepared):
+    if context.get('slide_feedback'):
+        from slides.slide_editor import execute_feedback
+        return execute_feedback(db, call_model, job_id, run_id, context, prepared)
     start = time.monotonic()
     def attempted():
         with db() as conn:
@@ -397,7 +400,7 @@ def completed_presentation(db, run_id):
     """A downloadable deck: succeeded, intact input, and any slide edit explicitly accepted."""
     with db() as conn:
         run = run_detail(conn, run_id)
-    if not run or not run['context'].get('ppt_export'):
+    if not run or not run['context'].get('ppt_export') or run['context'].get('slide_feedback'):
         raise ReviewError('课件记录不存在。', 404)
     if run['status'] != 'succeeded' or not run['integrity_valid']:
         raise ReviewError('课件尚未成功生成或输入校验不一致。', 409)
@@ -406,13 +409,22 @@ def completed_presentation(db, run_id):
     return run, parse_deck(run['content'], run['context'])
 
 
+def edits_of(db, run):
+    """The teacher's latest edits of a v4 record (slides.slide_editor), or None."""
+    from slides.slide_editor import latest_edits
+    if not is_beats(run['context']):
+        return None
+    with db() as conn:
+        return latest_edits(conn, run['context']['ppt_export']['lecture_id'], run['id'])
+
+
 def presentation_pptx(db, run_id):
     """The same bytes the download route returns, for bundling into a lesson package."""
     run, deck = completed_presentation(db, run_id)
     source = run['context']['ppt_export']
     if is_beats(run['context']):
         # The pages as planned on the record's template: the package counts and lists them.
-        planned, payload = lesson_beats.build(deck, {**source, 'run_id': run_id}, run['context'])
+        planned, payload = lesson_beats.build(deck, {**source, 'run_id': run_id}, run['context'], edits_of(db, run))
         return run, planned, payload
     return run, deck, build_pptx(deck, {**source, 'run_id': run_id}, run['context'])
 
@@ -424,26 +436,30 @@ def page_svgs(data, template_id, prefix):
     return deck_svgs(data, lambda name: f'/api/presentation-templates/{template_id}/media/{name}', prefix)
 
 
-def lesson_deck(lecture, template=None):
+def lesson_deck(lecture, template=None, edits=None):
     """Slides of a lecture written from a lesson design, planned from the saved design on a template's frame
-    (the default template's when none is given). No model call."""
-    from slides import lesson_layout, lesson_slides
+    (the default template's when none is given), with the teacher's edits (slides.deck_edits) when there are
+    any. No model call."""
+    from slides import deck_edits, lesson_layout, lesson_slides
     design = lecture['context'].get('lesson_design')
     if not design:
         raise ReviewError('这份讲义不是按课堂设计生成的，没有可直接排版的课件；可以用「生成授课 PPT」让模型改编。', 409)
     topic = lecture['context'].get('topic') or {}
     course = ' · '.join(filter(None, [topic.get('stage'), topic.get('course'), topic.get('chapter')]))
     frame = lesson_layout.frame_for(template or template_record(DEFAULT_TEMPLATE))
-    return lesson_slides.plan(design, label=design['title'], lines=[course] if course else [], frame=frame)
+    if edits:
+        design = deck_edits.apply(design, edits, keep_names=True)
+    return lesson_slides.fit(design, (edits or {}).get('pages'), label=design['title'], lines=[course] if course else [],
+                             frame=frame)
 
 
-def lesson_pptx(lecture, template_id):
+def lesson_pptx(lecture, template_id, edits=None):
     """(deck, template, bytes) of the design-built slides on a template; the template id is checked here."""
     try:
         template = template_record(template_id)
     except ValueError as exc:
         raise ReviewError(str(exc)) from exc
-    deck = lesson_deck(lecture, template)
+    deck = lesson_deck(lecture, template, edits)
     try:
         payload = build_lesson_pptx(deck, template['id'])
     except ValueError as exc:
@@ -526,6 +542,11 @@ def register_presentations(app, db, queue):
             conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
             return lecture_row(conn, lecture_id)
 
+    def design_edits(lecture_id):
+        from slides.slide_editor import latest_edits
+        with db() as conn:
+            return latest_edits(conn, lecture_id)
+
     @app.get('/api/lectures/<int:lecture_id>/lesson-slides')
     def lesson_slides_outline(lecture_id):
         from slides import lesson_slides
@@ -536,7 +557,7 @@ def register_presentations(app, db, queue):
             raise ReviewError(str(exc)) from exc
         if not template['semantic']:
             raise ReviewError('课件模板不可用，请换一个模板。')
-        deck = lesson_deck(designed_lecture(lecture_id), template)
+        deck = lesson_deck(designed_lecture(lecture_id), template, design_edits(lecture_id))
         pages = lesson_slides.outline(deck)
         # The preview is read back from the file the download returns.
         for page, svg in zip(pages, page_svgs(build_lesson_pptx(deck, template['id']), template['id'], 'd')):
@@ -547,7 +568,8 @@ def register_presentations(app, db, queue):
     @app.get('/api/lectures/<int:lecture_id>/lesson-slides/download')
     def lesson_slides_download(lecture_id):
         from urllib.parse import quote
-        _, _, payload = lesson_pptx(designed_lecture(lecture_id), request.args.get('template', DEFAULT_TEMPLATE))
+        _, _, payload = lesson_pptx(designed_lecture(lecture_id), request.args.get('template', DEFAULT_TEMPLATE),
+                                    design_edits(lecture_id))
         response = Response(payload, mimetype=MIME)
         response.headers['Content-Disposition'] = (
             f"attachment; filename=lecture-{lecture_id}-slides.pptx; filename*=UTF-8''{quote(f'授课课件-讲义{lecture_id}.pptx')}")
@@ -559,7 +581,7 @@ def register_presentations(app, db, queue):
             lecture_row(conn, lecture_id)
             rows = conn.execute('''SELECT j.id,j.status,j.run_id,r.context->'ppt_export' AS source,
                 r.created_at,r.error_message FROM generation_jobs j JOIN generation_runs r ON r.id=j.run_id
-                WHERE r.context->'ppt_export'->>'lecture_id'=%s
+                WHERE r.context->'ppt_export'->>'lecture_id'=%s AND NOT (r.context ? 'slide_feedback')
                 AND (NOT (r.context ? 'ppt_slide_edit') OR r.response_metadata->>'edit_state'='accepted')
                 ORDER BY r.id DESC LIMIT 30''',
                 (str(lecture_id),)).fetchall()
@@ -643,6 +665,8 @@ def register_presentations(app, db, queue):
 
     global _aesthetic_reviews
     _aesthetic_reviews = register_aesthetics(app, completed, build_pptx, data_dir())
+    from slides.slide_editor import register_slide_editor
+    register_slide_editor(app, db, queue)
 
     @app.get('/api/presentations/<int:run_id>')
     def presentation_detail(run_id):
@@ -654,7 +678,7 @@ def register_presentations(app, db, queue):
             # What each page shows on the record's template, planned by the same code as the download.
             from slides import lesson_slides
             source = run['context']['ppt_export']
-            planned, data = lesson_beats.build(deck, source, run['context'])
+            planned, data = lesson_beats.build(deck, source, run['context'], edits_of(db, run))
             pages = lesson_slides.outline(planned)
             for page, svg in zip(pages, page_svgs(data, source['template_id'], 'b')):
                 page['svg'] = svg
@@ -667,7 +691,7 @@ def register_presentations(app, db, queue):
     def download_presentation(run_id):
         run, deck = completed(run_id)
         source = run['context']['ppt_export']
-        payload = build_pptx(deck, {**source, 'run_id': run_id}, run['context'])
+        payload = build_pptx(deck, {**source, 'run_id': run_id}, run['context'], edits_of(db, run))
         response = Response(payload, mimetype=MIME)
         response.headers['Content-Disposition'] = (
             f'attachment; filename=lecture-{source["lecture_id"]}-R{source["base_revision"]}-ppt-{run_id}.pptx')

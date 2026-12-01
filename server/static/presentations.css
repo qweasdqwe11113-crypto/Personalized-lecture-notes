@@ -160,3 +160,55 @@
   --ppt-line:#DAD7D0;
   --ppt-muted:#565656;
 }
+/* Online editing of a deck (slide-editor.js): one row per segment with its pages and tools. */
+.ppt-editor { margin:8px 0 18px; }
+.ppt-editor[hidden],.ppt-editor [hidden] { display:none; }
+.ppt-editor-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 14px; border:1px solid #d9e2ef; border-radius:var(--r-2); background:#f7f9fd; }
+.ppt-editor-target { display:flex; align-items:center; gap:8px; font-weight:600; }
+.ppt-editor-target select { width:auto; min-width:190px; }
+.ppt-editor-fit { flex:1 1 260px; }
+.ppt-editor-steps-taken { flex-basis:100%; margin:0; }
+.ppt-editor-history { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0; }
+.ppt-editor-history select { width:auto; max-width:min(560px,100%); }
+.ppt-editor-whole { display:flex; gap:10px; align-items:flex-start; margin:10px 0; }
+.ppt-editor-whole textarea { flex:1; min-height:52px; resize:vertical; font:inherit; font-size:var(--fs-13); line-height:1.6; box-sizing:border-box; }
+.ppt-editor-whole button { flex:0 0 auto; }
+.ppt-editor-status { min-height:1.5em; margin:6px 0; }
+.ppt-editor-candidate { border:1px solid #c0c7f5; background:#f6f6ff; border-radius:var(--r-2); padding:14px; margin:10px 0; }
+.ppt-editor-candidate h4 { margin:0 0 6px; color:#2d2a8c; font-size:var(--fs-14); }
+.ppt-editor-compare-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
+.ppt-editor-compare-row h4 { font-size:var(--fs-13); color:#4b5a6e; }
+.ppt-editor-decisions { display:flex; gap:10px; flex-wrap:wrap; }
+.ppt-editor-segments { list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; }
+.ppt-editor-segment { border:1px solid #d9e2ef; border-radius:var(--r-2); padding:10px 12px; background:#fff; }
+.ppt-editor-segment.is-hidden { background:#f6f7f9; }
+.ppt-editor-segment.is-editing { border-color:#9fb4dd; box-shadow:0 0 0 2px #e3eafb; }
+.ppt-editor-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.ppt-editor-head strong { color:#143f88; overflow-wrap:anywhere; }
+.ppt-editor-kind { color:#708198; font-size:var(--fs-12); }
+.ppt-editor-badge { font-size:var(--fs-12); padding:2px 7px; border-radius:var(--r-1); background:#eef1f5; color:#4b5a6e; }
+.ppt-editor-badge.is-changed { background:#fff1dc; color:#8a4b00; }
+.ppt-editor-tools { margin-left:auto; display:flex; flex-wrap:wrap; gap:6px; }
+.ppt-editor-tools button,.ppt-editor-history button,.ppt-editor-removed button { font-size:var(--fs-12); padding:5px 10px; }
+.ppt-editor-pages { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:8px; margin-top:8px; }
+.ppt-editor-page { margin:0; }
+.ppt-editor-page.is-hidden .ppt-svg { opacity:.45; }
+.ppt-editor-page figcaption { color:#708198; font-size:var(--fs-12); }
+.ppt-editor-changed { margin:6px 0 0; color:#8a4b00; }
+.ppt-editor-form { margin-top:10px; padding:12px; border-top:1px dashed #d9e2ef; display:flex; flex-direction:column; gap:8px; }
+.ppt-editor-field { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-13); font-weight:600; }
+.ppt-editor-field input,.ppt-editor-field textarea,.ppt-editor-field select { font:inherit; font-weight:400; font-size:var(--fs-13); box-sizing:border-box; width:100%; }
+.ppt-editor-field textarea { resize:vertical; line-height:1.6; }
+.ppt-editor-item { border:1px solid #e1e7f0; border-radius:var(--r-2); padding:10px; display:flex; flex-direction:column; gap:8px; }
+.ppt-editor-item legend { font-weight:600; color:#143f88; padding:0 4px; }
+.ppt-editor-item > button,.ppt-editor-note > button { align-self:flex-start; font-size:var(--fs-12); padding:4px 10px; }
+.ppt-editor-steps > span { font-size:var(--fs-13); font-weight:600; }
+.ppt-editor-step { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto; gap:6px; margin:4px 0; }
+.ppt-editor-step input { font:inherit; font-size:var(--fs-13); box-sizing:border-box; width:100%; }
+.ppt-editor-step button,.ppt-editor-steps > button { font-size:var(--fs-12); padding:4px 10px; }
+.ppt-editor-note { display:flex; flex-direction:column; gap:6px; padding:8px 0; border-bottom:1px solid #eef1f5; }
+.ppt-editor-actions { display:flex; gap:10px; }
+.ppt-editor-actions .primary { width:auto; }
+.ppt-editor-removed { margin-top:10px; }
+.ppt-editor-removed div { display:flex; align-items:center; gap:10px; margin:6px 0; }
+@media(max-width:700px) { .ppt-editor-compare-row { grid-template-columns:1fr; } .ppt-editor-whole { flex-direction:column; } .ppt-editor-tools { margin-left:0; } }

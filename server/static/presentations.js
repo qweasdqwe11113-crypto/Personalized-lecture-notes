@@ -22,9 +22,8 @@ function clearCandidate() {
   $('ppt-edit-comparison').hidden = true; $('ppt-edit-decisions').hidden = true;
   $('ppt-edit-before').replaceChildren(); $('ppt-edit-after').replaceChildren();
 }
-// A deck written as teaching beats (v4) is edited one beat at a time; an older deck one page at a time.
-const byBeat = () => Boolean(currentDeck?.deck?.beats);
-const partName = number => byBeat() ? `第 ${number} 段` : `第 ${number} 页`;
+// An older deck (before teaching beats) is changed one page at a time by the model; a newer one in slide-editor.js.
+const partName = number => `第 ${number} 页`;
 function selectEditPage(page) {
   $('ppt-edit-page').value = String(page);
   document.querySelectorAll('#ppt-preview .ppt-page').forEach(node => node.classList.toggle('is-edit-target', Number(node.dataset.part) === page));
@@ -61,7 +60,7 @@ function showDesign(lectureId) {
   designFor = lectureId;
   $('ppt-design').hidden = !lectureId; $('ppt-form').hidden = Boolean(lectureId);
   $('ppt-design-model').textContent = '改用模型改编';
-  if(!lectureId) $('ppt-design-outline').replaceChildren();
+  if(!lectureId) { $('ppt-design-outline').replaceChildren(); window.slideEditor?.close(); }
 }
 // A page picture the server read back from the downloaded file. Parsed as SVG, never as HTML; scripts, event
 // handlers and links other than the template's own pictures are dropped before it reaches the page.
@@ -81,37 +80,29 @@ function svgNode(markup, label) {
   node.setAttribute('class', 'ppt-svg'); node.setAttribute('aria-label', label);
   return node;
 }
-function drawOutline(data) {
-  $('ppt-design-outline').replaceChildren(...data.pages.map(page => {
-    const item = el('li', undefined, page.hidden ? 'is-hidden' : '');
-    item.append(el('span', page.hidden ? '最后一页 · 放映时隐藏' : `第 ${page.number} 页 · ${page.heading}`, 'ppt-design-page'));
-    const picture = svgNode(page.svg, `第 ${page.number} 页：${page.title}`);
-    if(picture) item.append(picture);
-    else {
-      item.append(el('strong', page.title));
-      page.body.slice(0, 6).forEach(text => item.append(el('p', text)));
-      if(page.body.length > 6) item.append(el('p', `……另 ${page.body.length - 6} 行`, 'helper'));
-    }
-    if(page.notes) { const notes = el('details'); notes.append(el('summary', '演讲者备注'), el('p', page.notes)); item.append(notes); }
-    return item;
-  }));
+window.slidePicture = svgNode;
+// The deck is laid out on the chosen template's frame and can be edited online (slide-editor.js): what the editor
+// shows is the file the download returns.
+function designState(data) {
+  $('ppt-design-template').value = data.template; designLink();
+  // A version that only restores the original, or only sets a page count, differs from the handout in nothing.
+  const differs = Object.keys(data.changed || {}).length || data.removed?.length || data.moved || data.segments?.some(entry => entry.hidden);
+  $('ppt-design-status').textContent = `放映 ${data.visible} 页。教师用书的课堂流程表标出了每个环节用第几页`
+    + (differs ? '；课件在线改过，改过的地方在教师用书里注明「与学案不同」。' : '。');
 }
 async function loadDesign(lectureId, token) {
   $('ppt-design-status').textContent = '正在按课堂设计排版…';
   const designTemplates = templates.filter(item => item.semantic);
   const chosen = $('ppt-design-template').value;
   $('ppt-design-template').replaceChildren(...designTemplates.map(item => { const option = el('option', item.name); option.value = item.id; return option; }));
-  // Pages are cut to the chosen template's frame, so the outline is asked for that template.
-  const query = designTemplates.some(t => t.id === chosen) ? '?' + new URLSearchParams({template:chosen}) : '';
-  const data = await api(`/api/lectures/${lectureId}/lesson-slides${query}`);
   if(token !== session) return;
-  $('ppt-design-template').value = data.template;
-  designLink(); drawOutline(data);
-  $('ppt-design-status').textContent = `共 ${data.visible} 页。教师用书的课堂流程表标出了每个环节用第几页。`;
+  $('ppt-design-outline').replaceChildren();
+  await window.slideEditor.open(lectureId, null, designTemplates.some(t => t.id === chosen) ? chosen : null, designState);
 }
 $('ppt-design-template').onchange = () => {
   designLink();
-  if(designFor) loadDesign(designFor, session).catch(e => { $('ppt-design-status').textContent = e.message; });
+  if(designFor) window.slideEditor.open(designFor, null, $('ppt-design-template').value, designState)
+    .catch(e => { $('ppt-design-status').textContent = e.message; });
 };
 $('ppt-design-model').onclick = () => {
   $('ppt-form').hidden = !$('ppt-form').hidden;
@@ -123,6 +114,7 @@ function message(text) { $('ppt-status').textContent = text; }
 function syncButton() { openButton.disabled = !lastResult || busy; }
 function resetPreview() {
   $('ppt-preview').replaceChildren(); $('ppt-download').hidden = true; $('ppt-trace').hidden = true;
+  if(!designFor) window.slideEditor?.close();
   editToken++; currentDeck = null; clearCandidate(); editBusy(false); $('ppt-edit-panel').hidden = true;
   $('ppt-edit-instruction').value = '';
 }
@@ -192,51 +184,19 @@ function renderSlide(slide, index, total) {
     item.append(tools, canvas, notes);
     return item;
 }
-// A page of a v4 deck, as the planner cut it for the record's template: the same text the download shows.
-function renderPage(page, total) {
-  const item = el('section', undefined, 'ppt-page');
-  const tools = el('div', undefined, 'ppt-page-tools');
-  tools.append(el('span', `第 ${page.number} 页 · ${page.heading}`));
-  const beat = /^beat-(\d+)$/.exec(page.segment || '');
-  if(beat) {
-    item.dataset.part = beat[1];
-    const choose = el('button', '修改这一段', 'secondary'); choose.type = 'button'; choose.disabled = editWorking;
-    choose.onclick = () => { if(editWorking) return; selectEditPage(Number(beat[1])); $('ppt-edit-instruction').focus(); };
-    tools.append(choose);
-  }
-  const picture = svgNode(page.svg, `第 ${page.number} 页：${page.title}`);
-  if(picture) item.append(tools, picture);
-  else {
-    const canvas = el('div', undefined, 'ppt-canvas ppt-semantic' + (page.layout === 'cover' ? ' ppt-cover' : ''));
-    applyPreviewTheme(canvas);
-    canvas.append(el('h3', page.title));
-    const body = el('div', undefined, 'ppt-body');
-    page.body.forEach(text => body.append(el('p', text)));
-    canvas.append(body, el('p', `${page.number} / ${total}`, 'ppt-footer'));
-    item.append(tools, canvas);
-  }
-  if(page.notes) { const notes = el('details', undefined, 'ppt-notes'); notes.append(el('summary', '演讲者备注'), el('p', page.notes)); item.append(notes); }
-  return item;
-}
 function drawDeck(data, changedPage = null) {
   currentDeck = data; editToken++; clearCandidate(); editBusy(false);
   $('ppt-source').textContent = sourceLabel(data.source);
-  const part = data.pages ? '段' : '页';
-  $('ppt-edit-title').textContent = `只修改这一${part}`;
-  $('ppt-edit-page-label').textContent = data.pages ? '选择教学段' : '选择页面';
-  $('ppt-edit-help').textContent = data.pages ? '仅调整所选的一段，其他段保持不变；改完由程序重新排版。先看修改效果，再决定是否采用。'
-    : '仅调整所选页面。先看修改效果，再决定是否采用。';
-  $('ppt-edit-generate').textContent = `生成这一${part}的修改稿`;
   if(data.pages) {
-    $('ppt-preview').replaceChildren(...data.pages.map(page => renderPage(page, data.pages.length)));
-    $('ppt-edit-panel').hidden = false;
-    $('ppt-edit-version').textContent = data.edit ? `当前课件 · 微调过第 ${data.edit.page} 段` : '当前课件';
-    $('ppt-edit-page').replaceChildren(...data.deck.beats.map((beat, index) => { const option = el('option', `第 ${index+1} 段 · ${beat.title}`); option.value = String(index+1); return option; }));
-    selectEditPage(changedPage || 1); editStatus('选择一段，填写要求后生成修改稿；版面和分页由程序重新排。');
+    // A deck written as teaching beats is edited online like a designed one: segment by segment, laid out again.
+    $('ppt-preview').replaceChildren(); $('ppt-edit-panel').hidden = true;
     $('ppt-download').hidden = false;
     $('ppt-download').href = `/api/presentations/${data.id}/download`;
     $('ppt-trace').hidden = false; $('ppt-trace').onclick = () => openTrace(data.id);
-    message(`${data.deck.title} · ${data.visible} 页（按所选模板排版）。${data.warning}`);
+    message(`${data.deck.title}（按所选模板排版）。${data.warning}`);
+    window.slideEditor.open(data.source.lecture_id, data.id, null, state => {
+      message(`${data.deck.title} · 放映 ${state.visible} 页（按所选模板排版）。${data.warning}`);
+    }).catch(e => message(e.message));
     return;
   }
   if(changedPage && $('ppt-preview').children.length === data.deck.slides.length) {
@@ -264,6 +224,23 @@ async function watchPresentationJob(id) {
     const saved = run.context.ppt_export;
     await loadTemplates(saved.template_id);
     if(token !== session) return;
+    if(run.context.slide_feedback) {
+      // A model's changes to an edited deck: open that deck and show the changes for the teacher to decide.
+      const ask = run.context.slide_feedback;
+      source = {id:ask.lecture_id, revision_number:saved.base_revision || 0};
+      if(ask.run_id) {
+        showDesign(null);
+        const parent = await api('/api/presentations/' + ask.run_id);
+        if(token !== session) return;
+        drawDeck(parent);
+      } else {
+        showDesign(ask.lecture_id);
+        const designTemplates = templates.filter(item => item.semantic);
+        $('ppt-design-template').replaceChildren(...designTemplates.map(item => { const option = el('option', item.name); option.value = item.id; return option; }));
+      }
+      await window.slideEditor.watch(id, ask.lecture_id, ask.run_id, null, ask.run_id ? null : designState);
+      return;
+    }
     source = {id:saved.lecture_id, revision_number:saved.base_revision};
     if(designFor !== saved.lecture_id) showDesign(null);
     else { $('ppt-form').hidden = false; $('ppt-design-model').textContent = '收起模型改编'; }
@@ -334,22 +311,7 @@ $('ppt-form').onsubmit = async e => {
 $('close-ppt').onclick = () => dialog.close();
 dialog.addEventListener('close', () => { session++; editToken++; working = false; editWorking = false; });
 
-// One teaching beat of a v4 deck, before or after an edit.
-function comparisonBeat(beat) {
-  const node = el('div', undefined, 'ppt-comparison-slide');
-  applyPreviewTheme(node);
-  node.append(el('h5', beat.title));
-  const lines = beat.kind === 'example'
-    ? ['题目：' + beat.stem, ...beat.steps.map((step, n) => `${n+1}. ${step.do}` + (step.why ? `（${step.why}）` : '')), '答案：' + beat.answer,
-       ...(beat.check ? ['检验：' + beat.check] : []), ...(beat.mistake ? ['易错：' + beat.mistake] : [])]
-    : beat.kind === 'practice' ? beat.items.map((item, n) => `${n+1}. ${item.stem}　答案：${item.answer}`) : beat.points;
-  lines.forEach(text => node.append(el('p', text)));
-  if(beat.ask) node.append(el('p', '课堂提问：' + beat.ask));
-  if(beat.talk) { const notes = el('details'); notes.append(el('summary', '教师讲稿与来源'), el('p', beat.talk), el('p', beat.sources.join('、'))); node.append(notes); }
-  return node;
-}
 function comparisonSlide(slide) {
-  if(slide.kind && !slide.bullets) return comparisonBeat(slide);
   const node = el('div', undefined, 'ppt-comparison-slide');
   applyPreviewTheme(node);
   node.append(el('h5', slide.title));
@@ -379,14 +341,14 @@ async function watchEditJob(id) {
         if(candidate.state !== 'pending') { editStatus(candidate.state === 'discarded' ? '这次修改已放弃，原课件保持不变。' : '这次修改已采用，可从课件记录打开新版本。'); return; }
         if(candidate.parent_run_id !== baseId) throw new Error('修改稿与当前课件不一致，请重新打开。');
         pendingEdit = candidate;
-        $('ppt-edit-before').replaceChildren(comparisonSlide(candidate.shown?.before || candidate.before));
-        $('ppt-edit-after').replaceChildren(comparisonSlide(candidate.shown?.after || candidate.after));
+        $('ppt-edit-before').replaceChildren(comparisonSlide(candidate.before));
+        $('ppt-edit-after').replaceChildren(comparisonSlide(candidate.after));
         $('ppt-edit-comparison').hidden = false; $('ppt-edit-decisions').hidden = false;
         editStatus(`${partName(candidate.page)}修改稿已就绪。采用后保存为新课件，原版保留。`);
         return;
       }
       if(['failed','interrupted','cancelled'].includes(job.status)) throw new Error(job.error_message || '这次修改未完成，原课件保持不变。');
-      editStatus(`${labels[job.status]} · 仅处理选中的${byBeat() ? '段' : '页面'}。关闭后可从「记录 → 讲义记录 → 后台任务」恢复。`);
+      editStatus(`${labels[job.status]} · 仅处理选中的页面。关闭后可从「记录 → 讲义记录 → 后台任务」恢复。`);
       await new Promise(resolve => setTimeout(resolve, 1200));
     }
   } catch(e) { if(token === editToken) editStatus(e.message); }

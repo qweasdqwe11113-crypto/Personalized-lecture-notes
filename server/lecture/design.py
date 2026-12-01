@@ -809,8 +809,18 @@ def labels(design):
     bank = {item['id']: item for item in design['items']}
     order = [ref for segment in design['segments'] for ref in segment['items']]
     order += [item['id'] for item in design['items'] if item['id'] not in order]
+    # A deck edited from a handout keeps the handout's names (slides.deck_edits): 练2 stays 练2 when 练1 is
+    # deleted, and a problem the teacher added is numbered after the others.
+    fixed = design.get('fixed_names') or {}
     counts, result = {}, {}
+    for name in fixed.values():
+        role = next((key for key, word in sorted(ROLES.items(), key=lambda pair: -len(pair[1])) if name.startswith(word)), None)
+        if role and name[len(ROLES[role]):].isdigit():
+            counts[role] = max(counts.get(role, 0), int(name[len(ROLES[role]):]))
     for ref in order:
+        if ref in fixed:
+            result[ref] = fixed[ref]
+            continue
         role = bank[ref]['role']
         counts[role] = counts.get(role, 0) + 1
         result[ref] = f'{ROLES[role]}{counts[role]}'

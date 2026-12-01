@@ -126,6 +126,7 @@ def _guard_runs(conn, runs, what):
 def _drop_runs(conn, runs):
     if not runs:
         return
+    conn.execute('DELETE FROM slide_versions WHERE run_id=ANY(%s) OR feedback_run_id=ANY(%s)', (runs, runs))
     conn.execute('UPDATE generation_jobs SET parent_run_id=NULL WHERE parent_run_id=ANY(%s)', (runs,))
     conn.execute('DELETE FROM generation_jobs WHERE run_id=ANY(%s)', (runs,))
     conn.execute('DELETE FROM generation_runs WHERE id=ANY(%s)', (runs,))   # its image links cascade
@@ -134,6 +135,7 @@ def _drop_runs(conn, runs):
 def _drop_lectures(conn, lectures):
     if not lectures:
         return
+    conn.execute('DELETE FROM slide_versions WHERE lecture_id=ANY(%s)', (lectures,))
     conn.execute('DELETE FROM lecture_issues WHERE lecture_id=ANY(%s)', (lectures,))
     conn.execute('DELETE FROM lecture_revisions WHERE lecture_id=ANY(%s)', (lectures,))
     conn.execute('DELETE FROM lectures WHERE id=ANY(%s)', (lectures,))

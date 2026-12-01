@@ -264,17 +264,22 @@ def provenance(context):
             '这份课件由模型改编，请核对公式、答案和来源。')
 
 
-def plan(deck, context, template=None):
-    """The deck's pages on a template's frame (the record's template by default), as lesson_slides.plan returns them."""
+def plan(deck, context, template=None, edits=None):
+    """The deck's pages on a template's frame (the record's template by default), as lesson_slides.plan returns them,
+    with the teacher's edits (slides.deck_edits) when there are any."""
+    from slides import deck_edits
     template = template or template_record(context['ppt_export']['template_id'])
     topic = context.get('topic') or {}
     course = ' · '.join(filter(None, [topic.get('stage'), topic.get('course'), topic.get('chapter')]))
-    return lesson_slides.plan(design_of(deck, provenance(context)), label=deck['title'], lines=[course] if course else [],
-                              frame=lesson_layout.frame_for(template))
+    design = design_of(deck, provenance(context))
+    if edits:
+        design = deck_edits.apply(design, edits)
+    return lesson_slides.fit(design, (edits or {}).get('pages'), label=deck['title'], lines=[course] if course else [],
+                             frame=lesson_layout.frame_for(template))
 
 
-def build(deck, source, context):
+def build(deck, source, context, edits=None):
     """The .pptx bytes of a v4 record."""
     from slides.pptkit_export import build_lesson_pptx
-    planned = plan(deck, context, template_record(source['template_id']))
+    planned = plan(deck, context, template_record(source['template_id']), edits)
     return planned, build_lesson_pptx(planned, source['template_id'])

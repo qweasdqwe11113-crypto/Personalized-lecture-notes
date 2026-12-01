@@ -394,3 +394,19 @@ ALTER TABLE generation_runs DROP CONSTRAINT IF EXISTS generation_runs_result_che
 ALTER TABLE generation_runs ADD CONSTRAINT generation_runs_result_check CHECK (
  (status = 'succeeded' AND (lecture_id IS NOT NULL OR response_metadata->>'operation' = 'lesson_design'))
  OR (status <> 'succeeded' AND lecture_id IS NULL));
+
+-- What a teacher changed in a deck online (slides/deck_edits.py): segments moved, hidden or deleted, text edited,
+--   problems added or removed, the pages to aim for. run_id is the model-adapted deck they edit; NULL is the
+--   deck built from the lecture's lesson design. The newest row of a deck is what its preview, its download and
+--   the lesson package show; the older rows are its history. feedback_run_id: the model run whose changes the
+--   teacher accepted as this version.
+CREATE TABLE IF NOT EXISTS slide_versions (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ lecture_id bigint NOT NULL REFERENCES lectures(id),
+ run_id bigint REFERENCES generation_runs(id),
+ edits jsonb NOT NULL,
+ note text NOT NULL DEFAULT '',
+ feedback_run_id bigint REFERENCES generation_runs(id),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS slide_versions_deck ON slide_versions(lecture_id, run_id, id DESC);
