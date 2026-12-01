@@ -976,6 +976,63 @@ class DesignedPipeline(base.CourseJobTests):
         self.assertTrue(all('target_segment' in call for call in calls))
         self.assertEqual(second['context']['designed']['confirmed']['source_run_id'], run['id'])
 
+    def pending(self):
+        return [row['id'] for row in self.client.get('/api/lesson-designs/pending').json['designs']]
+
+    def test_a_design_is_confirmed_once_and_afterwards_points_at_its_lecture(self):
+        _, run = self.run_job(self.staged)
+        path = f'/api/lesson-designs/{run["id"]}'
+        self.assertIsNone(self.client.get(path).json['follow_up'])
+        self.assertIn(run['id'], self.pending())
+        job, written = self.run_job(self.staged, {}, path + '/expand')
+        self.assertEqual(job['status'], 'succeeded', written['error_message'])
+        done = self.client.get(path).json['follow_up']
+        self.assertEqual((done['kind'], done['status'], done['run_id'], done['lecture_id']),
+                         ('confirmed', 'succeeded', written['id'], written['lecture_id']))
+        before = self.count('generation_runs')
+        for action, body in (('expand', {}), ('revise', {'note': '例2 换成保险题'})):
+            again = self.client.post(f'{path}/{action}', json=body)
+            self.assertEqual(again.status_code, 409, again.json)
+        self.assertEqual(self.count('generation_runs'), before)   # nothing queued, no model call
+        self.assertNotIn(run['id'], self.pending())
+        listed = {row['run_id']: row['design_follow_up'] for row in self.client.get('/api/jobs').json['jobs']}
+        self.assertEqual((listed[run['id']], listed[written['id']]), ('confirmed', None))
+        history = {row['id']: row['design_follow_up'] for row in self.client.get('/api/generation-runs').json['runs']}
+        self.assertEqual(history[run['id']], 'confirmed')
+        self.assertEqual(self.tasks.detail(job['id'])['design_follow_up'], None)
+
+    def test_a_failed_confirmation_leaves_the_design_open_and_its_retry_counts(self):
+        def fail(prepared, on_attempt):
+            on_attempt()
+            raise module.ModelError('timeout', '测试超时')
+        _, run = self.run_job(self.staged)
+        path = f'/api/lesson-designs/{run["id"]}'
+        job, failed = self.run_job(fail, {}, path + '/expand')
+        self.assertEqual(job['status'], 'failed')
+        self.assertIsNone(self.client.get(path).json['follow_up'])
+        self.assertIn(run['id'], self.pending())
+        job, retried = self.run_job(self.staged, None, f'/api/generation-runs/{failed["id"]}/retry')
+        self.assertEqual(job['status'], 'succeeded', retried['error_message'])
+        self.assertEqual(self.client.get(path).json['follow_up']['run_id'], retried['id'])
+        self.assertEqual(self.client.post(path + '/expand', json={}).status_code, 409)
+
+    def test_a_redone_design_waits_in_its_place_until_a_later_lecture_of_the_lesson(self):
+        _, run = self.run_job(self.staged)
+        path = f'/api/lesson-designs/{run["id"]}'
+        job, revised = self.run_job(self.staged, {'note': '例2 换成保险题'}, path + '/revise')
+        self.assertEqual(job['status'], 'succeeded', revised['error_message'])
+        self.assertEqual(self.client.get(path).json['follow_up']['kind'], 'revised')
+        refused = self.client.post(path + '/expand', json={})
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn('新版设计', refused.json['error'])
+        waiting = self.pending()
+        self.assertIn(revised['id'], waiting)
+        self.assertNotIn(run['id'], waiting)
+        # The teacher went on without it: a lecture of the same lesson for the same student, written straight through.
+        job, _ = self.run_job(self.staged, self.new_payload(design_review=False))
+        self.assertEqual(job['status'], 'succeeded')
+        self.assertNotIn(revised['id'], self.pending())
+
     def test_section_rewrites_of_staged_lectures_ask_for_prose_not_a_planning_object(self):
         _, run = self.run_job(self.staged, self.new_payload(design_review=False))
         lecture = self.lecture(run)

@@ -129,6 +129,8 @@
 .need-card strong { font-size: var(--fs-14); color: var(--fg-strong); }
 .need-card p { margin: 2px 0 0 !important; font-size: var(--fs-12); line-height: 1.6; color: var(--fg-2); }
 .need-card .primary { inline-size: auto; min-height: 34px; margin: 0; padding-block: 4px; }
+.design-need { margin: 0 24px 18px; }
+#empty[hidden] + .design-need { display: none; }
 .progress-line { max-inline-size: var(--doc-w); margin: 0 auto; padding: 14px 40px 0; font-size: var(--fs-13); color: var(--muted); }
 .progress-line:empty, #result-paper:has(#lecture:not([hidden])) .progress-line { display: none; }
 

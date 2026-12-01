@@ -26,7 +26,7 @@ async function refreshRuns() {
   const rows = data.runs.map(run => {
     const button = el('button', undefined, 'run-history-item');
     button.type = 'button';
-    button.append(el('span', `${run.name} · ${run.ppt_generation?(run.status==='succeeded'?'PPT 已生成':'PPT · '+runLabels[run.status]):run.section_rewrite?(run.status==='succeeded'?'章节候选已生成':runLabels[run.status]):run.design_review?(run.status==='succeeded'?'课堂设计待确认':'课堂设计 · '+runLabels[run.status]):runLabels[run.status]}`, 'run-' + run.status),
+    button.append(el('span', `${run.name} · ${run.ppt_generation?(run.status==='succeeded'?'PPT 已生成':'PPT · '+runLabels[run.status]):run.section_rewrite?(run.status==='succeeded'?'章节候选已生成':runLabels[run.status]):run.design_review?(run.status==='succeeded'?'课堂设计'+({confirmed:'已确认',revised:'已按意见重做'}[run.design_follow_up]||'待确认'):'课堂设计 · '+runLabels[run.status]):runLabels[run.status]}`, 'run-' + run.status),
                   el('span', run.topic, 'helper'));
     button.onclick = () => openTrace(run.id);
     return button;

@@ -57,7 +57,7 @@ flowchart TD
 | --- | --- | --- |
 | `reviews.js`、`handoff.js` | `lecture/reviews.py` | 版本切换、编辑与复核。在「交给学生前」查看检查结果，点「标记为已复核」，或点「编辑正文」修改后保存 |
 | `section-editor.js` | `lecture/sections.py` | 按章节生成候选并另存修订 |
-| `design-review.js` | `lecture/designed.py` | 确认课堂设计：预览、改时间 / 重点 / 题干答案、按意见重做、确认后开始写详案（`/api/lesson-designs/<记录>` 及其 `check`、`expand`、`revise`） |
+| `design-review.js` | `lecture/designed.py` | 确认课堂设计：预览、改时间 / 重点 / 题干答案、按意见重做、确认后开始写详案（`/api/lesson-designs/<记录>` 及其 `check`、`expand`、`revise`）；一份设计只能确认或重做一次，之后只读并指向它的讲义或新版设计；首页「下一步」和备课页从 `/api/lesson-designs/pending` 提示待确认的设计 |
 | `traces.js` | `lecture/runs.py` | 查看生成输入、失败重试、一次重发全部「服务重启中断」的记录 |
 | `deletion.js` | `deletion.py` | 删除前的确认弹窗：列出将一并删除的内容，删学生时要输入姓名 |
 | `profile-comparison.js`、`lecture-comparison.js` | `course/profiles.py`、`lecture/comparisons.py` | 画像对照、讲义比较 |

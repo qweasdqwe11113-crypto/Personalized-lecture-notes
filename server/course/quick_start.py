@@ -21,6 +21,14 @@ from retrieval.engine import SUGGEST_VERSION, index_knowledge, suggest_points
 FOCUS_LIMIT = 400   # the focus becomes the lesson's goal, which holds 400 characters
 
 
+def lesson_title(names):
+    """条件概率、全概率与贝叶斯 from the points' names: a name's scope after a colon is left out, as on the course page."""
+    topics = list(dict.fromkeys(name.replace(':', '：').split('：')[0].strip() or name for name in names))
+    if len(topics) > 3:
+        return ('、'.join(topics[:3]) + '等')[:120]
+    return ('、'.join(topics[:-1]) + '与' + topics[-1] if len(topics) > 1 else ''.join(topics))[:120]
+
+
 def library(conn, course_id, class_id=None):
     """The course library in teaching order, each point with how many materials it has in this scope."""
     rows = conn.execute(f'''SELECT k.id, k.name, k.chapter, k.position,
@@ -103,7 +111,7 @@ def register_quick_start(app, db, get_embedder, embedder_ready):
                 with db() as conn:
                     index_knowledge(conn, embedder, [point['id'] for point in points])
             except EmbeddingError as exc:
-                note = f'{exc} 本次只按关键词查找。'
+                note = f'{str(exc).rstrip("。. ")}，本次只按关键词查找。'
         with db() as conn:
             conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
             result = suggest_points(conn, embedder if note is None else None, query, library=points,
@@ -134,7 +142,7 @@ def register_quick_start(app, db, get_embedder, embedder_ready):
                 raise CatalogError('所选知识点不在本课程的知识点库中，请刷新后重试。', 409)
             ordered = sorted(ids, key=lambda k: (by_id[k]['position'], k))
             names = [by_id[k]['name'] for k in ordered]
-            title = title.strip() or ('、'.join(names[:3]) + ('等' if len(names) > 3 else ''))[:120]
+            title = title.strip() or lesson_title(names)
             # Saved like a lesson made on the course page (catalog.save_task): the same checks, the same shape.
             result = save_task(conn, {'preparation_copy': True, 'course_id': course_id, 'knowledge_ids': ordered,
                                       'knowledge_names': [], 'chapter': (chapter or by_id[ordered[0]]['chapter'])[:100],

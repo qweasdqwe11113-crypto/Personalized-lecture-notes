@@ -27,13 +27,17 @@
     location.hash = 'workbench';
     settle(() => window.openLecture?.(id));
   }
+  function openDesign(id) {
+    location.hash = 'workbench';
+    settle(() => window.openDesignReview?.(id).catch(e => error(e.message)));
+  }
 
   // ---- What is there ----
   async function facts() {
     const read = (url, fallback) => api(url).then(value => value, () => fallback);
-    const [health, listing, lectures, quizzes] = await Promise.all([
+    const [health, listing, lectures, quizzes, waiting] = await Promise.all([
       read('/api/health', null), read('/api/courses', null), read('/api/lectures', {lectures: []}),
-      read('/api/quizzes', {quizzes: []}),
+      read('/api/quizzes', {quizzes: []}), read('/api/lesson-designs/pending', {designs: []}),
     ]);
     if (!listing) throw new Error('课程读取失败');
     const courses = listing.courses;
@@ -44,7 +48,9 @@
     const decks = own[0] ? (await read(`/api/lectures/${own[0].id}/presentations`, {presentations: []})).presentations || [] : [];
     // Only this course's work counts.
     const made = (quizzes.quizzes || []).filter(row => keys.has(row.topic_key));
-    return {health, courses, course, points, lectures: own, quizzes: made, decks};
+    // Designs made and left open: the dialog was closed without confirming. Newest first.
+    const designs = (waiting.designs || []).filter(row => keys.has(row.topic_key));
+    return {health, courses, course, points, lectures: own, quizzes: made, decks, designs};
   }
 
   // ---- The flow ----
@@ -52,7 +58,8 @@
   const PHASES = [['prepare', '准备'], ['write', '备课'], ['class', '课堂']];
 
   function steps(data) {
-    const {health, courses, course, points, lectures, quizzes, decks} = data;
+    const {health, courses, course, points, lectures, quizzes, decks, designs} = data;
+    const design = designs[0];
     const classes = course?.classes || [];
     const seated = classes.some(c => c.student_ids.length);
     const lessons = course?.lesson_keys.length || 0;
@@ -76,6 +83,10 @@
        why: '勾选这次讲的内容，选好讲给谁，直接点「生成讲义」；也可以用「一键备课」，只写本课重点。',
        action: '新建备课', run: go('lesson/new'), page: 'lesson/new',
        alt: {label: '一键备课', run: () => document.querySelector('[data-setting-dialog="quick-start-dialog"]')?.click()}},
+      // Only while a design waits: it is a step of a designed lesson, not of every lesson.
+      ...(design ? [{key: 'design', phase: 'write', title: '确认课堂设计', done: false,
+       why: `${design.name}的「${design.topic}」课堂设计已生成，确认后才写教师详案。` + (designs.length > 1 ? `另有 ${designs.length - 1} 份也在等待，在「记录 → 讲义记录 → 后台任务」里。` : ''),
+       action: '打开课堂设计', run: () => openDesign(design.id), page: 'workbench'}] : []),
       {key: 'lecture', phase: 'write', title: '生成讲义', done: lectures.length > 0,
        why: '在「备课」页打开这节课，点「生成讲义」；本次目标已按知识点填好，可以改。',
        action: '去生成讲义', run: go('workbench'), page: 'workbench'},
@@ -219,6 +230,18 @@
   function drawNeed() {
     need('composer-need', '生成前还差一步', () => true);
     need('quiz-need', '出题前还差一步', key => key !== 'students');   // 通用水平 needs no class
+    // In the lesson editor and on the lecture page under the empty-page note (hidden with it by CSS while a
+    // lecture shows): the teacher closed the design dialog and lands on one of the two.
+    const step = latest?.list.find(item => item.key === 'design');
+    for (const box of [byId('lesson-design-need'), byId('design-need')].filter(Boolean)) {
+      box.hidden = !step;
+      if (!step) continue;
+      const text = el('div'), button = el('button', step.action, 'primary');
+      text.append(el('strong', '有课堂设计待确认'), el('p', step.why));
+      button.type = 'button';
+      button.onclick = step.run;
+      box.replaceChildren(...[icon('circle-alert'), text, button].filter(Boolean));
+    }
   }
 
   // The markers on 出题 and 阅卷 follow what the page already shows.
@@ -254,7 +277,7 @@
   }
   const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 300); };
 
-  for (const name of ['scope-changed', 'hashchange', 'lectures-changed', 'lecture-version-changed', 'knowledge-changed', 'workspace-context']) {
+  for (const name of ['scope-changed', 'hashchange', 'lectures-changed', 'lecture-version-changed', 'knowledge-changed', 'workspace-context', 'designs-changed']) {
     window.addEventListener(name, schedule);
   }
   window.addEventListener('hashchange', () => { drawPill(); drawMarks(); });

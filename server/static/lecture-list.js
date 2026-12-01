@@ -23,7 +23,7 @@
   const lecturesOf = key => saved.filter(row => row.topic_key === key && inScope(row));
   function lectureTitle(row) {
     if (row.mode === 'none') return '无画像对照讲义';
-    return row.student_id == null ? '全班讲义' : row.name + '的讲义';
+    return row.student_id == null ? row.name || '全班讲义' : row.name + '的讲义';   // 概率论1班（全班）
   }
   function item(cls, current, ...parts) {
     const button = el('button', undefined, 'pane-item ' + cls);

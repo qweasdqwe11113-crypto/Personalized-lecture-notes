@@ -8,8 +8,9 @@ const RETRIEVAL_ROLES = [['explain', '讲解依据'], ['practice', '例题练习
 const CHUNK_KINDS = {definition: '定义', theorem: '定理', example: '例题', exercise: '练习', text: '正文'};
 const EDITABLE_MODES = ['hybrid', 'anchored'];
 
+// The note already says why and that only keywords were used (嵌入模型尚未配置，本次只按关键词排序。).
 function retrievalHow(r) {
-  return r.vector?.used ? `关键词与语义（${r.embed_model}）两种排序融合` : '只按关键词排序（' + (r.vector?.note || '没有可用的向量') + '）';
+  return r.vector?.used ? '按关键词和意思相近程度一起排序' : (r.vector?.note || '本次只按关键词排序').replace(/[。.\s]+$/, '');
 }
 
 function anchoredOwn(r) {
@@ -32,7 +33,7 @@ function retrievalModeNote(ctx, snapshot) {
     return (snapshot ? '本讲义生成时' : '本次') + `从整门课 ${r.scope?.materials ?? 0} 份资料中检索，${retrievalHow(r)}。在「课程资料依据」里查看${snapshot ? '' : '和调整'}取到的片段。`;
   if (r.mode === 'vector') return snapshot ? '本讲义按目标检索材料片段；再次生成会检查并更新索引。' : '按目标从所选知识点的资料中选取片段。';
   if (r.mode === 'none') return '本讲义生成时没有提供课程资料（对照条件）；再次生成请选择材料取用方式。';
-  return snapshot ? '本讲义直接读取了所选知识点的全部关联材料。' : '精确 SQL 直接读取所选知识点的全部关联材料，无需索引。';
+  return snapshot ? '本讲义直接读取了所选知识点的全部关联材料。' : '直接读取所选知识点的全部资料。';
 }
 
 function retrievalSelection() {
@@ -150,7 +151,7 @@ function drawRetrieval(ctx, snapshot = false) {
   const alternatives = snapshot ? [] : (r.alternatives || []), all = [...items, ...alternatives];
   retrievalState = {snapshot, mode, count: (ctx.materials || []).length,
     // The panel's intro already says what the anchored mode gave; its note only says how passages were ranked.
-    note: mode === 'hybrid' || (mode === 'anchored' && r.ranked) ? '排序方式：' + retrievalHow(r) + '。'
+    note: mode === 'hybrid' || (mode === 'anchored' && r.ranked) ? retrievalHow(r) + '。'
       : mode === 'anchored' ? '' : retrievalModeNote(ctx, snapshot),
     automatic: new Set(items.map(item => item.key)), checked: new Set(items.map(item => item.key)),
     order: all.map(item => item.key),

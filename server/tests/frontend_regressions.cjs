@@ -516,10 +516,10 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   tick(chapter(0));
   assert.equal(e.$('course-knowledge-count').textContent, '已选 3 / 20');
   assert.deepEqual([e.$('course-chapter').value, e.$('course-task-title').value, e.$('course-goal').value],
-    ['第一章', '点1、点2等 3 个知识点', '理解并掌握：点1、点2、点3']);
+    ['第一章', '点1、点2与点3', '理解并掌握点1、点2与点3']);
   tick(single(0, 1), false);
   assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 20');
-  assert.deepEqual([chapter(0).checked, chapter(0).indeterminate, e.$('course-goal').value], [false, true, '理解并掌握：点1、点3']);
+  assert.deepEqual([chapter(0).checked, chapter(0).indeterminate, e.$('course-goal').value], [false, true, '理解并掌握点1与点3']);
   tick(single(0, 1));
   assert.equal(chapter(0).checked, true);
   // Over the limit nothing is dropped: the page says so and waits.

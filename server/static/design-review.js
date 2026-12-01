@@ -19,6 +19,30 @@ function total() {
   $('design-total').textContent = `合计 ${sum} 分钟` + (state.duration ? `，授课时长 ${state.duration} 分钟` + (off ? '，两者不一致' : '') : '');
   $('design-total').classList.toggle('design-total-off', Boolean(off));
 }
+// What came of the design once it was confirmed or redone. The design then only reads: confirming it again
+// would write the same lecture a second time.
+const FOLLOWED = {
+  confirmed: {done: ['这份课堂设计已确认，教师详案已写好。', '打开讲义'], live: ['这份课堂设计已确认，正在按它写教师详案。', '查看进度']},
+  revised: {done: ['这份课堂设计已按意见重做，请在新版上确认或修改。', '打开新版设计'], live: ['正在按意见重做这份课堂设计。', '查看进度']},
+};
+function drawDone(done) {
+  $('design-done').hidden = !done;
+  $('design-title').textContent = done ? '课堂设计' : '确认课堂设计';
+  for (const node of [$('design-check'), $('design-redo'), $('design-confirm')]) node.hidden = Boolean(done);
+  for (const node of dialog.querySelectorAll('.design-edit input, .design-edit textarea')) node.readOnly = Boolean(done);
+  if (!done) return;
+  const [text, label] = FOLLOWED[done.kind][done.status === 'succeeded' ? 'done' : 'live'];
+  const button = el('button', label, 'primary');
+  button.type = 'button';
+  button.onclick = () => {
+    if (done.status !== 'succeeded') return follow({id: done.job_id});
+    if (done.kind === 'revised') return open(done.run_id).catch(e => message(e.message));
+    dialog.close();
+    if (typeof openWorkspacePage === 'function') openWorkspacePage('workbench');
+    window.openLecture?.(done.lecture_id);
+  };
+  $('design-done').replaceChildren(el('p', text), button);
+}
 function draw(data) {
   state = data;
   const design = data.design;
@@ -45,6 +69,7 @@ function draw(data) {
     return box;
   }));
   total();
+  drawDone(data.follow_up);
 }
 // The design as edited in the form; everything the form does not show is kept as it was.
 function collect() {
@@ -72,7 +97,11 @@ async function act(label, work) {
   if (working || !state) return;
   message(''); lock(true); $('design-progress').textContent = label;
   try { await work(); }
-  catch (e) { message(e.message, e.problems); $('design-progress').textContent = ''; }
+  catch (e) {
+    // Confirmed or redone meanwhile (another window, an older list): show what came of it instead.
+    if (e.status === 409) await open(state.id).catch(() => {});
+    message(e.message, e.problems); $('design-progress').textContent = '';
+  }
   finally { lock(false); }
 }
 async function follow(job) {
@@ -92,6 +121,8 @@ $('design-revise').onclick = () => act('正在提交…', async () => {
 });
 $('close-design').onclick = () => { if (!working) dialog.close(); };
 dialog.addEventListener('cancel', event => { if (working) event.preventDefault(); });
+// The home page and the lecture page point at designs left open; closing the dialog may change that.
+dialog.addEventListener('close', () => window.dispatchEvent(new Event('designs-changed')));
 // Designed lessons always use LaTeX and program-drawn figures; the review switch only applies to them.
 function syncMode() {
   const designed = $('generation-mode').value === 'designed-v1';

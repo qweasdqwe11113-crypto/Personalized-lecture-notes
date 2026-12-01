@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from lecture.prompts import PreparedRequest
 from llm.qwen import ModelError
-from lecture.runs import create_run, fail_run, run_detail
+from lecture.runs import DESIGN_FOLLOW_UP, create_run, fail_run, run_detail
 
 
 class JobError(ValueError):
@@ -88,10 +88,10 @@ class JobQueue:
 
     def detail(self, job_id):
         with self.db() as conn:
-            row = conn.execute('''SELECT j.*,r.lecture_id,r.error_message,r.error_code,r.usage,
+            row = conn.execute(f'''SELECT j.*,r.lecture_id,r.error_message,r.error_code,r.usage,
                 r.elapsed_seconds,r.topic,r.student_id,r.class_id,r.context ? 'section_edit' AS section_rewrite,
                 r.context ? 'ppt_export' AS ppt_generation,
-                COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review,
+                COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review,{DESIGN_FOLLOW_UP},
                 r.response_metadata->'saved_revision' AS saved_revision FROM generation_jobs j
                 JOIN generation_runs r ON r.id=j.run_id WHERE j.id=%s''', (job_id,)).fetchone()
             if not row:
@@ -104,9 +104,9 @@ class JobQueue:
 
     def recent(self):
         with self.db() as conn:
-            return conn.execute('''SELECT j.*,r.lecture_id,r.error_message,r.topic,COALESCE(s.name,c.name||'（全班）') AS name,
+            return conn.execute(f'''SELECT j.*,r.lecture_id,r.error_message,r.topic,COALESCE(s.name,c.name||'（全班）') AS name,
                 r.context ? 'section_edit' AS section_rewrite,r.context ? 'ppt_export' AS ppt_generation,
-                COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review
+                COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review,{DESIGN_FOLLOW_UP}
                 FROM generation_jobs j JOIN generation_runs r ON r.id=j.run_id
                 LEFT JOIN students s ON s.id=r.student_id LEFT JOIN classes c ON c.id=r.class_id
                 ORDER BY j.created_at DESC LIMIT 12''').fetchall()

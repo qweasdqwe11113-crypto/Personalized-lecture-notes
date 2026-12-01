@@ -78,11 +78,15 @@
   const nameOf = id => shelf.find(p => p.id === id)?.name || own.get(id);
   const newNames = () => $('course-knowledge').value.split('\n').map(x => x.trim()).filter(Boolean);
   const chosenCount = () => picked.length + newNames().length;
-  const briefly = names => names.length <= 2 ? names.join('、') : `${names.slice(0, 2).join('、')}等 ${names.length} 个知识点`;
+  // A point's name often says its scope after a colon (条件概率：方向、交集与正分母); a title or goal names the
+  // topics only, so they read as one phrase: 条件概率、全概率与贝叶斯.
+  const topicsOf = names => [...new Set(names.map(name => name.split(/[：:]/)[0].trim() || name))];
+  const phrase = list => list.length <= 1 ? list.join('') : `${list.slice(0, -1).join('、')}与${list[list.length - 1]}`;
+  const briefly = list => list.length <= 3 ? phrase(list) : `${list.slice(0, 3).join('、')}等`;
   function suggestions() {
-    const names = [...picked.map(nameOf).filter(Boolean), ...newNames()];
+    const names = topicsOf([...picked.map(nameOf).filter(Boolean), ...newNames()]);
     const chapters = new Set(picked.map(id => shelf.find(p => p.id === id)?.chapter || ''));
-    const goal = names.length ? '理解并掌握：' + names.join('、') : '';
+    const goal = names.length ? '理解并掌握' + phrase(names) : '';
     return {'course-chapter': chapters.size === 1 ? [...chapters][0] : '', 'course-task-title': briefly(names).slice(0, 120),
       'course-goal': goal.length <= 400 ? goal : '理解并掌握' + briefly(names)};
   }
@@ -185,7 +189,9 @@
     }));
     if(!groups.size)$('course-knowledge-groups').append(el('p',scope?.course()?'知识点库还是空的：在「课程资料」上传教材或讲义并确认识别结果后，可在这里勾选；也可以在「更多设置」里新增。':'没有课程知识点库，请在「更多设置」里逐行填写知识点。','helper'));
     const uploads=uploadsOnShelf();
-    $('course-knowledge-source').replaceChildren(option('',uploads.size?'按资料带入…':'还没有可带入的资料'),...[...uploads].map(([id,u])=>option(id,`${u.title}（${u.ids.size} 个知识点）`)));
+    // Only uploaded files the points were recognised from can tick their points; with none, the picker is not shown.
+    $('course-knowledge-source').replaceChildren(option('','按上传的资料勾选…'),...[...uploads].map(([id,u])=>option(id,`${u.title}（${u.ids.size} 个知识点）`)));
+    $('course-knowledge-source').hidden=!uploads.size;
     syncPicker();
   }
   // An unsaved change: generating saves first, and only a saved lesson is offered for copying.

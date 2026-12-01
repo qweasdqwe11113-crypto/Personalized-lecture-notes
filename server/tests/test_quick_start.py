@@ -249,6 +249,15 @@ class SuggestPointsTests(CourseFixture):
         self.assertIn(16, found['suggested'])
 
 
+class LessonTitleTests(unittest.TestCase):
+    def test_a_title_names_the_topics_without_the_scope_after_a_colon(self):
+        from course.quick_start import lesson_title
+        self.assertEqual(lesson_title(['条件概率：方向、交集与正分母']), '条件概率')
+        self.assertEqual(lesson_title(['条件概率：方向', '条件概率: 计算', '全概率：互斥完备划分']), '条件概率与全概率')
+        self.assertEqual(lesson_title(['条件概率', '全概率', '贝叶斯：后验']), '条件概率、全概率与贝叶斯')
+        self.assertEqual(lesson_title(['甲', '乙', '丙', '丁']), '甲、乙、丙等')
+
+
 class QuickLessonApiTests(CourseFixture):
     def setUp(self):
         super().setUp()

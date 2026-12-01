@@ -46,6 +46,9 @@
 .design-item { margin-top: 12px; }
 .design-reminders { margin: 0 0 4px; padding: 10px 14px 10px 30px; border: 1px solid var(--warn-line); border-radius: var(--r-2); background: var(--gray-25); font-size: var(--fs-14); line-height: 1.7; }
 .design-total-off { color: var(--warn); font-weight: 600; }
+.design-done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--ok-line); border-radius: var(--r-2); background: var(--ok-soft); }
+.design-done p { margin: 0; font-size: var(--fs-14); color: var(--fg-strong); }
+.design-done .primary { inline-size: auto; margin: 0; padding: 7px 16px; }
 .check-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-weight: 500; }
 .check-row input { inline-size: auto; }
 @media (max-width: 900px) { .design-layout { grid-template-columns: minmax(0, 1fr); } }

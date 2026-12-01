@@ -83,7 +83,7 @@ body:is([data-page="settings"], [data-page="records"]) .context-bar { display: n
 .context-pick select {
   inline-size: auto; min-inline-size: 0; max-inline-size: 15em; min-block-size: 28px; margin: 0; padding: 0 22px 0 5px; border: 0;
   border-radius: var(--r-pill); background-color: transparent; background-position: right 4px center; font-size: var(--fs-13); color: var(--fg);
-  text-overflow: ellipsis;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;   /* one line; a long name is cut, the list shows it whole */
 }
 .context-pick select:hover:not(:disabled) { background-color: var(--frame-hover); }
 .context-course select { font-weight: 650; }
@@ -197,7 +197,7 @@ body:is([data-page="settings"], [data-page="records"]) .context-bar { display: n
   .next-pill { padding-inline-start: 12px; }
 }
 @media (max-width: 1040px) {
-  .context-pick select { max-inline-size: 10em; }
+  .context-pick select { max-inline-size: 11.5em; }
   .next-pill { max-inline-size: 12em; }
 }
 @media (max-width: 860px) {

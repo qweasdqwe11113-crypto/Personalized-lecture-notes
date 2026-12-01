@@ -1,10 +1,12 @@
 (() => {
 const labels={queued:'排队中',running:'生成中',succeeded:'已保存',failed:'失败',interrupted:'进程中断',cancelled:'已取消'};
+// A design waits for the teacher until it is confirmed (its lecture is being written or is written) or redone.
+const designWords={confirmed:'已确认',revised:'已按意见重做'},designWord=job=>designWords[job.design_follow_up]||'待确认';
 let watchSession=0;
 async function refreshJobs(){
  const data=await api('/api/jobs');
  const rows=data.jobs.map(job=>{
-   const b=el('button',`${job.ppt_generation?'授课 PPT · ':job.section_rewrite?'章节调整 · ':job.design_review?'课堂设计 · ':''}${job.status==='succeeded'&&job.ppt_generation?'课件已生成':job.status==='succeeded'&&job.section_rewrite?'章节候选已生成':job.status==='succeeded'&&job.design_review?'待确认':labels[job.status]} · ${job.name} · ${job.topic}`);
+   const b=el('button',`${job.ppt_generation?'授课 PPT · ':job.section_rewrite?'章节调整 · ':job.design_review?'课堂设计 · ':''}${job.status==='succeeded'&&job.ppt_generation?'课件已生成':job.status==='succeeded'&&job.section_rewrite?'章节候选已生成':job.status==='succeeded'&&job.design_review?designWord(job):labels[job.status]} · ${job.name} · ${job.topic}`);
    b.append(el('span',`${new Date(job.created_at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`,'history-date'));
    b.type='button';b.onclick=()=>{if(busy)return;watchJob(job.id);};const row=el('div',undefined,'job-row');row.append(b);if(job.status==='queued'){const cancel=el('button','取消排队','secondary');cancel.type='button';cancel.onclick=async()=>{cancel.disabled=true;try{await api('/api/jobs/'+job.id+'/cancel',{method:'POST'});await refreshJobs();}catch(e){error(e.message);cancel.disabled=false;}};row.append(cancel);}return row;
  });
@@ -40,7 +42,8 @@ async function watchJob(id){
    if(job.status==='succeeded'&&job.design_review){
      // A design is not a lecture yet: the teacher confirms or edits it, and that starts the writing job.
      window.liveLecture?.stop();$('loading').hidden=true;$('empty').hidden=false;
-     $('progress').textContent=`课堂设计已生成 · 确认后再写教师详案`;window.zhiyeDesktop?.notify?.('课堂设计已生成',`${job.topic} · 确认后再写教师详案`);
+     if(job.design_follow_up)$('progress').textContent=`这份课堂设计${designWord(job)}`;
+     else{$('progress').textContent=`课堂设计已生成 · 确认后再写教师详案`;window.zhiyeDesktop?.notify?.('课堂设计已生成',`${job.topic} · 确认后再写教师详案`);}
      await window.openDesignReview(job.run_id);break;
    }
    if(job.status==='succeeded'){

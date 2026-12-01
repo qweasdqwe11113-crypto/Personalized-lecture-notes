@@ -63,11 +63,44 @@ def save_candidate(conn, run_id, output, elapsed):
         raise RuntimeError('Generation run cannot be completed twice.')
 
 
+def _follow_up(design):
+    """What came of a lesson design: the job writing its lecture ('confirmed') or the job redoing it on the
+    teacher's request ('revised'). A retry keeps the frozen context, so it still points at the same design;
+    a failed or cancelled job leaves the design open. `design` is the SQL expression of the design run's id."""
+    return f'''SELECT j.id AS job_id,j.status,f.id AS run_id,f.lecture_id,
+        CASE WHEN f.context->'designed'->'feedback'->>'source_run_id'=({design})::text THEN 'revised' ELSE 'confirmed' END AS kind
+        FROM generation_runs f JOIN generation_jobs j ON j.run_id=f.id
+        WHERE j.status IN ('queued','running','succeeded') AND ({design})::text IN
+        (f.context->'designed'->'confirmed'->>'source_run_id',f.context->'designed'->'feedback'->>'source_run_id')
+        ORDER BY j.created_at DESC LIMIT 1'''
+
+
+# For the job and run lists: 'confirmed', 'revised' or null, read next to design_review.
+DESIGN_FOLLOW_UP = f"(SELECT kind FROM ({_follow_up('r.id')}) follow) AS design_follow_up"
+
+
+def design_follow_up(conn, run_id):
+    return conn.execute(_follow_up('%s'), (run_id, run_id)).fetchone()
+
+
+def pending_designs(conn, limit=20):
+    """Designs nobody has confirmed or redone yet, newest first. A lecture saved later for the same lesson and the
+    same student or class means the teacher went on without this design, so it no longer waits."""
+    return conn.execute(f'''SELECT r.id,r.topic_key,r.topic,r.finished_at,COALESCE(s.name,c.name||'（全班）') AS name
+        FROM generation_runs r LEFT JOIN students s ON s.id=r.student_id LEFT JOIN classes c ON c.id=r.class_id
+        WHERE r.status='succeeded' AND r.response_metadata->>'operation'='lesson_design'
+        AND NOT EXISTS ({_follow_up('r.id')})
+        AND NOT EXISTS (SELECT 1 FROM generation_runs g WHERE g.lecture_id IS NOT NULL AND g.id>r.id
+            AND g.topic_key=r.topic_key AND g.student_id IS NOT DISTINCT FROM r.student_id
+            AND g.class_id IS NOT DISTINCT FROM r.class_id)
+        ORDER BY r.id DESC LIMIT %s''', (limit,)).fetchall()
+
+
 def recent_runs(conn):
-    return conn.execute('''SELECT r.id,r.status,r.topic,r.created_at,r.finished_at,r.elapsed_seconds,
+    return conn.execute(f'''SELECT r.id,r.status,r.topic,r.created_at,r.finished_at,r.elapsed_seconds,
         r.lecture_id,r.prompt_version,r.error_message,COALESCE(s.name,c.name||'（全班）') AS name,
         r.context ? 'section_edit' AS section_rewrite,r.context ? 'ppt_export' AS ppt_generation,
-        COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review FROM generation_runs r
+        COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review,{DESIGN_FOLLOW_UP} FROM generation_runs r
         LEFT JOIN students s ON s.id=r.student_id LEFT JOIN classes c ON c.id=r.class_id
         ORDER BY r.id DESC LIMIT 10''').fetchall()
 

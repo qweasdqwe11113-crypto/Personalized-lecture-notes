@@ -436,7 +436,8 @@ class DesignRequestError(ValueError):
 
 
 def register_designs(app, db, queue, model):
-    from lecture.runs import run_detail
+    from lecture.runs import design_follow_up, pending_designs, run_detail
+    once = Lock()   # one process serves the page: checking and queueing under this lock starts at most one job
 
     def candidate(run_id):
         with db() as conn:
@@ -447,9 +448,23 @@ def register_designs(app, db, queue, model):
             raise DesignRequestError('课堂设计尚未生成成功，或输入校验不一致。', 409)
         return run
 
+    def follow_up(run):
+        with db() as conn:
+            return design_follow_up(conn, run['id'])
+
+    def submit_once(run, context, prepared):
+        """A design is confirmed or redone once; asking again would pay for the same lecture twice."""
+        with once:
+            done = follow_up(run)
+            if done:
+                raise DesignRequestError(('这份课堂设计已经确认过，教师详案已在写或已写好，不会再写一份。' if done['kind'] == 'confirmed'
+                                          else '这份课堂设计已按意见重做过，请在新版设计上确认或修改。'), 409)
+            return queue().submit(run['student_id'], run['topic_key'], run['goal'], context, prepared, parent=run['id'])
+
     def view(run, design, reminders):
         context = run['context']
         return dict(id=run['id'], design=design, reminders=reminders, preview=D.document(design, {}, context),
+                    follow_up=follow_up(run),
                     duration=(context.get('teaching_options') or {}).get('duration'),
                     labels=D.labels(design), kinds=D.KINDS, goal=run['goal'], topic=run['topic'],
                     warning='课堂设计由模型生成，重点、时间和题目答案都需要教师核对。')
@@ -457,6 +472,11 @@ def register_designs(app, db, queue, model):
     @app.errorhandler(DesignRequestError)
     def design_error(exc):
         return jsonify(error=str(exc), problems=exc.problems), exc.status
+
+    @app.get('/api/lesson-designs/pending')
+    def waiting_designs():
+        with db() as conn:
+            return jsonify(designs=pending_designs(conn))
 
     @app.get('/api/lesson-designs/<int:run_id>')
     def lesson_design(run_id):
@@ -489,7 +509,7 @@ def register_designs(app, db, queue, model):
                     'confirmed': dict(design=design, source_run_id=run_id, edited=design != unchanged)}
         context = {**run['context'], 'designed': settings}
         prepared = PreparedRequest(run['request_body'], run['request_sha256'], run['prompt_version'], run['input_version'])
-        return jsonify(queue().submit(run['student_id'], run['topic_key'], run['goal'], context, prepared, parent=run_id)), 202
+        return jsonify(submit_once(run, context, prepared)), 202
 
     @app.post('/api/lesson-designs/<int:run_id>/revise')
     def revise_design(run_id):
@@ -506,4 +526,4 @@ def register_designs(app, db, queue, model):
                     'feedback': dict(design=design, note=note.strip(), source_run_id=run_id)}
         context = {**run['context'], 'designed': settings}
         prepared = prepare_request(context, run['goal'], model())
-        return jsonify(queue().submit(run['student_id'], run['topic_key'], run['goal'], context, prepared, parent=run_id)), 202
+        return jsonify(submit_once(run, context, prepared)), 202

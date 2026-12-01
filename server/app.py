@@ -170,7 +170,7 @@ def get_context(student_id, topic_key, mode='profile', retrieval_mode='sql', goa
                 with db() as conn:
                     index_knowledge(conn, EMBEDDER, scope_ids)
             except EmbeddingError as exc:
-                vector_note = f'{exc} 本次只按关键词排序。'
+                vector_note = f'{str(exc).rstrip("。. ")}，本次只按关键词排序。'
     with db() as conn:
         conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
         if whole_class:

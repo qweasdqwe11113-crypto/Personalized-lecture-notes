@@ -6,7 +6,7 @@ const quick = {library: [], suggestion: null, chosen: new Set(), shown: [], scop
 const QUICK_MAX = 20;
 
 function quickHow(s) {
-  return s.vector?.used ? `关键词与语义（${s.embed_model}）两种排序融合` : '只按关键词排序（' + (s.vector?.note || '没有可用的向量') + '）';
+  return s.vector?.used ? '按关键词和意思相近程度一起查找' : (s.vector?.note || '本次只按关键词查找').replace(/[。.\s]+$/, '');
 }
 
 function quickSummary() {
