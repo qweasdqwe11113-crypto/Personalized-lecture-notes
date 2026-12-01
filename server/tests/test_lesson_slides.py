@@ -14,15 +14,20 @@ from test_lesson_design import CONTEXT, TREE, with_notes   # first: it puts serv
 from lecture import design as D
 from render import figures
 from render import handouts
+from slides import lesson_layout as L
 from slides import lesson_slides as LS
 from render import mathtext
 from render import packages
-from slides.ppt_templates import available_templates
+from slides.ppt_templates import available_templates, template_record
 from slides.pptkit_export import LESSON_TEMPLATE_ERROR, build_lesson_pptx
 
 
 def lesson():
     return D.validate(with_notes(), CONTEXT)[0]
+
+
+def frame(template):
+    return L.frame_for(template_record(template))
 
 
 def texts(slide):
@@ -81,18 +86,22 @@ class SlidePlan(unittest.TestCase):
         self.pages = LS.outline(self.deck)
 
     def test_pages_follow_the_class_order_and_say_nothing_about_how_they_were_made(self):
-        self.assertEqual(self.deck['version'], 'lesson-slides-v3')
-        self.assertEqual(self.deck['pages'], {'S1': [2, 3], 'S2': [4, 8], 'S3': [9, 11], 'homework': [12, 12]})
-        self.assertEqual((self.deck['visible'], len(self.deck['slides'])), (12, 12))
+        self.assertEqual(self.deck['version'], 'lesson-slides-v4')
+        self.assertEqual(self.deck['pages'], {'S1': [2, 3], 'S2': [4, 7], 'S3': [8, 9], 'homework': [10, 10]})
+        self.assertEqual((self.deck['visible'], len(self.deck['slides'])), (10, 10))
+        # Composed pages: the probability tree under the example it belongs to, the three practice problems on one
+        # page, each answer under its problem.
         self.assertEqual([page['layout'] for page in self.pages],
-                         ['cover', 'points', 'points', 'problems', 'figure', 'steps', 'problems', 'steps',
-                          'problems', 'problems', 'answers', 'homework'])
-        self.assertEqual([page['hidden'] for page in self.pages], [False] * 12)
+                         ['cover', 'points', 'points', 'problems', 'steps', 'problems', 'steps', 'problems', 'answers', 'homework'])
+        self.assertEqual(self.deck['slides'][3]['figure']['type'], 'probability_tree')
+        self.assertEqual([row['stem'] for row in self.deck['slides'][8]['rows']],
+                         [self.deck['slides'][7]['items'][n]['stem'] for n in range(3)])
+        self.assertEqual([page['hidden'] for page in self.pages], [False] * 10)
         everything = '\n'.join(page['title'] + '\n'.join(page['body']) + page['notes'] for page in self.pages)
         for hidden in ('AI', '程序', '模型', '依据材料', 'M13'):
             self.assertNotIn(hidden, everything)
         self.assertEqual((LS.page_range(self.deck, 'S1'), LS.page_range(self.deck, 'homework'), LS.page_range(self.deck, 'S9')),
-                         ('第 2—3 页', '第 12 页', ''))
+                         ('第 2—3 页', '第 10 页', ''))
         cover = self.pages[0]
         self.assertEqual(cover['body'], ['能用贝叶斯公式求后验', '能说明先验变化的影响'])
         for shown in ('重点：贝叶斯公式的推导', '难点：区分两个方向的条件概率', '学情与对策：'):
@@ -107,14 +116,15 @@ class SlidePlan(unittest.TestCase):
         self.assertIn('后验 = 先验 × 似然 ÷ 【全概率】', filled['body'])
         self.assertEqual(filled['title'], '贝叶斯公式（填空答案）')
         self.assertIn('想一想：分母是什么？', notes['body'])
-        example, practice = self.pages[3], self.pages[8]
-        self.assertEqual(example['body'], ['两条产线 A₁、A₂ 的产量占比为 0.6、0.4，次品率为 0.02、0.05。抽到一件次品，求它来自 A₁ 的概率。'])
-        for page in (example, practice, self.pages[9]):
+        example, practice = self.pages[3], self.pages[7]
+        self.assertEqual(example['body'], ['两条产线 A₁、A₂ 的产量占比为 0.6、0.4，次品率为 0.02、0.05。抽到一件次品，求它来自 A₁ 的概率。',
+                                           '【图】双产线'])
+        for page in (example, practice):
             for answer in ('0.375', '7/15', '变小'):
                 self.assertNotIn(answer, '\n'.join(page['body']))
         self.assertIn('练1 答案：7/15', practice['notes'])           # the teacher sees it in the notes
-        self.assertEqual(self.pages[10]['body'], ['练1　7/15', '练2　0.2', '练3　变小'])
-        self.assertIn('答案：0.375', self.pages[5]['body'])
+        self.assertEqual(self.pages[8]['body'], ['练1　7/15', '练2　0.2', '练3　变小'])
+        self.assertIn('答案：0.375', self.pages[4]['body'])
         everything = shown + '\n'.join(page['title'] + page['notes'] for page in self.pages)
         for hidden in ('$', '\\frac', '\\mid', '[M13]', 'AI 改编稿', 'S1', 'E1'):
             self.assertNotIn(hidden, everything)
@@ -131,10 +141,11 @@ class SlidePlan(unittest.TestCase):
                           for n in range(4, 10)]
         long['segments'][2]['items'] += [f'P{n}' for n in range(4, 10)]
         long['segments'][2]['minutes'] = 9
-        crowded = LS.plan(D.validate(long, CONTEXT)[0], label='很长的一节课')
-        self.assertGreater(crowded['visible'], self.deck['visible'])
-        for deck in (self.deck, crowded):
+        crowded = D.validate(long, CONTEXT)[0]
+        self.assertGreater(LS.plan(crowded, label='很长的一节课')['visible'], self.deck['visible'])
+        for design, label in ((self.design, '隔离课堂设计'), (crowded, '很长的一节课')):
             for template in semantic:
+                deck = LS.plan(design, label=label, frame=frame(template))
                 prs = Presentation(BytesIO(build_lesson_pptx(deck, template)))
                 slides = list(prs.slides)
                 self.assertEqual(len(slides), len(deck['slides']), template)
@@ -157,10 +168,10 @@ class SlidePlan(unittest.TestCase):
         for group in (specs[:3], specs[3:]):
             reply = with_notes()
             reply['figures'] = [{'segment': segment['id'], 'spec': spec} for segment, spec in zip(reply['segments'], group)]
-            deck = LS.plan(D.validate(reply, CONTEXT)[0], label='图示页')
+            design = D.validate(reply, CONTEXT)[0]
             drawn = [len(figures.build(json.dumps(spec, ensure_ascii=False))[1].items) for spec in group]
             for template in semantic:
-                prs = Presentation(BytesIO(build_lesson_pptx(deck, template)))
+                prs = Presentation(BytesIO(build_lesson_pptx(LS.plan(design, label='图示页', frame=frame(template)), template)))
                 width, height = prs.slide_width, prs.slide_height
                 cards = [(list(slide.shapes), [shape.name for shape in slide.shapes].index('图'))
                          for slide in prs.slides if '图' in [shape.name for shape in slide.shapes]]
@@ -181,10 +192,10 @@ class SlidePlan(unittest.TestCase):
         self.assertNotIn('课件', D.schedule(self.design))
         sheet = D.schedule(self.design, pages)
         self.assertIn('| 时间 | 环节 | 学生 | 题目 | 课件 |', sheet)
-        self.assertIn('| 例题：双产线 | 独立完成 | 例1、例2 | 第 4—8 页 |', sheet)
+        self.assertIn('| 例题：双产线 | 独立完成 | 例1、例2 | 第 4—7 页 |', sheet)
         lesson_text = D.document(self.design, {'S1': '先问分母是什么。'}, CONTEXT)
         book = handouts.teacher_book(self.design, lesson_text, [('课程', '概率论')], pages)
-        self.assertIn('第 4—8 页 |', book)
+        self.assertIn('第 4—7 页 |', book)
         self.assertNotIn('**课件页码**', book)
         self.assertEqual(handouts.teacher_book(self.design, lesson_text, []),
                          handouts.teacher_book(self.design, lesson_text, [], None))

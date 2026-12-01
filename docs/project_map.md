@@ -62,7 +62,7 @@ flowchart TD
 | `deletion.js` | `deletion.py` | 删除前的确认弹窗：列出将一并删除的内容，删学生时要输入姓名 |
 | `profile-comparison.js`、`lecture-comparison.js` | `course/profiles.py`、`lecture/comparisons.py` | 画像对照、讲义比较 |
 | `quizzes.js`（配套出题） | `quiz/quizzes.py` | 以当前讲义版本出题 |
-| `presentations.js` | `slides/presentations.py` | 生成课件、预览、单页微调 |
+| `presentations.js` | `slides/presentations.py` | 生成课件、预览（从下载文件读回的 SVG 页面）、按段或按页微调 |
 | `packages.js` | `render/packages.py` | 导出授课包，显示已有练习与课件数量 |
 
 前端约定：`app.js` 定义 `$`、`api`、`el` 和共享状态（`lastResult`、`busy`、`topics` 等），后加载的脚本直接使用。`context.js` 提供 `window.workspaceScope`（当前课程、班级、`classOf()`、`refresh()`、`ready`），选择存在服务端（`GET`/`PUT /api/workspace-scope`，`workspace_settings` 表的 `workspace_scope`），浏览器 `localStorage` 只作后备，并把旧版本记下的选择迁到服务端一次。跨模块通过事件同步：`scope-changed`（课程或班级切换，`detail` 为来源；`refresh` 表示只是数据刷新）、`lecture-version-changed`（讲义或忙碌状态变化）、`workspace-context`（备课目录变化）、`grading-record-shown`（阅卷记录显示）。讲义对象为 `#student` 的值：学生编号或 `class:<班级编号>`，由 `window.lectureTarget()` 转成请求字段。资料区 `#resource-workspace` 只有一份，`uploads.js` 按路由移入课程或班级的资料标签。修改 DOM ID、脚本顺序或共享函数时，要同时检查依赖它的页面。`usability.css` 之后依次加载 `rich.css`（公式、表格、图、实时预览、批量窗口）和 `motion.css`（动效，最后加载）。`app.js` 里的 `renderMarkdown` 负责公式（KaTeX，位于 `static/vendor/katex/`）、表格和图占位，所有讲义预览共用。`pwa.js`、`sw.js`、`manifest.webmanifest` 提供可安装外壳，`/api/` 不缓存。
@@ -122,10 +122,13 @@ flowchart TD
 | --- | --- |
 | `lecture/reviews.py` | 修订版本、复核标记、并发冲突检查；旧版本留下的问题记录仍可读 |
 | `lecture/sections.py`、`lecture/comparisons.py` | 章节候选与采用；讲义与版本比较 |
-| `slides/presentations.py` | 课件请求、输出校验、导出、内部视觉审查与单页微调 |
+| `slides/presentations.py` | 课件请求、输出校验、导出、内部视觉审查与单页微调；按记录的 `export_version` 分流：新记录是教学段（`lesson-beats-v1`），旧记录照旧走 v2/v3 页面契约和原渲染器 |
+| `slides/lesson_beats.py` | 模型改编课件 v4（提示词 `prompts/lecture-ppt-v4.md`）：模型只写教学段（导入、新授、例题、当堂练习、小结和课后作业），程序校验后转成课堂设计的结构，再由 `lesson_slides` 按所选模板排版；页数是目标不是契约；没写 `$` 的公式补上；按段微调；看图自修不再用于这类记录 |
+| `slides/slide_svg.py` | 网页预览：把下载的 PPTX 逐页读回成 SVG（背景、母版图片、形状、文字），预览和下载用同一个文件；模板母版图片经 `/api/presentation-templates/<id>/media/<name>` 链接 |
 | `slides/ppt_story.py`、`slides/ppt_templates.py`、`slides/pptkit_export.py`、`slides/pptx_export.py` | 语义页面契约、模板白名单与映射、排版适配与 PPTX 导出；`build_lesson_pptx` 把按课堂设计排好的页面套到模板上 |
-| `slides/lesson_slides.py` | 按课堂设计排版的课件（`lesson-slides-v3`，不含程序说明页）：从设计决定有哪些页、每页放什么、用多大字号、在哪里分页，以及每页的演讲者备注；`page_range` 给教师用书的课堂流程表标页码。不调用模型 |
-| `slides/lesson_layout.py` | 上面那些页面的几何与绘制：文字高度估算、页眉页脚、题目、分步解答、答案、作业、图示页，以及图的原生形状重画 |
+| `slides/lesson_slides.py` | 按课堂设计排版的课件（`lesson-slides-v4`，不含程序说明页）：从设计决定有哪些页、每页放什么、用多大字号、在哪里分页，以及每页的演讲者备注；按所选模板的画框分页，所以换模板页数可能不同；`page_range` 给教师用书的课堂流程表标页码。不调用模型 |
+| `slides/lesson_layout.py` | 上面那些页面的几何与绘制：每个模板的画框（`Frame`，按幻灯片高度的 1/720 计，4:3 母版就排 4:3 的页，不再把 16:9 的页缩进去）、按实际换行估算文字高度、页眉页脚、题目、分步解答、答案、作业、图示页，以及图的原生形状重画 |
+| `slides/slide_quality.py` | 在保存好的课件文件上量读者会注意到的问题：文字互相压住、标题最后一行只剩一两个字、正文小于教室后排看得清的字号、学生看的页上出现来源编号或未转换的公式命令、公式中间可能断行、正文只占内容区上半部分；测试用，也可以 `python -m slides.slide_quality 文件.pptx` 直接看 |
 | `render/mathtext.py` | LaTeX 转成 PowerPoint 里可编辑的文字：上下标、斜体字母、运算符间距、线性分式、学案填空（留空或填上答案） |
 | `slides/ppt_aesthetics.py`、`render_ppt_slides.ps1` | PowerPoint 渲染与本机 Ollama 视觉审查（仅 Windows） |
 | `render/handouts.py` | 按课堂设计生成的讲义的学生学案（留白版与含答案版）、教师用书（讲义正文、资料对照、答案速查和课后记录页；一对一辅导的学案和记录页按一名学生排），由程序从设计排版，不调用模型 |
@@ -204,6 +207,21 @@ flowchart LR
 
 ### 4.3 授课 PPT
 
+新记录（`lesson-beats-v1`）：模型写教学段，排版交给按课堂设计排版的同一套代码。
+
+```mermaid
+flowchart LR
+    L["讲义版本"] --> P["presentations.py<br/>请求"]
+    P --> M4["模型<br/>lecture-ppt-v4 教学段"]
+    M4 --> BT["lesson_beats.py<br/>校验、补公式定界、转成设计结构"]
+    BT --> LS4["lesson_slides.py<br/>按模板画框分页"]
+    LS4 --> B4["build_lesson_pptx<br/>可编辑 PPTX"]
+    B4 --> SV["slide_svg.py<br/>网页预览"]
+    B4 --> E4["按段微调候选<br/>采用后成为新版本"]
+```
+
+旧记录（`pptkit-classroom-v1/v2`、`pptx-v1`）照旧按原契约和原渲染器导出，也照旧按页微调和看图审查：
+
 ```mermaid
 flowchart LR
     L["讲义版本"] --> P["presentations.py<br/>请求与输出校验"]
@@ -230,7 +248,7 @@ flowchart LR
     LS --> H["handouts.teacher_book<br/>课堂流程表的课件页码"]
 ```
 
-新任务冻结模板 ID、模板 SHA-256、映射版本和完整请求；历史课件按原渲染版本导出。单页微调只让模型返回目标页，服务端合并后校验其他页不变。
+新任务冻结模板 ID、模板 SHA-256、映射版本和完整请求；历史课件按原渲染版本导出。单页（v4 是单段）微调只让模型返回目标页或段，服务端合并后校验其他部分不变。v4 记录和按设计排版的课件一样，每次下载都按当前排版代码重新分页。学生看的页上不印 AI 提示和来源；来源只在封面备注里留一行，完整的生成记录在课件记录里。
 
 ### 4.4 上传资料进入讲义
 
@@ -346,7 +364,7 @@ Electron（45.x，打包工具 electron-builder 26.18）主进程启动自带的
 | 分章节生成（旧版） | `lecture/sectioned.py`、`prompts/lecture-sectioned-*.md` | 冻结上下文里的 `sectioned`、章节配额与篇幅检查一致、`test_pipeline_v3.py` |
 | 公式与图 | `render/figures.py`、`render/richdoc.py`、`app.js` 的 `renderMarkdown` | 网页、HTML、Word、纯文本四种输出，`prompts/lecture-format-rich-v1.md` 里的图格式 |
 | 审核与章节调整 | `lecture/reviews.py`、`lecture/sections.py` | 版本锁、复核标记、引用检查、旧记录仍能读取和下载 |
-| PPT | `slides/presentations.py`、`slides/ppt_story.py`、`slides/pptkit_export.py`；按课堂设计排版的课件另有 `slides/lesson_slides.py`、`slides/lesson_layout.py`、`render/mathtext.py` | 模板版本、视觉审查、单页微调、`test_presentations.py`；按设计排版的页面改动后跑 `test_lesson_slides.py`（每个模板都要过版式检查），并用 LibreOffice 渲染看一遍 |
+| PPT | `slides/presentations.py`、`slides/lesson_beats.py`、`slides/ppt_story.py`、`slides/pptkit_export.py`；按课堂设计排版的课件另有 `slides/lesson_slides.py`、`slides/lesson_layout.py`、`render/mathtext.py`；预览是 `slides/slide_svg.py` | 模板版本、视觉审查、单页微调、`test_presentations.py`（旧记录）、`test_lesson_beats.py`（新记录）；排版改动后跑 `test_lesson_slides.py`、`test_slide_quality.py` 和 `test_slide_svg.py`（每个模板都要过版式检查和读者检查），并用 LibreOffice 渲染看一遍 |
 | 出题 / 阅卷 / 授课包 | `quiz/quizzes.py`、`quiz/grading.py`、`render/packages.py`、`render/handouts.py` | 冻结版本与 JSON 模式、题号映射、学生练习 / 课后检测与学生学案不含答案和来源编号、`packages.js` 的导出内容列表、`test_packages.py` 与 `test_lesson_design.py` |
 | 模型配置 | `llm/model_settings.py`、`llm/model_import.py`、`llm/qwen.py`、`retrieval/vision.py`、`llm/embed.py` | 三个通道的区别、密钥遮蔽（导入结果不回传已保存的密钥）、已保存的密钥只在地址仍是同一服务时沿用（`model_settings.same_service`：协议、主机、端口相同；测试、读取模型列表、保存共用）、同一服务保留已配好的模型、重启生效、`test_model_settings.py`、`test_model_import.py` |
 | 客户端空库 / 开发环境演示数据 | `edition.py`、`init_db.py`、`course/courses.py` 的预置课程、`index.html` 中的 `release` 分支 | 客户端空库可从零建课（`test_edition.py`）、`desktop/scripts/stage.mjs` 的文件白名单 |

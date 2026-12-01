@@ -1070,13 +1070,22 @@ class DesignedPipeline(base.CourseJobTests):
         outline = self.client.get(f'/api/lectures/{lecture_id}/lesson-slides')
         self.assertEqual(outline.status_code, 200, outline.json)
         data = outline.json
-        self.assertEqual((data['version'], data['visible'], data['segments']), ('lesson-slides-v3', expected['visible'], expected['pages']))
-        self.assertEqual((data['default_template'], data['pages'][-1]['hidden'], data['pages'][0]['layout']), ('teaching-blue', False, 'cover'))
+        self.assertEqual((data['version'], data['visible'], data['segments']), ('lesson-slides-v4', expected['visible'], expected['pages']))
+        self.assertEqual((data['default_template'], data['template'], data['pages'][-1]['hidden'], data['pages'][0]['layout']),
+                         ('teaching-blue', 'teaching-blue', False, 'cover'))
+        # Pages are cut to the chosen template's frame: the outline asked for a template is the deck downloaded on it.
+        framed = self.client.get(f'/api/lectures/{lecture_id}/lesson-slides?template=notebook').json
+        self.assertEqual(framed['template'], 'notebook')
         download = self.client.get(f'/api/lectures/{lecture_id}/lesson-slides/download?template=notebook')
         self.assertEqual(download.status_code, 200)
         self.assertIn(f'filename=lecture-{lecture_id}-slides.pptx', download.headers['Content-Disposition'])
         slides = list(Presentation(BytesIO(download.get_data())).slides)
-        self.assertEqual(len(slides), len(expected['slides']))
+        self.assertEqual(len(slides), framed['visible'])
+        # The preview of each page is read back from the same file: its texts are those of the downloaded slide.
+        from slides.slide_svg import deck_svgs
+        self.assertEqual([page['svg'] for page in framed['pages']],
+                         deck_svgs(download.get_data(), lambda name: f'/api/presentation-templates/notebook/media/{name}', 'd'))
+        self.assertEqual(self.client.get(f'/api/lectures/{lecture_id}/lesson-slides?template=nope').status_code, 400)
         self.assertEqual([slide._element.get('show') for slide in slides], [None] * len(slides))
         self.assertEqual(self.client.get(f'/api/lectures/{lecture_id}/lesson-slides/download?template=nope').status_code, 400)
         # The package can carry these slides; the run sheet then says which pages each segment uses.
@@ -1086,7 +1095,7 @@ class DesignedPipeline(base.CourseJobTests):
         archive = ZipFile(BytesIO(self.client.get(f'/api/lectures/{lecture_id}/package?slides=teaching-blue').get_data()))
         self.assertIn('授课课件.pptx', archive.namelist())
         manifest = json.loads(archive.read('附件/授课包清单.json'))
-        self.assertEqual(manifest['presentation'], {'built_from': 'lesson_design', 'version': 'lesson-slides-v3',
+        self.assertEqual(manifest['presentation'], {'built_from': 'lesson_design', 'version': 'lesson-slides-v4',
                                                     'template': 'teaching-blue', 'pages': expected['visible']})
         book = archive.read('附件/教师用书.md').decode()
         self.assertIn('| 题目 | 课件 |', book)

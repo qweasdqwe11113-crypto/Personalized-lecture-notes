@@ -308,6 +308,10 @@ class PresentationIntegrationTests(ProfileDatabaseFixture):
         # These tests stub language generation; never send their fake decks to a real VLM.
         self.aesthetic_patch = patch('slides.presentations._aesthetic_reviews', None)
         self.aesthetic_patch.start()
+        # These tests cover records made before teaching beats (v3 pages): they stay readable, editable and
+        # reviewable. New records are covered by test_lesson_beats.
+        self.version_patch = patch('slides.presentations.NEW_VERSION', DESIGN_VERSION)
+        self.version_patch.start()
         self.queue = JobQueue(lambda: module.db(), module.execute_job)
         self.queue_patch = patch.object(module, 'TASKS', self.queue)
         self.queue_patch.start()
@@ -315,6 +319,7 @@ class PresentationIntegrationTests(ProfileDatabaseFixture):
     def tearDown(self):
         self.queue.wait_idle(10); self.queue.close(); self.queue_patch.stop()
         self.aesthetic_patch.stop()
+        self.version_patch.stop()
 
     def submit(self, reply=None, **changes):
         def model(prepared, attempted):

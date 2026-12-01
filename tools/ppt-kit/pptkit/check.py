@@ -16,6 +16,9 @@ EMU_PER_PT = 12700
 CN_RE = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
 
 
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
 def _text_width(text: str, size: float) -> float:
     cn = len(CN_RE.findall(text))
     other = len(text) - cn
@@ -30,15 +33,23 @@ def _need_height(shape) -> float:
         return 0.0
     need = 0.0
     for p in tf.paragraphs:
-        text = "".join(r.text for r in p.runs)
-        sizes = [r.font.size.pt for r in p.runs if r.font.size is not None]
+        # All text of the paragraph, also runs under mc:AlternateContent (the fallback of a formula object).
+        text = "".join(t.text or "" for t in p._p.iter(_A + "t"))
+        sizes = [int(rpr.get("sz")) / 100 for rpr in p._p.iter(_A + "rPr") if rpr.get("sz")]
         size = max(sizes) if sizes else 17.0
         if not text.strip():
             need += size * 0.7
             continue
         lines = max(1, math.ceil(_text_width(text, size) / avail))
-        ls = p.line_spacing if isinstance(p.line_spacing, float) else 1.3
-        need += lines * size * ls
+        spacing = p.line_spacing
+        if isinstance(spacing, float):
+            pitch = size * spacing
+        elif spacing is not None:
+            # Spacing set in points (python-pptx Length, an int in EMU): the real pitch, whatever the font size.
+            pitch = spacing / EMU_PER_PT
+        else:
+            pitch = size * 1.3
+        need += lines * pitch
         if p.space_after is not None:
             need += p.space_after / EMU_PER_PT
     return need
@@ -78,9 +89,11 @@ def check(path: str, *, overflow_tol: float = 1.08,
                 out.append(("error", f"{tag} 越界 L{l:.0f} T{t:.0f} R{r:.0f} B{b:.0f} "
                                       f"(画布 {W:.0f}x{H:.0f}) name={sh.name}"))
 
-            if not getattr(sh, "has_text_frame", False) or not sh.text_frame.text.strip():
+            if not getattr(sh, "has_text_frame", False):
                 continue
-            text = sh.text_frame.text.strip()
+            text = "".join(t.text or "" for t in sh.text_frame._txBody.iter(_A + "t")).strip()
+            if not text:
+                continue
 
             for p in sh.text_frame.paragraphs:
                 # 页脚区（y>600）不计入字号统计

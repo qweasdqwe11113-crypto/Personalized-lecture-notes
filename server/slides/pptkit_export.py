@@ -10,7 +10,8 @@ import sys
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.util import Pt
+from pptx.oxml.ns import qn
+from pptx.util import Length, Pt
 
 from paths import REPO
 from slides.pptx_export import source_notes
@@ -42,15 +43,58 @@ def plain(value):
     return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', '', str(value))
 
 
+def _scale_text(frames, scale):
+    for frame in frames:
+        for paragraph in frame.paragraphs:
+            # Spacing set in points does not follow the font size: scale it too, or lines of a
+            # shrunken font stay as far apart as before and run into the next box.
+            if isinstance(paragraph.line_spacing, Length):
+                paragraph.line_spacing = Pt(paragraph.line_spacing.pt * scale)
+            for name in ('space_before', 'space_after'):
+                if getattr(paragraph, name) is not None:
+                    setattr(paragraph, name, Pt(getattr(paragraph, name).pt * scale))
+            # Every run, also those under mc:AlternateContent (a formula object and its fallback text).
+            for properties in paragraph._p.iter(qn('a:rPr')):
+                if properties.get('sz'):
+                    properties.set('sz', str(max(100, round(int(properties.get('sz')) * scale))))
+
+
+def _scale_shape(shape, scale, left, top):
+    """One shape scaled by scale and placed at (left, top) points; text, tables and spacing scale with it."""
+    shape.left, shape.top = Pt(left), Pt(top)
+    shape.width = Pt(shape.width / 12700 * scale)
+    shape.height = Pt(shape.height / 12700 * scale)
+    frames = [shape.text_frame] if shape.has_text_frame else []
+    if shape.has_table:
+        table = shape.table
+        for column in table.columns:
+            column.width = round(column.width * scale)
+        for row in table.rows:
+            row.height = round(row.height * scale)
+        for cell in table.iter_cells():
+            for margin in ('margin_left', 'margin_right', 'margin_top', 'margin_bottom'):
+                setattr(cell, margin, round(getattr(cell, margin) * scale))
+            frames.append(cell.text_frame)
+    _scale_text(frames, scale)
+
+
+def scale_shapes(slide, scale):
+    """A page drawn in layout units (lesson_layout) converted to the slide's points: everything times scale,
+    with no offset, because the page was already laid out on this slide's own frame."""
+    if abs(scale - 1) < 1e-9:
+        return
+    for shape in slide.shapes:
+        _scale_shape(shape, scale, shape.left / 12700 * scale, shape.top / 12700 * scale)
+
+
 def fit_template_shapes(slide, width, height, region, *, zones=False):
-    """Uniformly fit toolkit geometry into a native template's safe region."""
+    """Uniformly fit toolkit geometry into a native template's safe region (model-adapted decks)."""
     x, y, w, h = region
     scale = min(width * w / CANVAS_W, height * h / CANVAS_H)
     ox = width * x + (width * w - CANVAS_W * scale) / 2
     oy = height * y + (height * h - CANVAS_H * scale) / 2
     for shape in slide.shapes:
         original_top = shape.top / 12700
-        shape.left = Pt(ox + shape.left / 12700 * scale)
         if zones:
             # Technical-office's pencil separates the title area from the body;
             # keep the full page width instead of shrinking below the artwork.
@@ -58,25 +102,7 @@ def fit_template_shapes(slide, width, height, region, *, zones=False):
                    154 + (original_top - 164) * scale if original_top >= 164 else original_top * scale)
         else:
             top = oy + original_top * scale
-        shape.top = Pt(top)
-        shape.width = Pt(shape.width / 12700 * scale)
-        shape.height = Pt(shape.height / 12700 * scale)
-        frames = [shape.text_frame] if shape.has_text_frame else []
-        if shape.has_table:
-            table = shape.table
-            for column in table.columns:
-                column.width = round(column.width * scale)
-            for row in table.rows:
-                row.height = round(row.height * scale)
-            for cell in table.iter_cells():
-                for margin in ('margin_left', 'margin_right', 'margin_top', 'margin_bottom'):
-                    setattr(cell, margin, round(getattr(cell, margin) * scale))
-                frames.append(cell.text_frame)
-        for frame in frames:
-            for paragraph in frame.paragraphs:
-                for run in paragraph.runs:
-                    if run.font.size is not None:
-                        run.font.size = Pt(run.font.size.pt * scale)
+        _scale_shape(shape, scale, ox + shape.left / 12700 * scale, top)
 
 
 LESSON_TEMPLATE_ERROR = '课件模板不可用，请换一个模板。'
@@ -103,6 +129,10 @@ def build_lesson_pptx(deck, template_id):
     profile = template['profile']
     skin = profile.get('skin')
     theme = Theme.from_dict(profile['palette'] if skin else template['theme']['palette'])
+    frame = lesson_layout.frame_for(template)
+    if deck.get('frame', lesson_layout.DEFAULT.key) != frame.key:
+        raise ValueError(f'课件是按「{deck.get("frame")}」的版面排的，不能画到「{frame.key}」上。')
+    unit = lesson_layout.unit_of(template)
     pages = deck['slides']
     for index, page in enumerate(pages, 1):
         if native:
@@ -116,11 +146,9 @@ def build_lesson_pptx(deck, template_id):
         slide.name = plain(page['title'])
         if page.get('hidden'):
             slide._element.set('show', '0')
-        lesson_layout.draw(slide, theme, page, page['progress'], plain(deck['label']), index, deck['visible'], skin=skin)
-        if native:
-            region = profile.get('cover_region', profile['region']) if index == 1 else profile['region']
-            fit_template_shapes(slide, prs.slide_width / 12700, prs.slide_height / 12700, region,
-                                zones=profile.get('zones', False))
+        lesson_layout.draw(slide, theme, page, page['progress'], plain(deck['label']), index, deck['visible'],
+                           skin=skin, g=frame)
+        scale_shapes(slide, unit)
         slide.notes_slide.notes_text_frame.text = plain(page['notes'])
     output = BytesIO()
     prs.save(output)

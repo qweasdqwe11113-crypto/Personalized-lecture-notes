@@ -39,6 +39,8 @@
 .ppt-design-outline .ppt-design-page { color:#708198; font-size:var(--fs-12); }
 .ppt-design-outline strong { display:block; color:#143f88; margin:2px 0 4px; }
 .ppt-design-outline p { margin:2px 0; white-space:pre-wrap; }
+.ppt-svg { display:block; width:100%; height:auto; margin:4px 0; border:1px solid #d9e2ef; border-radius:4px; background:#fff; }
+.ppt-page > .ppt-svg { box-shadow:var(--shadow-2); }
 .ppt-design-outline details { margin-top:6px; color:#4b5a6e; font-size:var(--fs-12); }
 #ppt-form[hidden],.ppt-design[hidden] { display:none; }
 .ppt-settings { display:grid; grid-template-columns:140px 1fr; gap:16px; align-items:start; }

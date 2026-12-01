@@ -869,9 +869,13 @@ _NUMBERED = re.compile(r'(?:作业|练习|例题)?题号[ \t：:]*(?=(?:前测|�
 
 
 def figure_spec(design, spec):
-    """A figure's data with display names in its words (「例1 后验」, not 「E1 后验」); numbers untouched."""
+    """A figure's data with display names in its words (「例1 后验」, not 「E1 后验」); numbers untouched.
+
+    A figure is drawn for students, so a source marker a model wrote into a label ("原方程 [M3]") is left out;
+    the segment keeps its sources."""
     if isinstance(spec, dict):
-        return {key: humanize(design, value) if key in ('title', 'label', 'root', 'note') and isinstance(value, str)
+        return {key: humanize(design, re.sub(r'[ \t]*\[[MV]\d+\]', '', value).strip())
+                if key in ('title', 'label', 'root', 'note') and isinstance(value, str)
                 else figure_spec(design, value) for key, value in spec.items()}
     if isinstance(spec, list):
         return [figure_spec(design, value) for value in spec]
