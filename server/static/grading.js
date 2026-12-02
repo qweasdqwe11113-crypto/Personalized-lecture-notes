@@ -1,12 +1,37 @@
 "use strict";
 (() => {
-  const labels = {reading:'正在提取题目与作答…', grading:'正在逐题批改…', completed:'阅卷完成 · 建议评分需教师复核', failed:'阅卷失败'};
+  const labels = {reading:'正在提取题目与作答…', grading:'正在逐题批改…', checking:'正在逐题核对…', completed:'阅卷完成 · 建议评分需教师复核', failed:'阅卷失败'};
+  const BUSY = ['reading', 'grading', 'checking'];
+  // What the 阅卷 Agent did with one question (agents/grading.py ACTIONS), in the words of the 处理 line.
+  function reviewText(review, q) {
+    const points = value => value === null ? '待核对' : `${value} 分`;
+    switch (review.action) {
+      case 'first_pass': return '沿用第一遍';
+      case 'confirmed': return 'Agent 已核对，分数不变';
+      case 'changed': return `已改分（原 ${points(review.from_score)} → ${points(q.score)}）`;
+      case 'escalated': return '交教师核对';
+      case 'unfinished': return '未核对完，沿用第一遍' + (review.note ? `：${review.note}` : '');
+      default: return review.action;
+    }
+  }
+  function agentLine(agent) {
+    if (!agent) return '';
+    if (!agent.ran) return agent.reason || '';
+    const done = agent.questions || [], count = action => done.filter(e => e.action === action).length;
+    if (!agent.selected?.length) return '阅卷 Agent：第一遍没有需要复查的题。';
+    const parts = [['changed', '题已改分'], ['escalated', '题交教师'], ['unfinished', '题未核对完']]
+      .filter(([action]) => count(action)).map(([action, words]) => count(action) + ' ' + words);
+    return `阅卷 Agent 复查了 ${agent.selected.length} 题` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
+      + (agent.note ? agent.note : '');
+  }
   let activeId, timer;
   const message = text => { $('grading-error').textContent = text || ''; $('grading-error').hidden = !text; };
   const historyError = text => { $('grading-history-error').textContent = text || ''; $('grading-history-error').hidden = !text; };
   function render(row) {
     window.dispatchEvent(new CustomEvent('grading-record-shown', {detail: row}));
-    $('grading-status').textContent = labels[row.status] || row.status;
+    const total = row.agent?.selected?.length, done = row.agent?.questions?.length || 0;
+    $('grading-status').textContent = row.status === 'checking' && total ? `正在逐题核对（${Math.min(done + 1, total)}/${total}）…`
+      : labels[row.status] || row.status;
     $('grading-status').dataset.status = row.status;
     $('grading-extraction').hidden = !row.extracted;
     $('grading-extracted').textContent = row.extracted || '';
@@ -19,6 +44,7 @@
     if (!result) { $('grading-summary').textContent = row.filename + ' · ' + labels[row.status]; return; }
     $('grading-download').href = '/api/grading/' + row.id + '/download';
     $('grading-summary').textContent = `${row.filename} · 共 ${result.questions.length} 题 · 已评得分 ${result.score} / 全卷 ${result.max_score} 分 · 待核对 ${result.pending} 题。所有分数均为建议评分。`;
+    if (agentLine(row.agent)) $('grading-results').append(el('p', agentLine(row.agent), 'helper grading-agent-note'));
     if (row.objectives?.length) {
       // A quiz written for a designed lesson: how each learning objective went, from the same suggested scores.
       const box = el('section', undefined, 'grading-objectives');
@@ -34,6 +60,19 @@
       card.append(heading);
       for (const [title, text] of [['题目',q.stem],['学生作答',q.student_answer]]) {
         const p = el('p'); p.append(el('strong', title + '：'), document.createTextNode(text)); card.append(p);
+      }
+      if (q.cause) {
+        const p = el('p', undefined, 'grading-cause');
+        p.append(el('strong', '错因：'), document.createTextNode(q.cause + (q.cause_detail ? ` · ${q.cause_detail}` : '') + (q.history_note ? `（${q.history_note}）` : '')));
+        card.append(p);
+      }
+      if (q.review) {
+        const p = el('p', undefined, 'grading-review'); p.dataset.action = q.review.action;
+        p.append(el('strong', '处理：'), document.createTextNode(reviewText(q.review, q)));
+        card.append(p);
+        const entry = row.agent?.questions?.find(e => e.number === q.number);
+        const trace = entry?.agent && window.agentTrace?.render(entry.agent);
+        if (trace) card.append(trace);
       }
       const details = el('details'); details.open = state !== 'correct';
       details.append(el('summary', '参考答案与评分解析'));
@@ -59,11 +98,11 @@
           open(row.id).catch(e => message(e.message));
         };
         const remove = el('button', '删除…', 'secondary delete-entry'); remove.type = 'button';
-        remove.disabled = ['reading', 'grading'].includes(row.status);
+        remove.disabled = BUSY.includes(row.status);
         remove.onclick = async () => {
           try {
             const done = await confirmDeletion({title: `删除阅卷记录「${row.filename}」`,
-              lines: ['上传的答卷、识读出的答卷文字和评分结果'], action: () => postDelete(`/api/grading/${row.id}/delete`)});
+              lines: ['上传的答卷、识读出的答卷文字和评分结果', '保存的答卷页面图片和逐题核对的处理过程'], action: () => postDelete(`/api/grading/${row.id}/delete`)});
             if (done) history();
           } catch (e) { historyError(e.message); }
         };
@@ -76,7 +115,7 @@
     const row = await api('/api/grading/' + id);
     if (activeId !== id) return;
     render(row);
-    const pending = ['reading','grading'].includes(row.status);
+    const pending = BUSY.includes(row.status);
     if (pending) timer = setTimeout(() => poll(id).catch(e => message(e.message)), 1800);
     else await history();
   }
@@ -97,6 +136,7 @@
     if (reference) body.append('reference',reference);
     body.append('requirements',$('grading-requirements').value);
     if (quiz) body.append('quiz_id', quiz);
+    if ($('grading-student').value) body.append('student_id', $('grading-student').value);
     $('grading-submit').disabled = true;
     try {
       const response = await fetch('/api/grading',{method:'POST',body});
@@ -126,8 +166,23 @@
     quizzesLoaded = true; syncAnswerMode();
   }
   let quizzesLoaded = false;
-  window.addEventListener('hashchange', () => { if (location.hash === '#grading') quizzes().catch(() => {}); });
+  // 这是谁的作答: students of the current class first; none chosen by default.
+  async function students() {
+    const select = $('grading-student'), selected = select.value;
+    const data = await api('/api/course-tasks'), scope = window.workspaceScope;
+    const members = new Set(scope?.classStudents() || []), cls = scope?.klass();
+    const option = s => { const o = el('option', `${s.name} · ${s.subtitle}`); o.value = s.id; return o; };
+    const group = (label, list) => { const g = el('optgroup'); g.label = label; g.append(...list.map(option)); return g; };
+    const inClass = data.students.filter(s => members.has(s.id)), others = data.students.filter(s => !members.has(s.id));
+    select.replaceChildren(el('option', '不选择'), ...(cls && inClass.length
+      ? [group(cls.name, inClass), ...(others.length ? [group('其他学生', others)] : [])] : data.students.map(option)));
+    select.firstChild.value = '';
+    if (Array.from(select.options).some(o => o.value === selected)) select.value = selected;
+  }
+  window.addEventListener('hashchange', () => { if (location.hash === '#grading') { quizzes().catch(() => {}); students().catch(() => {}); } });
+  window.addEventListener('scope-changed', () => students().catch(() => {}));
   quizzes().catch(() => {});
+  students().catch(() => {});
   $('grading-refresh').onclick = history;
   window.addEventListener('grading-history-open', history);
   history();

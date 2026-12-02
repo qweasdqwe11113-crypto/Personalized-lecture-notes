@@ -47,6 +47,7 @@ from course.roster_import import register_roster_import
 from quiz.quizzes import QuizQueue, grading_reference, register_quizzes
 from course.knowledge import KnowledgeQueue, register_knowledge
 from quiz.grading import register_grading
+from agents.grading import Hooks as GradingHooks
 from lecture.evaluation import register_evaluation
 from edition import data_dir, release
 from retrieval.uploads import ImportError as UploadError, register_uploads
@@ -71,9 +72,29 @@ DSN = os.environ.get('DATABASE_URL', 'postgresql:///lecture_demo_prototype')
 MODEL = os.environ.get('QWEN_MODEL', 'qwen3.8-27b')
 # One gate for every language-model call; MODEL_CONCURRENCY=1 restores strictly serial calls.
 GENERATION_LOCK = ModelGate(configured_limit())
-# QUIZZES is created below; the lambda resolves it when a grading upload names a quiz.
+
+
+def _grading_student(student_id):
+    with db() as conn:
+        row = conn.execute('SELECT id,name FROM students WHERE id=%s', (student_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def _grading_history(student_id, knowledge_id):
+    """The student's latest confirmed evidence on a quiz question's point (or the point it was merged into)."""
+    with db() as conn:
+        row = conn.execute('SELECT canonical_id FROM knowledge_aliases WHERE knowledge_id=%s', (knowledge_id,)).fetchone()
+        ids = list(dict.fromkeys([knowledge_id, *([row['canonical_id']] if row else [])]))
+        rows = evidence_history(conn, student_id, ids, limit=3)
+    return [dict(observed_on=(r['observed_at'] or r['created_at'])[:10], source=r['source'], task=r['task_content'],
+                 performance=r['performance'], state=r['confirmed_state']) for r in rows]
+
+
+# QUIZZES and AGENTS are created below; the lambdas resolve them when a paper is uploaded.
 recover_grading = register_grading(app, DATA, lambda prepared, attempt: call_qwen(prepared, attempt), GENERATION_LOCK,
-                                   quiz_reference=lambda job_id: grading_reference(QUIZZES.detail(job_id)))
+                                   quiz_reference=lambda job_id: grading_reference(QUIZZES.detail(job_id)),
+                                   hooks=GradingHooks(ready=lambda: AGENTS.ready('grading'), student=_grading_student,
+                                                      history=_grading_history))
 EMBEDDER = QwenEmbedder()
 RETRIEVAL_LIMIT = 6
 

@@ -628,7 +628,52 @@ function agentTraceListsEveryStep() {
   assert.equal(note.textContent, '达到 6 步上限');
 }
 
-const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+async function gradingShowsWhatTheAgentDid() {
+  const row = {id: 'x', filename: '答卷.pdf', status: 'completed', extracted: '…', reference_text: '', quiz_reference: null, objectives: [],
+    result: {score: 10, max_score: 20, pending: 0, questions: [
+      {number: '1', stem: '2+3=?', student_answer: '6', reference_answer: '5', basis: 'provided', max_score: 10, score: 0,
+       status: 'graded', feedback: '算错。', review: {action: 'first_pass', from_score: 0, from_status: 'graded', note: ''}},
+      {number: '2', stem: 'x+2=5', student_answer: 'x=3', reference_answer: 'x=3', basis: 'provided', max_score: 10, score: 10,
+       status: 'graded', feedback: '放大后看清是 x=3。', cause: null, review: {action: 'changed', from_score: null, from_status: 'needs_review', note: ''}}]},
+    agent: {ran: true, selected: [{number: '2', reasons: ['第一遍没能评分']}], questions: [{number: '2', action: 'changed',
+      agent: {status: 'finished', trace: [{step: 1, label: '重新识读', summary: '第 1 页下部：x=3'}, {step: 2, label: '提交评分', summary: '10 / 10 分'}]}}]}};
+  let shown = row;
+  const sent = [];
+  const e = environment(async url => url === '/api/grading' ? {records: []} : url === '/api/quizzes' ? {quizzes: []}
+    : url === '/api/course-tasks' ? {students: [{id: 7, name: '许嘉禾', subtitle: '初一（2）班'}]} : shown);
+  e.context.CustomEvent = class { constructor(name, options) { this.detail = options?.detail; } };
+  e.context.localStorage = {getItem: () => 'x', setItem() {}};
+  e.context.document.querySelector = () => null;
+  e.context.FormData = class { constructor() { this.entries = []; } append(...pair) { this.entries.push(pair); } };
+  e.context.fetch = async (url, options) => { sent.push(options.body.entries); return {ok: true, json: async () => ({id: 'x'})}; };
+  e.load('agent-trace.js'); e.load('grading.js');
+  for (let i = 0; i < 5; i++) await flush();
+  const [note, first, second] = e.$('grading-results').children;
+  assert.equal(note.textContent, '阅卷 Agent 复查了 1 题：1 题已改分。');
+  const line = card => card.children.find(c => c.className === 'grading-review');
+  assert.equal(line(first).children[1].textContent, '沿用第一遍');
+  assert.equal(line(second).children[1].textContent, '已改分（原 待核对 → 10 分）');
+  assert.equal(line(second).dataset.action, 'changed');
+  const trace = second.children.find(c => c.tagName === 'DETAILS' && c.className === 'agent-trace');
+  assert.equal(trace.children[0].children[0].textContent, '处理过程（2 步）');
+  assert.ok(!first.children.some(c => c.className === 'agent-trace'), 'a question the agent did not take has no trace');
+  assert.deepEqual(e.$('grading-student').children.map(o => [o.value, o.textContent]), [['', '不选择'], [7, '许嘉禾 · 初一（2）班']]);
+  shown = {...row, status: 'checking', result: null, agent: {ran: true, selected: [{number: '1'}, {number: '2'}], questions: [{number: '1'}]}};
+  e.$('grading-paper').files = [{size: 1}]; e.$('grading-reference').files = [{size: 1}];
+  e.$('grading-student').value = '7';
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  assert.deepEqual(sent[0].find(([key]) => key === 'student_id'), ['student_id', '7'], 'whose paper it is travels with the upload');
+  assert.equal(e.$('grading-status').textContent, '正在逐题核对（2/2）…');
+  shown = {...row, agent: {version: 'grading-agent-v1', ran: false, reason: '阅卷 Agent 已在设置里关闭。'},
+           result: {...row.result, questions: row.result.questions.map(({review, ...q}) => q)}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  for (let i = 0; i < 3; i++) await flush();
+  const plain = e.$('grading-results').children;
+  assert.equal(plain[0].textContent, '阅卷 Agent 已在设置里关闭。');
+  assert.ok(!plain[1].children.some(c => c.className === 'grading-review'), 'without the agent there is no 处理 line');
+}
+
+const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

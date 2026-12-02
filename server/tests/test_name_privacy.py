@@ -111,5 +111,32 @@ class NameIsNotSent(unittest.TestCase):
                          {'student': {'name': ANONYMOUS}, 'note': '王老师'})
 
 
+    def test_the_grading_agent_says_该生_in_every_step_and_tool_result(self):
+        from threading import Lock
+        from agents import grading as agent
+        from llm.qwen import ModelResult
+        from quiz.grading import parse_result
+        bodies = []
+
+        def model(prepared, attempt):
+            bodies.append(prepared.body)
+            name = 'student_history' if len(bodies) == 1 else 'submit_grade'
+            arguments = {} if len(bodies) == 1 else {'status': 'graded', 'score': 4, 'cause': '概念错误', 'feedback': '移项不变号。'}
+            return ModelResult('', tool_calls=[{'id': 'c', 'type': 'function',
+                                                'function': {'name': name, 'arguments': json.dumps(arguments)}}])
+        question = dict(number='1', stem='解方程 2x+3=7', student_answer=f'{NAME}：2x=7+3', reference_answer='x=2',
+                        basis='provided', max_score=10, score=4, status='graded', feedback=f'{NAME}移项没有变号。')
+        paper = agent.Paper(note=f'{NAME}这次是补考', student={'id': 7, 'name': NAME}, number_key=str,
+                            points={'1': {'knowledge_id': 1, 'knowledge_name': '等式的性质'}},
+                            history=lambda sid, kid: [{'performance': f'{NAME}写成 2x=7+3'}])
+        outcome, _ = agent.check_question(question, ['拿了部分分'], paper, call_model=model, gate=Lock(), model='m',
+                                          validate=parse_result, steps=6)
+        self.assertTrue(outcome.finished)
+        self.assertEqual(len(bodies), 2)
+        for body in bodies:
+            self.assertNotIn(NAME, body)
+        self.assertIn('该生写成 2x=7+3', bodies[1])
+
+
 if __name__ == '__main__':
     unittest.main()

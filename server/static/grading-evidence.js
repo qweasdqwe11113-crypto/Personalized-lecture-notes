@@ -34,14 +34,15 @@
     const [data] = await Promise.all([api(`/api/grading/${row.id}/evidence-drafts`), loadCatalog()]);
     if (current !== token) return;
     drafts = data;
-    drawScope();
+    drawScope(data.student_id);
     $('grading-evidence-date').value = data.observed_on || localDate(new Date());
     $('grading-evidence-date').max = localDate(new Date());
     await draw();
   }
   // Lessons of the current course and students of the current class come first; a quiz's own
   // lesson and the previously chosen student stay selectable.
-  function drawScope() {
+  // preferred: the student named when the paper was uploaded; it wins over the one chosen for an earlier paper.
+  function drawScope(preferred) {
     if (!catalog) return;
     const scope = window.workspaceScope, course = scope?.courseId(), quizKey = drafts?.quiz?.topic_key;
     const topicSelect = $('grading-evidence-topic'), studentSelect = $('grading-evidence-student');
@@ -55,7 +56,8 @@
     const inClass = catalog.students.filter(s => members.has(s.id)), others = catalog.students.filter(s => !members.has(s.id));
     const group = (label, list) => { const g = el('optgroup'); g.label = label; g.append(...list.map(s => option(s.id, `${s.name} · ${s.subtitle}`))); return g; };
     studentSelect.replaceChildren(option('', '请选择学生'), ...(cls && inClass.length ? [group(cls.name, inClass), ...(others.length ? [group('其他学生', others)] : [])] : catalog.students.map(s => option(s.id, `${s.name} · ${s.subtitle}`))));
-    if (catalog.students.some(s => String(s.id) === previous)) studentSelect.value = previous;
+    const wanted = preferred != null ? String(preferred) : previous;
+    if (catalog.students.some(s => String(s.id) === wanted)) studentSelect.value = wanted;
   }
   window.addEventListener('scope-changed', () => {
     if (record && drafts) loadCatalog().then(() => { drawScope(); return draw(); }).catch(e => status(e.message));

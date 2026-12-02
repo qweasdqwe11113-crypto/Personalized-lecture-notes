@@ -217,19 +217,33 @@ def grading_preview(root, identity):
                if _table(store, 'grading_jobs') else None)
     if row is None:
         raise DeletionError('阅卷记录不存在。', 404)
-    return dict(kind='grading', id=identity, title=row['filename'], busy=row['status'] in ('reading', 'grading'))
+    return dict(kind='grading', id=identity, title=row['filename'], busy=row['status'] in ('reading', 'grading', 'checking'))
 
 
 def delete_grading(root, identity):
     preview = grading_preview(root, identity)
     if preview['busy']:
-        raise DeletionError('这份答卷还在识读或评分，请等它结束后再删除。', 409)
+        raise DeletionError('这份答卷还在识读、评分或核对，请等它结束后再删除。', 409)
     store = _sqlite(root, 'grading.sqlite3')
     with closing(store):
         with store:
             store.execute('DELETE FROM grading_jobs WHERE id=?', (identity,))
-        store.execute('VACUUM')   # the read-out answers leave the file
+            if _table(store, 'grading_pages'):   # the page images kept for the 阅卷 Agent's re-reading
+                store.execute('DELETE FROM grading_pages WHERE job_id=?', (identity,))
+        store.execute('VACUUM')   # the read-out answers and page images leave the file
     return preview
+
+
+def forget_grading_student(root, student_id):
+    """A deleted student's papers stay in 阅卷记录 (they are deleted on their own) but name no one."""
+    store = _sqlite(root, 'grading.sqlite3')
+    if store is None:
+        return
+    with closing(store):
+        columns = {row[1] for row in store.execute('PRAGMA table_info(grading_jobs)')} if _table(store, 'grading_jobs') else set()
+        if 'student_id' in columns:
+            with store:
+                store.execute('UPDATE grading_jobs SET student_id=NULL WHERE student_id=?', (student_id,))
 
 
 def register_deletion(app, db, root):
@@ -268,7 +282,9 @@ def register_deletion(app, db, root):
     def deletion_student(student_id):
         data = body()
         with db() as conn:
-            return jsonify(deleted=delete_student(conn, student_id, data.get('confirm_name')))
+            deleted = delete_student(conn, student_id, data.get('confirm_name'))
+        forget_grading_student(root, student_id)
+        return jsonify(deleted=deleted)
 
     @app.get('/api/lectures/<int:lecture_id>/delete-preview')
     def deletion_lecture_preview(lecture_id):

@@ -386,6 +386,9 @@
      <label for="grading-paper">学生作答材料</label>
      <input id="grading-paper" type="file" accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.tif,.tiff,.pdf,.docx,.txt,.md" required>
      <p class="helper">上传包含题目与学生作答的试卷或答题照片。</p><details class="upload-guidance"><summary>支持格式与上传限制</summary><p>支持图片、PDF、Word、TXT 和 Markdown；每次总计10 MB，最多30题，每份最多8张图片或8页PDF。较长试卷请拆分上传。</p></details>
+     <label for="grading-student">这是谁的作答 <span>选填</span></label>
+     <select id="grading-student"><option value="">不选择</option></select>
+     <p class="helper">选了以后，复查时会对照这名学生以往的证据，记入画像时也不用再选。</p>
      </div>
      <div class="form-col">
      <fieldset class="grading-answer-source"><legend>参考答案来源</legend>

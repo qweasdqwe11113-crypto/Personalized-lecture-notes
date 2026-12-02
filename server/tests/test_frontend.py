@@ -18,6 +18,9 @@ class FrontendTests(unittest.TestCase):
     def test_the_agent_trace_lists_every_step_and_counts_model_calls(self):
         self.run_case('agentTraceListsEveryStep')
 
+    def test_grading_shows_what_the_agent_did(self):
+        self.run_case('gradingShowsWhatTheAgentDid')
+
     def test_a_reopened_lecture_shows_and_marks_its_newest_version(self):
         self.run_case('reopenedLectureShowsItsNewestVersion')
 
