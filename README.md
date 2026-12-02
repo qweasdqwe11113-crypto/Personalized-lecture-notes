@@ -10,17 +10,18 @@
 | --- | --- |
 | 首页 Home | See the next step, the lesson preparation workflow and recent lectures |
 | 讲义 Lectures | Generate lectures for a whole class or individual students, run class batches, revise individual sections, compare and export. The 配套练习 (Matching exercises) and 授课课件 (Classroom slides) tabs provide matching quizzes, editable PPTX slides and lesson packages |
-| 出题 Quizzes | Exercises by course, level, difficulty and type; student and teacher versions |
-| 阅卷 Grading | Upload answers (images, PDF, Word), get suggested scores, confirm evidence into student profiles |
+| 出题 Quizzes | Exercises by course, level, difficulty and type; student and teacher versions. Every answer is checked against a blind re-solve, and an agent corrects, rewrites or flags the ones that disagree |
+| 阅卷 Grading | Upload answers (images, PDF, Word), get suggested scores, confirm evidence into student profiles. An agent re-checks doubtful questions and hands the ones it cannot settle to the teacher |
 | 课程 Courses | Lessons, course resources and a knowledge library recognized from uploads and confirmed by the teacher |
 | 班级 Classes | Rosters with CSV import, class profiles, each student's record and learning evidence |
 | 记录 Records | Lecture, quiz and grading records, including lecture generation history and background jobs |
-| 设置 Settings | Appearance, model configuration and service checks |
+| 设置 Settings | Appearance, model configuration, service checks and agent switches |
 
 How it behaves:
 
 - Every model request is saved with its SHA-256 before it is sent, and history does not change when materials or profiles change later.
 - The model never edits a student profile; a teacher confirms every change.
+- The three agents (grading re-check, learner-based retrieval, answer check) only run read-only queries and never write a profile. Each can be switched off, and without tool calls the steps run as before.
 - Images are read by a separate vision model; the language model receives only the text.
 
 ## Install the desktop app
@@ -76,7 +77,7 @@ Tests use a temporary schema in the dedicated database and never call a real mod
 ## Layout
 
 ```text
-server/       Flask API and web page: lecture/ slides/ quiz/ course/ retrieval/ llm/ render/, prompts/, static/, tests/
+server/       Flask API and web page: lecture/ slides/ quiz/ course/ retrieval/ llm/ render/ agents/, prompts/, static/, tests/
 desktop/      Electron client and installers
 tools/        dev.sh, icon builder, ppt-kit/ (slide layout engine)
 assets/       Slide templates
@@ -95,7 +96,7 @@ What a run writes (uploads, grading records) goes to `.runtime/`, which is not c
 
 ## Status
 
-The features above are implemented and covered by automated tests. Real-model testing has been small, and no lecture has been scored by an independent teacher, so nothing is claimed about saved preparation time or learning gains. Lectures and quizzes still contain occasional math errors. Measurements and open problems: [docs/design.md](docs/design.md).
+The features above are implemented and covered by automated tests. Real-model testing has been small, and no lecture has been scored by an independent teacher, so nothing is claimed about saved preparation time or learning gains. Lectures and quizzes still contain occasional math errors. The three agents were compared on and off only on small synthetic sets. Measurements and open problems: [docs/design.md](docs/design.md).
 
 ## License
 
