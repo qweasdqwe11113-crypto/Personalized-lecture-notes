@@ -46,3 +46,13 @@
 .quiz-lecture-link strong {font-size:var(--fs-13)}
 .quiz-lecture-link .helper {margin:4px 0 0}
 .quiz-lecture-link button {flex:none}
+/* The answer check's mark on a question (quizzes.js checkMark) */
+.quiz-check {border-left:3px solid var(--ok, var(--line));padding:2px 0 2px 12px;margin:0 0 14px}
+.quiz-check strong {font-size:var(--fs-13)}
+.quiz-check p {font-size:var(--fs-13)}
+.quiz-check.quiz-check-review, .quiz-check.quiz-check-unchecked {border-left-color:var(--warn, var(--line))}
+.quiz-check.quiz-check-rewritten, .quiz-check.quiz-check-corrected, .quiz-check.quiz-check-edited {border-left-color:var(--accent, var(--line))}
+.quiz-check-original {margin-top:6px;font-size:var(--fs-13)}
+.quiz-check-original summary {cursor:pointer;color:var(--gray-700)}
+.quiz-check-badge {margin-left:10px;font-weight:400;font-size:var(--fs-12);color:var(--gray-700)}
+.quiz-check-badge.quiz-check-review, .quiz-check-badge.quiz-check-unchecked {color:var(--warn, var(--gray-700))}

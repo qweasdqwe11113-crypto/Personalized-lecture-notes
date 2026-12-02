@@ -34,6 +34,8 @@ coverage/
 
 # 本地运行数据、日志与临时文件
 .runtime/
+# 本地评测报告与观测记录，不提交
+/report/
 *.sqlite
 *.sqlite-*
 *.sqlite3

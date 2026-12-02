@@ -186,7 +186,9 @@ def _numeric_chains(line):
         latin = lambda char: bool(re.fullmatch(r'[A-Za-z]', char))   # Chinese text beside a number is prose, not algebra
         open_start = (latin(before[-1:]) or before[-1:] == '_'
                       or (latin(before.rstrip()[-1:]) and text.lstrip()[:1] in tuple('+-*/^')))
-        open_end = latin(after.lstrip()[:1]) and text.rstrip()[-1:] in tuple('+-*/^(')
+        # 「150 + 50 = 75x - 25x」: a number written against a letter is its coefficient.
+        open_end = ((latin(after.lstrip()[:1]) and text.rstrip()[-1:] in tuple('+-*/^('))
+                    or (latin(after[:1]) and text[-1:].isdigit()))
         values = []
         for index, segment in enumerate(segments):
             if (index == 0 and open_start) or (index == len(segments) - 1 and open_end):
