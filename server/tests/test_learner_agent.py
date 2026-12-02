@@ -81,6 +81,16 @@ class ToolTests(LibraryFixture):
         later = self.library()
         self.assertEqual(later.pieces, [])
         self.assertEqual([point['id'] for point in later.points], list(LESSON))
+        # Within the lesson's chapter, what comes before it is in and what comes after it is not.
+        first = '第一章 条件概率'
+        self.chapters(**{'15': (first, 1), '11': (first, 2), '12': (first, 3), '13': (first, 4), '16': (first, 5)})
+        within = self.library()
+        self.assertEqual([point['id'] for point in within.points], [15, *LESSON])
+        self.assertEqual({piece['knowledge_id'] for piece in within.pieces}, {15})
+        # Points filed before positions existed all have 0 and keep the order they were added in.
+        self.chapters(**{str(k): (first, 0) for k in (11, 12, 13, 14, 15, 16)})
+        unnumbered = self.library()
+        self.assertEqual([point['id'] for point in unnumbered.points], list(LESSON))
 
     def test_evidence_for_the_lesson_comes_from_the_context_and_elsewhere_from_the_profile(self):
         asked = []

@@ -72,8 +72,8 @@ def _brief(text, limit):
 
 
 class Library:
-    """The part of the course the agent may search: chunks of points outside the lesson, later chapters left
-    out, with their stored vectors; the points it may ask evidence about; and the room left in the budget."""
+    """The part of the course the agent may search: chunks of points outside the lesson, what comes after the
+    lesson left out, with their stored vectors; the points it may ask evidence about; and the room left in the budget."""
 
     def __init__(self, *, pieces, vectors, embed, vector_note, points, evidence, room, lesson_ids):
         self.pieces, self.vectors, self.embed, self.vector_note = pieces, vectors, embed, vector_note
@@ -82,10 +82,25 @@ class Library:
         self.by_key = {piece['key']: piece for piece in pieces}
 
 
+def ahead_in_chapter(order, lesson_ids):
+    """Points after the lesson's last point in its own chapter: not taught yet either, when the library is in
+    teaching order. engine.later_points draws the line at chapters; the agent looks for what was learned before
+    the lesson, so it stops at the lesson within the chapter too. The order is (position, id), the order the
+    points are listed in: points filed before positions existed all have position 0 and keep the order they
+    were added in."""
+    last = {}
+    for point in lesson_ids:
+        position, chapter = order.get(point, (None, ''))
+        if chapter:
+            last[chapter] = max((position, point), last.get(chapter, (position, point)))
+    return {point for point, (position, chapter) in order.items()
+            if chapter in last and (position, point) > last[chapter] and point not in lesson_ids}
+
+
 def build_library(conn, embedder, *, scope_ids, lesson_ids, class_id, evidence, room, vector_note=None):
     """embedder None (not configured, or the lesson's own retrieval found it unavailable): keywords only."""
     order = engine.library_order(conn, scope_ids)
-    later = engine.later_points(order, lesson_ids)
+    later = engine.later_points(order, lesson_ids) | ahead_in_chapter(order, lesson_ids)
     lesson = set(lesson_ids)
     eligible = [point for point in dict.fromkeys(scope_ids) if point not in later]
     pieces = engine.candidates(conn, [point for point in eligible if point not in lesson], class_id)
@@ -118,7 +133,7 @@ def tools_for(library, states, queries, scrub=None):
     def list_points(args):
         return dict(points=[{**point, **({'state': STATES.get(known[point['id']]['state'], '未知')} if point['id'] in known else {})}
                             for point in library.points][:120],
-                    note='只列本课和之前章节的知识点；has_material 为 false 的知识点没有可检索的资料。')
+                    note='只列本课和之前学过的知识点（本章在本课之后的也不列）；has_material 为 false 的知识点没有可检索的资料。')
 
     def get_evidence(args):
         point = args.get('knowledge_id')
@@ -222,7 +237,7 @@ def tools_for(library, states, queries, scrub=None):
                 'type': 'object', 'properties': {
                     'key': {'type': 'string'},
                     'evidence': {'type': 'string', 'description': '针对哪条证据，一句话'},
-                    'reason': {'type': 'string', 'description': f'为什么有用，{REASON_LIMIT} 字以内；会写进资料用途，例如：该生把条件概率的方向弄反，这是条件概率的例题'}},
+                    'reason': {'type': 'string', 'description': f'为什么有用，{REASON_LIMIT} 字以内；会写进资料用途，例如：该生把条件概率的方向弄反，这是条件概率的例题（全班时写「班上有学生……」）'}},
                 'required': ['key', 'evidence', 'reason']}}}, 'required': ['passages']},
              propose, final=True, summary=lambda a, r: '；'.join(f"{p['key']}：{p['reason']}" for p in r)),
         Tool('give_up', '没有合适的', '找不到合适的补充时说明原因并结束。', {
