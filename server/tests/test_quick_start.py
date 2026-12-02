@@ -79,7 +79,7 @@ class AnchoredModeTests(CourseFixture):
         exact = module.get_context(11, 'probability_advanced')
         ctx = self.context(learner_note=NOTE)
         found = ctx['retrieval']
-        self.assertEqual((found['mode'], found['version'], found['base']['kind']), ('anchored', 'anchored-v1', 'materials'))
+        self.assertEqual((found['mode'], found['version'], found['base']['kind']), ('anchored', 'anchored-v2', 'materials'))
         whole = {m['id']: m['content'] for m in exact['materials']}
         given = {m['id']: m for m in ctx['materials']}
         for mid, content in whole.items():
@@ -181,7 +181,7 @@ class AnchoredModeTests(CourseFixture):
         system, user = (message['content'] for message in json.loads(prepared.body)['messages'])
         self.assertIn('【课程资料：本课知识点的全部资料，加上整门课的补充】', system)
         self.assertNotIn('【课程资料来自整门课的检索】', system)
-        self.assertIn('+lecture-retrieval-anchored-v1', prepared.prompt_version)
+        self.assertIn('+lecture-retrieval-anchored-v2', prepared.prompt_version)
         sent = json.loads(user)['context']
         self.assertNotIn('retrieval', sent)
         self.assertEqual([m['citation_id'] for m in sent['materials']], [f"M{m['id']}" for m in ctx['materials']])

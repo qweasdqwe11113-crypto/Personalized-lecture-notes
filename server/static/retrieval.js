@@ -3,8 +3,14 @@
 // Each kept chunk travels as key@hash (the start of its content hash), so text edited since is refused.
 // The anchored mode gives the lesson's own material whole (read-only here) and lets the teacher change
 // only the passages retrieved from the rest of the course, or the excerpts of a lesson too long to give whole.
+// There the 学情检索 Agent (agents/retrieval.py) also runs in the background for a learner with weak points:
+// its picks replace the fixed 针对学情 passages while the teacher has not changed the selection (they are
+// added, ticked, once the teacher has), and from then on the selection travels with the run's id, so the
+// lecture records each pick's reason and the steps taken. A lecture generated before it is done uses the list as it was.
 let retrievalState = null;
-const RETRIEVAL_ROLES = [['explain', '讲解依据'], ['practice', '例题练习'], ['learner', '针对学情'], ['teacher', '教师保留']];
+const RETRIEVAL_ROLES = [['explain', '讲解依据'], ['practice', '例题练习'], ['learner', '针对学情'],
+  ['learner_agent', '学情补充'], ['teacher', '教师保留']];
+const LEARNER_POLL_MS = 2000;
 const CHUNK_KINDS = {definition: '定义', theorem: '定理', example: '例题', exercise: '练习', text: '正文'};
 const EDITABLE_MODES = ['hybrid', 'anchored'];
 
@@ -19,16 +25,21 @@ function anchoredOwn(r) {
     : `本课 ${n} 份资料全文提供（${base.characters ?? 0} 字）`;
 }
 
-function anchoredMore(r) {
+function anchoredMore(r, snapshot) {
   if (!r.queries?.some(q => q.role === 'learner')) return '没有学情可检索，不做整门课补充';
   const later = r.boundary?.later_points ? `，不含后面章节的 ${r.boundary.later_points} 个知识点` : '';
-  return `按学情从整门课补充 ${(r.items || []).filter(item => !item.anchor).length} 段（${retrievalHow(r)}${later}）`;
+  // The page's own list once the 学情检索 Agent has changed it; a saved lecture's frozen list otherwise.
+  const s = retrievalState, live = !snapshot && s?.ctx?.retrieval === r;
+  const extra = live ? s.extra.filter(item => s.checked.has(item.key)) : (r.items || []).filter(item => !item.anchor);
+  const found = extra.filter(item => item.role === 'learner_agent').length;
+  const agent = live && s.agent?.status === 'running' ? '；学情检索 Agent 正在查找补充' : '';
+  return `按学情从整门课补充 ${extra.length} 段${found ? `，其中学情检索 Agent 找到 ${found} 段` : ''}（${retrievalHow(r)}${later}）${agent}`;
 }
 
 function retrievalModeNote(ctx, snapshot) {
   const r = ctx?.retrieval || {};
   if (r.mode === 'anchored')
-    return (snapshot ? '本讲义生成时：' : '本次：') + anchoredOwn(r) + '；' + anchoredMore(r) + `。在「课程资料依据」里查看${snapshot ? '' : '和调整'}。`;
+    return (snapshot ? '本讲义生成时：' : '本次：') + anchoredOwn(r) + '；' + anchoredMore(r, snapshot) + `。在「课程资料依据」里查看${snapshot ? '' : '和调整'}。`;
   if (r.mode === 'hybrid')
     return (snapshot ? '本讲义生成时' : '本次') + `从整门课 ${r.scope?.materials ?? 0} 份资料中检索，${retrievalHow(r)}。在「课程资料依据」里查看${snapshot ? '' : '和调整'}取到的片段。`;
   if (r.mode === 'vector') return snapshot ? '本讲义按目标检索材料片段；再次生成会检查并更新索引。' : '按目标从所选知识点的资料中选取片段。';
@@ -36,11 +47,28 @@ function retrievalModeNote(ctx, snapshot) {
   return snapshot ? '本讲义直接读取了所选知识点的全部关联材料。' : '直接读取所选知识点的全部资料。';
 }
 
+function retrievalChanged(s) {
+  return !(s.checked.size === s.automatic.size && [...s.checked].every(key => s.automatic.has(key)));
+}
+
 function retrievalSelection() {
   const s = retrievalState;
   if (!s || s.snapshot || !EDITABLE_MODES.includes(s.mode)) return null;
-  const same = s.checked.size === s.automatic.size && [...s.checked].every(key => s.automatic.has(key));
-  return same ? null : s.order.filter(key => s.checked.has(key)).map(key => s.ids[key]);
+  return s.agentApplied || retrievalChanged(s) ? s.order.filter(key => s.checked.has(key)).map(key => s.ids[key]) : null;
+}
+
+// The run whose picks the selection holds; generation sends it so the server can record their reasons.
+function learnerAgentId() {
+  const s = retrievalState;
+  return s && !s.snapshot && s.agentApplied ? s.agent.id : null;
+}
+
+// Whether the run is still looking when the teacher submits: waits for the start request's answer only.
+async function learnerAgentRunning() {
+  const s = retrievalState;
+  if (!s || s.snapshot || !s.starting) return false;
+  if (s.agent) return s.agent.status === 'running';
+  return (await s.starting).status === 'running';
 }
 
 function anchoredProblem(s) {
@@ -57,12 +85,14 @@ function retrievalSummary() {
   if (!summary || !s) return;
   const prefix = s.snapshot ? '生成时 · ' : '';
   if (EDITABLE_MODES.includes(s.mode)) {
-    const changed = retrievalSelection() !== null;
+    const changed = retrievalChanged(s);
     $('sources-reset').hidden = !changed;
     let warning = '';
     if (s.mode === 'anchored') {
       const own = [...s.checked].filter(key => s.anchors.has(key)).length, extra = s.checked.size - own;
-      summary.textContent = `${prefix}${s.cut ? `本课资料节选 ${own} 段` : `本课资料全文 ${s.base} 份`} + 整门课补充 ${extra} 段${changed ? ' · 已调整' : ''}`;
+      const found = s.extra.filter(item => item.role === 'learner_agent' && s.checked.has(item.key)).length;
+      summary.textContent = `${prefix}${s.cut ? `本课资料节选 ${own} 段` : `本课资料全文 ${s.base} 份`} + 整门课补充 ${extra} 段` +
+        `${found ? `（含学情补充 ${found} 段）` : ''}${changed ? ' · 已调整' : ''}`;
       warning = s.snapshot ? '' : anchoredProblem(s);
     } else {
       summary.textContent = `${prefix}整门课检索 · 已选 ${s.checked.size} 段${changed ? ' · 已调整' : ''}`;
@@ -76,6 +106,7 @@ function retrievalSummary() {
 
 function retrievalMeta(item) {
   const parts = [(item.kind || 'text').split(' ').map(kind => CHUNK_KINDS[kind] || kind).join('、')];
+  if (item.role === 'learner_agent') parts.unshift('学情检索 Agent 找到');
   if (item.heading) parts.push(item.heading);
   if (item.also?.length) parts.push('也用作' + item.also.map(role => Object.fromEntries(RETRIEVAL_ROLES)[role] || role).join('、'));
   if (item.coverage) parts.push('所选知识点的保底片段');
@@ -96,14 +127,17 @@ function chunkRow(item, editable) {
   head.append(box, title);
   const text = el('details', undefined, 'retrieval-pick-text');
   text.append(el('summary', `查看片段 · ${item.char_length} 字 · ${item.source_title}`), el('p', item.content));
-  row.append(head, el('p', retrievalMeta(item), 'retrieval-pick-meta'), text);
+  row.append(head, el('p', retrievalMeta(item), 'retrieval-pick-meta'));
+  if (item.reason) row.append(el('p', '理由：' + item.reason + (item.evidence ? `（针对：${item.evidence}）` : ''), 'retrieval-pick-reason'));
+  row.append(text);
   return row;
 }
 
-function retrievalGroup(title, rows, hint) {
+function retrievalGroup(title, rows, hint, lead) {
   const section = el('section', undefined, 'retrieval-group');
   section.append(el('h3', title));
   if (hint) section.append(el('p', hint, 'helper'));
+  if (lead) section.append(lead);
   section.append(...rows);
   return section;
 }
@@ -114,8 +148,25 @@ function retrievalQueries(r) {
   return queries;
 }
 
-function drawAnchored(ctx, r, snapshot, alternatives) {
-  const base = r.base || {}, items = r.items || [], cut = base.kind === 'chunks', scope = r.scope || {};
+// What the 针对学情 group says about the 学情检索 Agent: still looking, what it found, or why nothing.
+function learnerAgentNote(s, r) {
+  const run = s.snapshot ? r.learner_agent : s.agent;
+  if (!run) return null;
+  const box = el('div', undefined, 'learner-agent');
+  const kept = (run.picks || []).filter(pick => pick.kept !== false).length;
+  const text = run.status === 'running' ? '学情检索 Agent 正在按学情查找补充资料，找到后会自动勾选并写明理由；现在生成就用当前勾选的片段。'
+    : run.status === 'found' ? (s.snapshot ? `学情检索 Agent 找到 ${(run.picks || []).length} 段，生成时保留 ${kept} 段。`
+      : `学情检索 Agent 找到 ${(run.picks || []).length} 段，已勾选并写明理由${s.replaced ? '；原来按固定查询取到的片段移到了备选' : ''}。`)
+    : run.status === 'none' ? `学情检索 Agent 没有找到合适的补充：${run.note || '没有说明原因'}`
+    : run.note || '学情补充没有完成，本次只用自动检索的结果。';
+  box.append(el('p', text, run.status === 'failed' || run.status === 'unfinished' ? 'helper check-warning' : 'helper'));
+  const steps = run.agent && window.agentTrace?.render(run.agent);
+  if (steps) box.append(steps);
+  return box;
+}
+
+function drawAnchored(ctx, r, snapshot) {
+  const s = retrievalState, base = r.base || {}, items = r.items || [], cut = base.kind === 'chunks', scope = r.scope || {};
   const learner = r.queries?.some(q => q.role === 'learner');
   $('sources-intro').textContent = snapshot ? '生成这份讲义时用的资料（只读）。再次生成会按当前设置重新读取和检索。' :
     (cut ? `本课 ${(base.materials || []).length} 份资料共 ${base.characters} 字，超过 ${base.budget} 字的上限：按本课目标和学情从中选取节选，可以勾选调整。`
@@ -132,12 +183,14 @@ function drawAnchored(ctx, r, snapshot, alternatives) {
       return d;
     }), '原文完整提供；「与学情有关」表示针对学情的检索命中了这份资料。'));
   }
-  const own = items.filter(item => item.anchor), extra = items.filter(item => !item.anchor);
+  const own = items.filter(item => item.anchor), agent = learnerAgentNote(s, r);
   if (own.length) groups.push(retrievalGroup('本课知识点（节选）', own.map(item => chunkRow(item, !snapshot)),
     '与学情有关的片段和每个知识点最相关的一段在前，其余按本课目标排序，取到上限为止。'));
-  if (extra.length) groups.push(retrievalGroup('针对学情 · 整门课补充', extra.map(item => chunkRow(item, !snapshot)),
-    '可能属于本课以外的知识点，例如前面学过的内容。'));
-  if (alternatives.length) groups.push(retrievalGroup('备选片段', alternatives.map(item => chunkRow(item, true)),
+  if (s.extra.length || agent) {
+    groups.push(retrievalGroup('针对学情 · 整门课补充', s.extra.map(item => chunkRow(item, !snapshot)),
+      '可能属于本课以外的知识点，例如前面学过的内容。', agent));
+  }
+  if (s.spare.length) groups.push(retrievalGroup('备选片段', s.spare.map(item => chunkRow(item, true)),
     '排在已选片段之后的片段，默认不提供给模型。'));
   if (r.removed?.length) groups.push(el('p', '教师在生成前移除了：' + r.removed.join('、'), 'helper'));
   if (r.queries?.length) groups.push(retrievalQueries(r));
@@ -159,12 +212,15 @@ function drawRetrieval(ctx, snapshot = false) {
     // The anchored mode's budget check on the page: the whole material plus the checked passages.
     cut: r.base?.kind === 'chunks', base: (r.base?.materials || []).length, baseCharacters: r.base?.characters || 0,
     budget: r.base?.budget || Infinity, anchors: new Set(all.filter(item => item.anchor).map(item => item.key)),
-    sizes: Object.fromEntries(all.map(item => [item.key, item.char_length || 0]))};
+    sizes: Object.fromEntries(all.map(item => [item.key, item.char_length || 0])),
+    // The anchored mode's 针对学情 group and 备选 group, which the 学情检索 Agent's picks change.
+    ctx, extra: items.filter(item => !item.anchor), spare: alternatives, agent: null, agentApplied: false, replaced: false};
   $('sources-reset').hidden = true;
   $('sources-note').textContent = retrievalState.note;
   if (mode === 'anchored') {
-    box.replaceChildren(...drawAnchored(ctx, r, snapshot, alternatives));
+    box.replaceChildren(...drawAnchored(ctx, r, snapshot));
     retrievalSummary();
+    if (!snapshot) startLearnerAgent(retrievalState);
     return;
   }
   if (mode !== 'hybrid') {
@@ -190,6 +246,68 @@ function drawRetrieval(ctx, snapshot = false) {
   if (r.removed?.length) groups.push(el('p', '教师在生成前移除了：' + r.removed.join('、'), 'helper'));
   box.replaceChildren(...groups, retrievalQueries(r));
   retrievalSummary();
+}
+
+// Picks arrive once per run. Unchanged selection: they take the fixed 针对学情 passages' place (those move to
+// 备选, unticked). Changed: they are added, ticked. Either way 恢复 now goes back to the list with the picks.
+function applyLearnerPicks(s, run) {
+  const picks = (run.picks || []).map(pick => ({...pick.item, reason: pick.reason, evidence: pick.evidence}));
+  if (!picks.length) return;
+  const chosen = new Set(picks.map(item => item.key)), untouched = !retrievalChanged(s);
+  const replaced = untouched ? s.extra.filter(item => !chosen.has(item.key)) : [];
+  for (const [index, item] of picks.entries()) {
+    s.ids[item.key] = run.picks[index].id;
+    s.sizes[item.key] = item.char_length || 0;
+  }
+  s.extra = [...picks, ...s.extra.filter(item => !chosen.has(item.key) && !replaced.includes(item))];
+  s.spare = [...replaced, ...s.spare.filter(item => !chosen.has(item.key))];
+  const anchors = s.order.filter(key => s.anchors.has(key) && !chosen.has(key));
+  s.order = [...anchors, ...s.extra.map(item => item.key), ...s.spare.map(item => item.key).filter(key => !anchors.includes(key))];
+  for (const item of replaced) { s.checked.delete(item.key); s.automatic.delete(item.key); }
+  for (const key of chosen) { s.checked.add(key); s.automatic.add(key); }
+  s.agentApplied = true;
+  s.replaced = replaced.length > 0;
+}
+
+function redrawAnchored(s) {
+  const box = $('retrieval-picks');
+  if (!box || retrievalState !== s) return;
+  box.replaceChildren(...drawAnchored(s.ctx, s.ctx.retrieval || {}, false));
+  retrievalSummary();
+  // The line under 材料取用方式 says how many passages there are; keep it with the list.
+  if ($('retrieval-note') && (typeof hasGenerationBasis !== 'function' || hasGenerationBasis(s.ctx)))
+    $('retrieval-note').textContent = retrievalModeNote(s.ctx, false);
+}
+
+// The server runs one agent per lecture target, lesson and goal, so drawing the same context again rejoins
+// the run already going. Agents turned off in 设置, a target without weak points, or a saved lecture: no run.
+async function startLearnerAgent(s) {
+  const ctx = s.ctx, r = ctx.retrieval || {};
+  if (!['profile', 'class'].includes(ctx.personalization_mode) || !r.queries?.some(q => q.role === 'learner')) return;
+  if (typeof window.lectureTarget !== 'function' || typeof api !== 'function') return;
+  const failed = e => ({status: 'failed', note: `学情补充没有完成（${e.message.replace(/[。.\s]+$/, '')}），本次只用自动检索的结果。`});
+  // Kept so a submission can wait for this answer (not for the run) before saying the run is not done.
+  s.starting = api('/api/retrieval/learner-agent', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({...window.lectureTarget(), topic: $('topic').value, goal: $('goal').value,
+      personalization_mode: $('personalization-mode').value, retrieval_mode: 'anchored'})}).catch(failed);
+  let run = await s.starting;
+  try {
+    while (retrievalState === s && run.status === 'running') {
+      if (s.agent?.status !== 'running') { s.agent = run; redrawAnchored(s); }
+      await new Promise(resolve => setTimeout(resolve, LEARNER_POLL_MS));
+      if (retrievalState !== s) return;
+      run = await api('/api/retrieval/learner-agent/' + run.id);
+    }
+  } catch (e) {
+    run = failed(e);
+  }
+  if (retrievalState !== s || run.status === 'skipped') {
+    if (retrievalState === s && s.agent) { s.agent = null; redrawAnchored(s); }
+    return;
+  }
+  s.agent = run;
+  if (run.status === 'found') applyLearnerPicks(s, run);
+  redrawAnchored(s);
 }
 
 function resetRetrievalSelection() {

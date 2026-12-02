@@ -45,7 +45,8 @@ MODE_LABELS = {'sql': '精确 SQL（所选知识点的全部资料）', 'vector'
                'hybrid': '整门课检索（关键词与语义融合）', 'anchored': '本课知识点的全部资料 + 整门课补充',
                'none': '不提供课程资料（对照）'}
 HYBRID_VERSION = 'hybrid-v1'
-ANCHORED_VERSION = 'anchored-v1'
+# v2: passages the 学情检索 Agent proposed (agents/retrieval.py) carry the role 学情补充 and their reason.
+ANCHORED_VERSION = 'anchored-v2'
 ANCHOR_LABEL = '本课知识点'
 SUGGEST_VERSION = 'point-suggest-v1'
 # How a free-text focus becomes knowledge points: the course's best SUGGEST_DEPTH related chunks vote
@@ -89,6 +90,8 @@ ROLES = {
     'learner': dict(label='针对学情', limit=2, prefer=frozenset({'example', 'exercise'}), point=0.0, kind=0.5),
 }
 TEACHER_LABEL = '教师保留'
+SUPPLEMENT = 'learner_agent'
+SUPPLEMENT_LABEL = '学情补充'
 # A chunk the teacher kept, as the page sends it: its key and the start of its content hash, so a
 # chunk whose text changed after the teacher saw it is refused instead of silently replaced.
 KEPT = re.compile(r'(M\d+#\d+)@([0-9a-f]{16})')
@@ -616,7 +619,7 @@ def hybrid_search(conn, embedder, plan, *, scope_ids, selected, class_id=None, k
         items=picked, alternatives=alternatives)
 
 
-ROLE_ORDER = {name: number for number, name in enumerate([*ROLES, 'teacher'])}
+ROLE_ORDER = {name: number for number, name in enumerate([*ROLES, SUPPLEMENT, 'teacher'])}
 
 
 def to_materials(items):
@@ -629,7 +632,10 @@ def to_materials(items):
     for material_id, pieces in grouped.items():
         roles = sorted({role for piece in pieces for role in [piece.get('role'), *piece.get('also', [])] if role},
                        key=lambda role: ROLE_ORDER.get(role, 9))
-        uses = [ROLES[role]['label'] if role in ROLES else TEACHER_LABEL for role in roles]
+        reasons = '；'.join(dict.fromkeys(piece['reason'] for piece in pieces if piece.get('role') == SUPPLEMENT and piece.get('reason')))
+        uses = [ROLES[role]['label'] if role in ROLES else
+                (f'{SUPPLEMENT_LABEL}：{reasons}' if reasons else SUPPLEMENT_LABEL) if role == SUPPLEMENT else TEACHER_LABEL
+                for role in roles]
         pieces = sorted(pieces, key=lambda piece: piece['chunk_index'])
         head = pieces[0]
         parts = [head['content']]
@@ -671,7 +677,7 @@ def later_points(order, lesson_ids=(), chapter=None):
 
 
 def anchored_search(conn, embedder, plan, *, lesson_rows, lesson_ids, scope_ids, class_id=None, keep=None,
-                    vector_note=None, budget=16000):
+                    vector_note=None, budget=16000, supplements=None):
     """The anchored mode (module docstring). lesson_rows: the lookup's rows for the lesson's points, read as
     the sql mode reads them. Returns (record, materials).
 
@@ -680,7 +686,8 @@ def anchored_search(conn, embedder, plan, *, lesson_rows, lesson_ids, scope_ids,
     becomes a passage of its own. Only when the lesson's material and those passages exceed budget are the
     lesson's chunks ranked by the 讲解依据 and 例题练习 queries and kept in that order while they fit, the
     learner's hits and each point's best chunk first. keep: the chunks a teacher kept on the page (key@hash):
-    the passages and, for a cut lesson, its chunks; whole materials are not part of it."""
+    the passages and, for a cut lesson, its chunks; whole materials are not part of it. supplements: {key: reason}
+    for the kept passages the 学情检索 Agent proposed; they are given as 学情补充 with that reason."""
     lesson = set(lesson_ids)
     total = sum(len(row['content']) for row in lesson_rows)
     learner = next((query for query in plan if query['role'] == 'learner'), None)
@@ -782,6 +789,12 @@ def anchored_search(conn, embedder, plan, *, lesson_rows, lesson_ids, scope_ids,
             if piece['knowledge_id'] in lesson:
                 item['anchor'] = True
             items.append(item)
+        for item in items:
+            reason = (supplements or {}).get(item['key'])
+            if reason is not None and item['knowledge_id'] not in lesson:
+                if item['role'] not in ('teacher', SUPPLEMENT):
+                    item['also'] = list(dict.fromkeys([*item.get('also', []), item['role']]))
+                item.update(role=SUPPLEMENT, role_label=SUPPLEMENT_LABEL, reason=reason)
     marked = {pieces[index]['material_id'] for index in hits}
     if cut:
         materials = to_materials(items)

@@ -3,6 +3,8 @@ const labels={queued:'排队中',running:'生成中',succeeded:'已保存',faile
 // A design waits for the teacher until it is confirmed (its lecture is being written or is written) or redone.
 const designWords={confirmed:'已确认',revised:'已按意见重做'},designWord=job=>designWords[job.design_follow_up]||'待确认';
 let watchSession=0;
+// A note a submission adds to its own job's progress line, e.g. that the 学情补充 was not found yet.
+const jobNotes={};
 async function refreshJobs(){
  const data=await api('/api/jobs');
  const rows=data.jobs.map(job=>{
@@ -24,7 +26,7 @@ async function checkHealth(){
  }catch(e){$('health-summary').textContent=e.message;}
 }
 // One place builds the lesson settings, so a single job and a class batch freeze the same choices.
-window.generationPayload=()=>({topic:$('topic').value,goal:$('goal').value,personalization_mode:$('personalization-mode').value,retrieval_mode:$('retrieval-mode').value,teaching_options:readTeachingOptions(),visual_analysis_ids:typeof selectedVisualAnalyses==='function'?selectedVisualAnalyses():[],generation_mode:$('generation-mode').value||'designed-v1',lecture_format:$('lecture-format').value||'rich-v1',design_review:$('design-review').checked,...(typeof retrievalSelection==='function'&&retrievalSelection()?{retrieval_chunk_ids:retrievalSelection()}:{})});
+window.generationPayload=()=>({topic:$('topic').value,goal:$('goal').value,personalization_mode:$('personalization-mode').value,retrieval_mode:$('retrieval-mode').value,teaching_options:readTeachingOptions(),visual_analysis_ids:typeof selectedVisualAnalyses==='function'?selectedVisualAnalyses():[],generation_mode:$('generation-mode').value||'designed-v1',lecture_format:$('lecture-format').value||'rich-v1',design_review:$('design-review').checked,...(typeof retrievalSelection==='function'&&retrievalSelection()?{retrieval_chunk_ids:retrievalSelection()}:{}),...(typeof learnerAgentId==='function'&&learnerAgentId()?{learner_agent_id:learnerAgentId()}:{})});
 async function watchJob(id){
  if(typeof openWorkspacePage==="function")openWorkspacePage("workbench");
  const session=++watchSession;let saved=0;
@@ -38,6 +40,7 @@ async function watchJob(id){
    const wait=Math.max(0,Math.floor((Date.now()-new Date(job.created_at).getTime())/1000));
    $('progress').textContent=`${labels[job.status]} · 已等待 ${wait} 秒`+(job.status==='queued'?` · 等待位置 ${job.queue_position}`:'');
    if(job.status==='running')$('progress').textContent+=window.liveLecture?.active()?' · 下面是实时预览，保存前还要通过程序检查':' · 正在等待模型响应';
+   if(jobNotes[id]&&['queued','running'].includes(job.status))$('progress').textContent+=jobNotes[id];
    if(job.confirmation_pending)throw new Error('任务结束状态未能确认，请到「记录 → 讲义记录 → 生成历史」核查并重启本地服务。');
    if(job.status==='succeeded'&&job.design_review){
      // A design is not a lecture yet: the teacher confirms or edits it, and that starts the writing job.
@@ -67,8 +70,10 @@ async function watchJob(id){
 $('generate-form').onsubmit=async e=>{
  e.preventDefault();if(busy||!current)return;
  setBusy(true);error('');$('progress').textContent='正在提交并固定输入…';
+ const early=typeof learnerAgentRunning==='function'&&await learnerAgentRunning()?' · 学情补充还没找完，本次用当前勾选的片段':'';
  try{
   const job=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...window.generationPayload(),...(typeof window.lectureTarget==='function'?window.lectureTarget():{student_id:Number($('student').value)}),plan_overrides:typeof readLecturePlan==='function'?readLecturePlan():{}})});
+  if(early)jobNotes[job.id]=early;
   await refreshJobs().catch(()=>{});await watchJob(job.id);
  }catch(e){error(e.message);setBusy(false);}
 };

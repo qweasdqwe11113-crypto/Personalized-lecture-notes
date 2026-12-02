@@ -39,6 +39,9 @@ class FrontendTests(unittest.TestCase):
     def test_anchored_choice_covers_only_the_passages_and_warns_over_budget(self):
         self.run_case('anchoredChoiceCoversOnlyPassages')
 
+    def test_the_learner_agents_picks_join_the_passages_with_their_reasons(self):
+        self.run_case('learnerAgentPicksJoinTheSelection')
+
     def test_quick_start_sends_the_points_the_teacher_confirmed(self):
         self.run_case('quickStartSendsTheConfirmedPoints')
 

@@ -34,13 +34,17 @@ def subject_rules(topic):
 
 
 RETRIEVAL_RULES = 'lecture-retrieval-v1'
-ANCHORED_RULES = 'lecture-retrieval-anchored-v1'
+ANCHORED_RULES = 'lecture-retrieval-anchored-v2'
 
 
 def retrieval_rules_name(context):
     """The rules that say what the material is: excerpts of the whole course (hybrid), or the lesson's own
-    material whole plus passages from elsewhere (anchored). None for the exact lookup and the other modes."""
-    return {'hybrid': RETRIEVAL_RULES, 'anchored': ANCHORED_RULES}.get((context.get('retrieval') or {}).get('mode'))
+    material whole plus passages from elsewhere (anchored). None for the exact lookup and the other modes.
+    A context frozen by the first anchored version keeps the rules it was written with."""
+    retrieval = context.get('retrieval') or {}
+    if retrieval.get('mode') == 'anchored' and retrieval.get('version') == 'anchored-v1':
+        return 'lecture-retrieval-anchored-v1'
+    return {'hybrid': RETRIEVAL_RULES, 'anchored': ANCHORED_RULES}.get(retrieval.get('mode'))
 
 
 def retrieved(context):
