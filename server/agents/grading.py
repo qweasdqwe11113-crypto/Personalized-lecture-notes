@@ -130,6 +130,19 @@ def reference_general(text):
     return ''
 
 
+_TEX = [(re.compile(r'\\(?:times|cdot)'), '×'), (re.compile(r'\\div'), '÷'), (re.compile(r'\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}'), r'\1/\2'),
+        (re.compile(r'\\(?:left|right|quad|qquad|,|;|!)|[{}$\s]|【空白】'), '')]
+_WIDE = str.maketrans('，；：（）＝－＋', ',;:()=-+')
+
+
+def plain_answer(text):
+    """An answer as written, without spacing, TeX wrapping or full-width punctuation, to compare two readings."""
+    text = (text or '').translate(_WIDE)
+    for pattern, replacement in _TEX:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def crop(raw, region, box=None):
     """One band of a page (or a box in fractions of it), enlarged for re-reading, as JPEG bytes."""
     from PIL import Image
@@ -284,7 +297,7 @@ def tools_for(question, paper, validate, reads):
         'feedback': {'type': 'string', 'description': '评分依据、错在哪里和正确步骤'},
         'cause': {'type': 'string', 'enum': [*CAUSES, NO_CAUSE], 'description': '错因类别；满分写「无」'},
         'cause_detail': {'type': 'string', 'description': '一句具体说明，例如：把 P(A|B) 当成了 P(B|A)'},
-        'student_answer': {'type': 'string', 'description': '重新识读后更正的学生作答；没有更正时省略'},
+        'student_answer': {'type': 'string', 'description': '复查时读到的作答和第一遍不同时必填，写复查时读到的作答；相同时省略'},
         'reference_answer': {'type': 'string', 'description': '更正后的参考答案；没有更正时省略'},
         'basis': {'type': 'string', 'enum': ['provided', 'inferred'],
                   'description': 'provided：依据提供的参考答案；inferred：自己求解'}}
@@ -415,6 +428,15 @@ def triage(result, picked, paper, *, call_model, gate, model, steps, clock=time.
                      scrub=scrub, clock=clock)
 
 
+def conflicting(question, updated):
+    """A recheck whose new score rests on another reading of the answer, handed to the teacher unscored."""
+    first, again = _brief(question['student_answer'], 200) or '空白', _brief(updated['student_answer'], 200) or '空白'
+    feedback = (f"{updated['feedback']}\n两次识读不一致：第一遍读作「{first}」，复查时读作「{again}」。"
+                f"Agent 按复查的识读建议 {updated['score']} 分（第一遍 {question['score']} 分），请对照原卷核对。")
+    return {**updated, 'status': 'needs_review', 'score': None, 'cause': None, 'cause_detail': '', 'history_note': '',
+            'student_answer': question['student_answer'], 'feedback': feedback.strip()[:8000]}
+
+
 def check_paper(result, paper, *, call_model, gate, model, validate, progress=None, clock=time.monotonic):
     """The first-pass result with the picked questions checked: (result, record, requests).
 
@@ -469,6 +491,12 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
                 action = ('escalated' if outcome.final_tool == 'escalate' else
                           'changed' if (updated['score'], updated['status']) != (question['score'], question['status'])
                           else 'confirmed')
+                if (action == 'changed' and question['status'] == 'graded'
+                        and plain_answer(updated['student_answer']) != plain_answer(question['student_answer'])):
+                    # One re-read is not an independent check: a new score that rests on a different reading
+                    # goes to the teacher with both readings (it once read a whole working out of a bare 「是」).
+                    updated, action = conflicting(question, updated), 'escalated'
+                    entry['note'] = '复查时的识读和第一遍不一致，没有改分，交教师对照原卷核对。'
                 checked[question['number']] = updated
                 entry.update(action=action, to_score=updated['score'])
             else:

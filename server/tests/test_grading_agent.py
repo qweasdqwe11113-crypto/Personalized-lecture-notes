@@ -229,6 +229,23 @@ class GradingAgentTests(Fixture):
         self.assertIn('交教师核对：两种解法得分标准不清楚', q['feedback'])
         self.assertEqual(row['result']['pending'], 1)
 
+    def test_a_new_score_from_another_reading_goes_to_the_teacher_with_both_readings(self):
+        self.model.grade = {'questions': [question(1, score=2, max_score=6, student_answer='是'),
+                                          question(2, score=6, student_answer='x = 3')]}
+        self.model.steps = [[call('submit_grade', {'status': 'graded', 'score': 6, 'cause': '无', 'feedback': '过程完整。',
+                                                   'student_answer': '把 x = 3 代入：左边 7，右边 7，是解'})],
+                            [call('submit_grade', {'status': 'graded', 'score': 10, 'cause': '无', 'feedback': '正确。',
+                                                   'student_answer': '$x＝3$'})]]
+        row = self.wait(self.submit())
+        q1, q2 = row['result']['questions']
+        self.assertEqual((q1['score'], q1['status'], q1['review']['action'], q1['student_answer']), (None, 'needs_review', 'escalated', '是'))
+        self.assertIn('两次识读不一致：第一遍读作「是」，复查时读作「把 x = 3 代入：左边 7，右边 7，是解」', q1['feedback'])
+        self.assertIn('建议 6 分（第一遍 2 分）', q1['feedback'])
+        self.assertIn('没有改分，交教师', q1['review']['note'])
+        # The same answer written another way is not another reading.
+        self.assertEqual((q2['score'], q2['review']['action']), (10, 'changed'))
+        self.assertEqual(agent.plain_answer('$\\frac{1}{4}$ ， x \\times 2【空白】'), '1/4,x×2')
+
     def test_an_unfinished_check_keeps_the_first_pass_and_a_failed_model_stops_the_rest(self):
         self.model.grade = {'questions': [question(1, score=6), question(2, score=3), question(3, score=2)]}
         self.model.steps = ['我认为 6 分合理。', '确实是 6 分。',
