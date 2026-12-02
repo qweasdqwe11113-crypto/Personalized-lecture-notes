@@ -81,22 +81,14 @@ server/       Flask API and web page: lecture/ slides/ quiz/ course/ retrieval/ 
 desktop/      Electron client and installers
 tools/        dev.sh, icon builder, ppt-kit/ (slide layout engine)
 assets/       Slide templates
-docs/         User guide, design and developer notes
+docs/         User guide (Chinese)
 ```
 
 What a run writes (uploads, grading records) goes to `.runtime/`, which is not committed.
 
-## Documentation (Chinese)
-
-| Document | Contents |
-| --- | --- |
-| [docs/user-guide.md](docs/user-guide.md) | Teacher's guide |
-| [docs/design.md](docs/design.md) | Top-level design and the reasons for the key decisions |
-| [docs/project_map.md](docs/project_map.md) | Modules, data flow and storage, for developers |
-
 ## Status
 
-The features above are implemented and covered by automated tests. Real-model testing has been small, and no lecture has been scored by an independent teacher, so nothing is claimed about saved preparation time or learning gains. Lectures and quizzes still contain occasional math errors. The three agents were compared on and off only on small synthetic sets. Measurements and open problems: [docs/design.md](docs/design.md).
+The features above are implemented and covered by automated tests. Real-model testing has been small, and no lecture has been scored by an independent teacher, so nothing is claimed about saved preparation time or learning gains. Lectures and quizzes still contain occasional math errors. The three agents were compared on and off only on small synthetic sets.
 
 ## License
 

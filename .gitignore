@@ -6,6 +6,8 @@
 # Personal interview preparation notes
 /docs/实习面试准备手册.md
 /docs/项目实现详解.md
+# 设计说明只留在本机，不提交
+/docs/design.md
 
 # Python 环境、缓存与构建产物
 .venv/
