@@ -9,7 +9,7 @@
       case 'first_pass': return '沿用第一遍';
       case 'confirmed': return 'Agent 已核对，分数不变';
       case 'changed': return `已改分（原 ${points(review.from_score)} → ${points(q.score)}）`;
-      case 'escalated': return '交教师核对';
+      case 'escalated': return '交教师核对' + (review.note ? `：${review.note}` : '');
       case 'unfinished': return '未核对完，沿用第一遍' + (review.note ? `：${review.note}` : '');
       default: return review.action;
     }

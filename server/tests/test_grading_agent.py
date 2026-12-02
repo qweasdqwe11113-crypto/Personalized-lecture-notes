@@ -241,7 +241,8 @@ class GradingAgentTests(Fixture):
         self.assertEqual((q1['score'], q1['status'], q1['review']['action'], q1['student_answer']), (None, 'needs_review', 'escalated', '是'))
         self.assertIn('两次识读不一致：第一遍读作「是」，复查时读作「把 x = 3 代入：左边 7，右边 7，是解」', q1['feedback'])
         self.assertIn('建议 6 分（第一遍 2 分）', q1['feedback'])
-        self.assertIn('没有改分，交教师', q1['review']['note'])
+        self.assertEqual(q1['review']['note'], '两次识读不一致，没有改分，请对照原卷核对。')
+        self.assertTrue(q1['feedback'].startswith('两次识读不一致'), q1['feedback'])
         # The same answer written another way is not another reading.
         self.assertEqual((q2['score'], q2['review']['action']), (10, 'changed'))
         self.assertEqual(agent.plain_answer('$\\frac{1}{4}$ ， x \\times 2【空白】'), '1/4,x×2')

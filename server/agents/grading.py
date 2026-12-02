@@ -431,8 +431,9 @@ def triage(result, picked, paper, *, call_model, gate, model, steps, clock=time.
 def conflicting(question, updated):
     """A recheck whose new score rests on another reading of the answer, handed to the teacher unscored."""
     first, again = _brief(question['student_answer'], 200) or '空白', _brief(updated['student_answer'], 200) or '空白'
-    feedback = (f"{updated['feedback']}\n两次识读不一致：第一遍读作「{first}」，复查时读作「{again}」。"
-                f"Agent 按复查的识读建议 {updated['score']} 分（第一遍 {question['score']} 分），请对照原卷核对。")
+    feedback = (f"两次识读不一致：第一遍读作「{first}」，复查时读作「{again}」。"
+                f"Agent 按复查的识读建议 {updated['score']} 分（第一遍 {question['score']} 分），请对照原卷核对。\n"
+                f"Agent 的评语：{updated['feedback']}")
     return {**updated, 'status': 'needs_review', 'score': None, 'cause': None, 'cause_detail': '', 'history_note': '',
             'student_answer': question['student_answer'], 'feedback': feedback.strip()[:8000]}
 
@@ -496,7 +497,7 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
                     # One re-read is not an independent check: a new score that rests on a different reading
                     # goes to the teacher with both readings (it once read a whole working out of a bare 「是」).
                     updated, action = conflicting(question, updated), 'escalated'
-                    entry['note'] = '复查时的识读和第一遍不一致，没有改分，交教师对照原卷核对。'
+                    entry['note'] = '两次识读不一致，没有改分，请对照原卷核对。'
                 checked[question['number']] = updated
                 entry.update(action=action, to_score=updated['score'])
             else:

@@ -782,6 +782,12 @@ async function gradingShowsWhatTheAgentDid() {
     for (let i = 0; i < 3; i++) await flush();
     assert.equal(e.$('grading-results').children[0].textContent, `阅卷 Agent 复查了 1 题${words}，分数都不变。`);
   }
+  // A question handed to the teacher says why on its 处理 line.
+  shown = {...row, agent: {...row.agent, triage: null}, result: {...row.result, questions: [{...row.result.questions[1], status: 'needs_review',
+    score: null, review: {action: 'escalated', from_score: 2, from_status: 'graded', note: '两次识读不一致，没有改分，请对照原卷核对。'}}]}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  for (let i = 0; i < 3; i++) await flush();
+  assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
 const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
