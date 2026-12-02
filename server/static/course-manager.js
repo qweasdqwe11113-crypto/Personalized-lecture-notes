@@ -117,7 +117,8 @@
     dirty = false; auto = suggestions();
     drawAudience(); drawPicker(); loadShelf();
   }
-  // 讲给谁: each class of the lesson's course as a whole, then its students.
+  // 讲给谁: each class of the lesson's course as a whole, then its students. It shows the lecture's
+  // target (#student, app.js) whenever it offers it, so 生成讲义 writes for the one the page has loaded.
   function drawAudience() {
     const select = $('course-audience'), chosen = select.value, courseId = editing?.course_id ?? scope?.courseId();
     const known = new Map(students.map(s => [s.id, s])), values = [];
@@ -129,7 +130,7 @@
       return group;
     });
     select.replaceChildren(...(groups.length ? groups : [option('', '还没有可选学生')]));
-    const preferred = [chosen, 'class:' + scope?.classId()].find(value => value && values.includes(value));
+    const preferred = [$('student').value, chosen, 'class:' + scope?.classId()].find(value => value && values.includes(value));
     select.value = preferred || values[0] || '';
   }
   async function loadShelf() {
@@ -302,6 +303,8 @@
     }
     return saved;
   }
+  // The class an audience belongs to: 'class:<id>' itself, or the student's class in the course.
+  const classOfAudience = (audience, course) => audience.startsWith('class:') ? Number(audience.slice(6)) : scope?.classOf(Number(audience), course);
   // Save the lesson if it changed and point the generation form at it, as the editor holds it.
   // Returns the key, or nothing when saving failed. leave: go over to the lecture side as well.
   async function useLesson(leave) {
@@ -309,8 +312,8 @@
     const audience=$('course-audience').value,requirements=$('course-requirements').value,keepMode=modeChosen;
     const key=isSample()||(editing&&!dirty)?editing.key:await save();
     if(!key)return null;
-    const course=editing.course_id??scope?.courseId(),student=audience.startsWith('class:')?null:Number(audience);
-    scope?.set(course,student==null?Number(audience.slice(6)):scope.classOf(student,course),'courses');
+    const course=editing.course_id??scope?.courseId();
+    scope?.set(course,classOfAudience(audience,course),'courses');
     await refreshWorkspaceCatalog(key,audience);
     // The lesson default, unless the teacher chose another way in 写作方式与材料取用 for this lesson.
     if(!keepMode)$('retrieval-mode').value='anchored';
@@ -345,6 +348,21 @@
     finally{freezeForm(false);}
   };
   $('use-course-task').onclick=generateLesson;
+  // 讲给谁 belongs to this one lecture, not to the saved lesson: choosing there points the lecture side
+  // at it and reloads what the lecture is written from (课程资料依据), as 生成讲义 would.
+  $('course-audience').onchange=()=>{
+    const audience=$('course-audience').value;
+    if(!audience||busy||audience===$('student').value)return;
+    if(typeof restoreVisualSelection==='function')restoreVisualSelection([]);
+    // The target first, so moving to its class keeps it; that move reloads the lecture side itself.
+    filterStudents(audience);
+    const course=editing?.course_id??scope?.courseId();
+    if(scope?.set(course,classOfAudience(audience,course),'courses')&&$('student').value===audience)return;
+    if($('student').value!==audience)filterStudents(audience);
+    loadContext();
+  };
+  // The lecture side moved to another target (为该学生备课, a saved lecture, another class): show it here too.
+  window.addEventListener('lecture-target-changed',()=>{drawAudience();syncGenerate();});
   $('course-material-form').onsubmit=async event=>{
     event.preventDefault();if(busy){status('course-material-status','请等待当前生成结束。',true);return;}
     const button=$('attach-course-material');if(button.disabled)return;button.disabled=true;

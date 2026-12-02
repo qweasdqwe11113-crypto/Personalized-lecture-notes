@@ -551,6 +551,96 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   assert.equal(hash, '#lesson/k1', 'the saved lesson is the one in the editor');
 }
 
+async function lessonAudienceFollowsTheLectureTarget() {
+  // The real scope, lecture side and lesson editor together, as the 备课 page runs them.
+  const course = {id: 2, name: '概率论', stage: '大学', lesson_keys: ['k1'],
+    classes: [{id: 7, name: '一班', student_ids: [1, 2]}, {id: 8, name: '二班', student_ids: [3]}]};
+  const lesson = {title: '条件概率', custom: true, course_id: 2, chapter: '第一章', goal: '理解条件概率', revision: 0};
+  const contexts = [], saves = [], submitted = [];
+  const answer = async (url, options = {}) => {
+    if (url === '/api/courses') return {unassigned_students: 0, courses: [course]};
+    if (url === '/api/workspace-scope') return {scope: options.method === 'PUT' ? JSON.parse(options.body) : {course: 2, classes: {2: 7}}};
+    if (url === '/api/bootstrap') return {configured: true, history: [], topics: {k1: {...lesson, student_ids: [1, 2, 3]}},
+      students: [1, 2, 3].map(id => ({id, name: '学生' + id, subtitle: '高一'}))};
+    if (url.startsWith('/api/course-tasks') && options.method) { saves.push(url); throw new Error('the lesson must not be saved'); }
+    if (url === '/api/course-tasks') return {topics: {k1: {...lesson, knowledge_ids: [1], knowledge_names: ['条件概率']}}, knowledge_points: []};
+    if (url === '/api/course-tasks/k1/materials') return {materials: []};
+    if (url.startsWith('/api/uploads')) return {uploads: []};
+    if (url.startsWith('/api/context?')) {
+      const query = new URLSearchParams(url.split('?')[1]);
+      contexts.push(query.has('class_id') ? 'class:' + query.get('class_id') : query.get('student_id'));
+      return {student: {name: '', profile: ''}, materials: [], topic: {key: 'k1', ...lesson, preparation_copy: true, lesson_plan: ''}};
+    }
+    throw new Error('unexpected ' + url);
+  };
+  const e = environment(answer);
+  // app.js brings its own api() over fetch.
+  e.context.fetch = async (url, options) => {
+    try { const body = await answer(url, options); return {ok: true, json: async () => body}; }
+    catch (error) { return {ok: false, status: 400, json: async () => ({error: error.message})}; }
+  };
+  const listeners = {};
+  e.context.addEventListener = (type, fn) => { (listeners[type] ||= []).push(fn); };
+  e.context.dispatchEvent = event => { for (const fn of listeners[event.type] || []) fn(event); };
+  e.context.CustomEvent = CustomEvent; e.context.queueMicrotask = queueMicrotask;
+  e.context.localStorage = {getItem: () => null, setItem() {}};
+  e.context.location = {hash: '#workbench'};
+  e.context.courseKnowledge = {load: async () => ({points: []}), refresh: async () => {}};
+  e.context.openWorkspacePage = () => {};
+  // Options and the two 讲给谁 lists as a browser has them: values are text, and a list whose chosen
+  // option is gone falls back to its first one.
+  const text = node => { let value = ''; Object.defineProperty(node, 'value', {get: () => value, set: v => { value = String(v); }}); };
+  const make = e.context.document.createElement;
+  e.context.document.createElement = tag => { const node = make(tag); if (tag === 'option') text(node); return node; };
+  for (const id of ['student', 'course-audience']) {
+    const node = e.$(id), replace = node.replaceChildren.bind(node), offered = () => node.children.flatMap(n => n.tagName === 'OPTGROUP' ? n.children : [n]).map(o => o.value);
+    let value = '';
+    Object.defineProperty(node, 'value', {get: () => value, set: v => { value = offered().includes(String(v)) ? String(v) : ''; }});
+    node.replaceChildren = (...nodes) => { replace(...nodes); if (!offered().includes(value)) value = offered()[0] ?? ''; };
+  }
+  e.$('generate-form').requestSubmit = () => submitted.push(e.$('student').value);
+  e.load('context.js'); e.load('app.js'); e.load('course-manager.js');
+  for (let i = 0; i < 6; i++) await flush();
+  const audience = e.$('course-audience'), choose = value => { audience.value = value; audience.onchange(); };
+  assert.equal(e.$('page-workbench').dataset.view, 'lesson');
+  assert.deepEqual([e.$('student').value, audience.value], ['class:7', 'class:7'], 'the whole current class to begin with');
+
+  // 学生 → 为该学生备课: 讲给谁 shows that student at once, and 生成讲义 writes for them.
+  assert.equal(e.context.prepareLectureFor(1), true);
+  assert.equal(audience.value, '1', '讲给谁 shows the student the page was opened for');
+  await flush();
+  assert.equal(contexts.at(-1), '1');
+  await e.$('use-course-task').onclick();
+  assert.deepEqual(submitted, ['1'], '生成讲义 writes for the target 讲给谁 shows');
+
+  // Choosing in 讲给谁 moves the lecture side and reloads its materials, without saving the lesson.
+  let before = contexts.length;
+  choose('class:8');
+  await flush();
+  assert.deepEqual([e.$('student').value, e.context.workspaceScope.classId(), contexts.at(-1)], ['class:8', 8, 'class:8'],
+    'another class: the class moves and the context is read for it');
+  assert.ok(contexts.length > before);
+  before = contexts.length;
+  choose('2');
+  await flush();
+  assert.deepEqual([e.$('student').value, e.context.workspaceScope.classId(), audience.value], ['2', 7, '2']);
+  assert.deepEqual(contexts.slice(before), ['2'], 'a student of another class: the context is read once, for them');
+  assert.deepEqual(saves, [], '讲给谁 belongs to this lecture, not to the saved lesson');
+  assert.equal(e.$('duplicate-course-task').disabled, false, 'the lesson is not marked as changed');
+  assert.equal(e.$('course-generate-note').textContent, '');
+
+  // A saved lecture brings its own target, and 讲给谁 follows it.
+  vm.runInContext(`restoreLectureSettings(${JSON.stringify({topic_key: 'k1', topic: '条件概率', student_id: 3, class_id: 8, goal: '目标',
+    context: {student: {name: '学生3', profile: ''}, materials: [], topic: {key: 'k1', ...lesson, preparation_copy: true, lesson_plan: ''}}})})`, e.context);
+  assert.deepEqual([e.$('student').value, audience.value], ['3', '3']);
+
+  // While a lecture is being written the target cannot move, here as on the lecture side.
+  vm.runInContext('setBusy(true)', e.context);
+  assert.deepEqual([e.$('student').disabled, audience.disabled], [true, true]);
+  vm.runInContext('setBusy(false)', e.context);
+  assert.equal(audience.disabled, false);
+}
+
 async function pageChangeDoesNotReplayEntryAnimations() {
   const e = environment(), ended = [];
   let animations = [], changeHash;
@@ -582,7 +672,7 @@ async function pageChangeDoesNotReplayEntryAnimations() {
   assert.ok(animations.every(one => !one.finished), 'switching a tab inside a page keeps its fade');
 }
 
-const cases = {reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+const cases = {reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');
