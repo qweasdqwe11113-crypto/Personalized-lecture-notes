@@ -129,8 +129,18 @@ class AgentLoopTests(unittest.TestCase):
 
     def test_limits_end_the_loop(self):
         endless = [[call('lookup', {'number': str(n)})] for n in range(10)]
-        outcome = self.go(ScriptedModel(*endless), limits=Limits(steps=3))
-        self.assertEqual((outcome.status, len(outcome.requests)), ('limit', 3))
+        model = ScriptedModel(*endless)
+        outcome = self.go(model, limits=Limits(steps=3))
+        # The last step tells the model it is out of steps and offers only the tool that ends the work; a
+        # lookup it calls anyway is not run, and it gets one more step (once) to finish.
+        self.assertEqual((outcome.status, len(outcome.requests)), ('limit', 4))
+        self.assertEqual([body['messages'][-1]['role'] for body in model.bodies], ['user', 'tool', 'user', 'user'])
+        self.assertEqual(model.bodies[-1]['messages'][-1]['content'], '只剩最后一步：请现在调用 submit 结束，不要再调用别的工具。')
+        self.assertEqual([[t['function']['name'] for t in body['tools']] for body in model.bodies],
+                         [['lookup', 'submit'], ['lookup', 'submit'], ['submit'], ['submit']])
+        self.assertEqual([entry.get('error') for entry in outcome.trace], [None, None, 'not_offered', 'not_offered'])
+        finishing = ScriptedModel(*endless[:3], [call('submit', {'score': 8})])
+        self.assertEqual(self.go(finishing, limits=Limits(steps=3)).status, 'finished')
         outcome = self.go(ScriptedModel(*endless), limits=Limits(steps=9, tokens=250))
         self.assertEqual((outcome.status, len(outcome.requests)), ('limit', 3))
         ticks = iter(range(0, 1000, 100))

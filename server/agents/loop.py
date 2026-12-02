@@ -27,6 +27,7 @@ RESULT_LIMIT = 6000    # characters of one tool result the model reads back
 SUMMARY_LIMIT = 300    # characters of one step kept for the page
 ARGUMENT_LIMIT = 600
 NUDGE = '请调用一个工具继续；完成时调用 {final}。不要只回复文字。'
+LAST_STEP = '只剩最后一步：请现在调用 {final} 结束，不要再调用别的工具。'
 
 
 class ToolError(ValueError):
@@ -110,14 +111,22 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
         outcome.status, outcome.note = status, note
         return outcome
 
-    for step in range(1, limits.steps + 1):
+    last, step = limits.steps, 0
+    while step < last:
+        step += 1
         if clock() - started > limits.seconds:
             return stop('limit', f'用时超过 {int(limits.seconds)} 秒')
         if outcome.usage.get('total_tokens', 0) >= limits.tokens:
             return stop('limit', f'tokens 超过 {limits.tokens}')
+        offered = tools
+        if step >= limits.steps > 1 and messages[-1]['role'] == 'tool':
+            # Without this a model that keeps searching never learns it is out of steps; and told alone it
+            # may search once more anyway, so the last step offers only the tools that end the run.
+            messages.append({'role': 'user', 'content': LAST_STEP.format(final=finals)})
+            offered = [tool for tool in tools if tool.final] or tools
         body = json.dumps(dict(model=model, temperature=temperature, max_tokens=max_tokens,
                                chat_template_kwargs={'enable_thinking': False}, messages=messages,
-                               tools=[tool.spec() for tool in tools], tool_choice='auto'),
+                               tools=[tool.spec() for tool in offered], tool_choice='auto'),
                           ensure_ascii=False, separators=(',', ':'))
         digest = sha256(body.encode('utf-8')).hexdigest()
         outcome.requests.append({'sha256': digest, 'body': body})
@@ -152,6 +161,13 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
             tool = by_name.get(name)
             if ended:
                 result = {'error': '已经结束，这个调用没有执行。'}
+            elif tool is not None and tool not in offered:
+                # The model called a tool it saw earlier but was not offered now: not run, and one more step
+                # (once per run) to call a finishing tool instead.
+                result = {'error': LAST_STEP.format(final=finals)}
+                entry.update(label=tool.label, error='not_offered')
+                if last == limits.steps:
+                    last += 1
             elif tool is None:
                 result = {'error': f'没有名为 {name} 的工具。'}
                 entry.update(label=name, error='unknown_tool')

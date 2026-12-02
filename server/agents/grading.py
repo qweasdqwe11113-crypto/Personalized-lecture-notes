@@ -340,8 +340,9 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
             entry.update(action='unfinished', to_score=question['score'],
                          note=stopped or f'整份已用满 {PAPER_STEPS} 步，这题沿用第一遍，请核对。')
         else:
+            # budget - 1: the loop may add one step after the last (agents.loop), which still fits.
             outcome, reads = check_question(question, why, paper, call_model=call_model, gate=gate, model=model,
-                                            validate=validate, steps=min(QUESTION_LIMITS.steps, budget), clock=clock)
+                                            validate=validate, steps=min(QUESTION_LIMITS.steps, budget - 1), clock=clock)
             budget -= len(outcome.requests)
             requests.extend(dict(number=question['number'], **r) for r in outcome.requests)
             for key, value in outcome.usage.items():

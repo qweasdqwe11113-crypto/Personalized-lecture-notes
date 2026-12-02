@@ -233,7 +233,8 @@ class GradingAgentTests(Fixture):
         self.assertEqual(record['steps'], agent.PAPER_STEPS)
         self.assertEqual(len(requests), agent.PAPER_STEPS)
         used = [len(e.get('agent', {}).get('request_sha256', [])) for e in record['questions']]
-        self.assertEqual(used, [6, 6, 6, 6, 6, 6, 4, 0, 0])
+        # Each question's last step offers only the finishing tools; the refused call earns one more step.
+        self.assertEqual(used, [7, 7, 7, 7, 7, 5, 0, 0, 0])
         self.assertIn('整份已用满 40 步', record['questions'][-1]['note'])
         self.assertEqual([q['score'] for q in merged['questions']], [5] * 9)
 
