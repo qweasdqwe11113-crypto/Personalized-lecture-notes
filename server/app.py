@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import psycopg
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
-from llm.model_settings import register_model_settings
+from llm.model_settings import SettingsError, probe_tools, register_model_settings
 from flask import Flask, Response, jsonify, render_template, request, g, has_request_context
 from course.profiles import CLASS_STRATEGIES, ProfileError, compare_lecture_profile, decorate_states, evidence_history, register_profiles
 from lecture.prompts import prepare_request, without_name
@@ -31,7 +31,8 @@ from deletion import register_deletion
 from render.exports import register_exports
 from retrieval.api import register_retrieval
 from course.quick_start import register_quick_start
-from workspace import register_workspace
+from workspace import read_setting, register_workspace, write_setting
+from agents.settings import SETTING as AGENT_SETTING, AgentSettings, register_agent_settings
 from course.classes import class_context_states, class_members, library_ids, register_classes, student_class
 from lecture.comparisons import comparison_options, compare_lectures
 from lecture.jobs import JobError, JobQueue
@@ -62,7 +63,8 @@ load_dotenv(DATA / '.env')
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('text/javascript', '.mjs')
 app = Flask(__name__)
-register_model_settings(app, DATA / '.env')
+# AGENTS is created below; a language-model test in 设置 also tells it whether the model calls tools.
+register_model_settings(app, DATA / '.env', on_tool_probe=lambda channel, found: AGENTS.record(channel, found))
 app.config['MAX_CONTENT_LENGTH'] = 11 * 1024 * 1024
 register_uploads(app, DATA, lambda course_id, class_id: upload_scope(course_id, class_id))
 DSN = os.environ.get('DATABASE_URL', 'postgresql:///lecture_demo_prototype')
@@ -861,6 +863,24 @@ def health():
 
 
 register_workspace(app, lambda: db(), lambda: release())
+
+
+def _agent_setting():
+    with db() as conn:
+        return read_setting(conn, AGENT_SETTING)
+
+
+def _save_agent_setting(value):
+    with db() as conn:
+        write_setting(conn, AGENT_SETTING, value)
+
+
+# The agents run on the language model this process was started with (the same as call_qwen).
+AGENTS = AgentSettings(_agent_setting, _save_agent_setting, probe_tools,
+                       lambda: dict(base_url=os.environ.get('QWEN_BASE_URL', '').rstrip('/'), model=MODEL,
+                                    api_key=os.environ.get('QWEN_API_KEY', '')),
+                       unavailable=(SettingsError, psycopg.Error))
+register_agent_settings(app, AGENTS, unavailable=(SettingsError,), store_errors=(psycopg.Error,))
 
 
 @app.get('/api/generation-runs')

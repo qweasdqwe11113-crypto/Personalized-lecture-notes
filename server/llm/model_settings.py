@@ -108,6 +108,57 @@ def persist(path, channels):
             os.unlink(temp)
 
 
+class Rejected(SettingsError):
+    """The service answered HTTP 400 or 422: it understood the request and refused what it asked for."""
+
+
+def _post(channel, endpoint, payload, timeout):
+    headers = {'Content-Type': 'application/json'}
+    if channel['api_key']:
+        headers['Authorization'] = 'Bearer ' + channel['api_key']
+    req = urllib.request.Request(channel['base_url'] + endpoint,
+                                 data=json.dumps(payload).encode('utf-8'), headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        status = exc.code
+        exc.close()
+        raise (Rejected if status in (400, 422) else SettingsError)(
+            f'服务返回 HTTP {status}，请检查地址、模型名称和访问权限。') from None
+    except (urllib.error.URLError, OSError):
+        raise SettingsError('无法连接服务或请求超时，请确认服务已启动并检查网络。') from None
+    except (ValueError, UnicodeError):
+        raise SettingsError('服务未返回有效 JSON，请检查接口地址。') from None
+
+
+TOOL_PROBE = {'type': 'function', 'function': {
+    'name': 'report_sum', 'description': 'Report the sum you computed.',
+    'parameters': {'type': 'object', 'properties': {'value': {'type': 'number'}}, 'required': ['value']}}}
+
+
+def probe_tools(channel):
+    """Whether the language model calls a tool when it is given one: {'supported': bool, 'message': str}.
+    SettingsError when the service could not be asked at all, so nothing is known yet."""
+    if not channel['base_url'] or not channel['model']:
+        raise SettingsError('请先填写服务地址和模型名称。')
+    payload = {'model': channel['model'], 'temperature': 0, 'max_tokens': 256, 'stream': False,
+               'chat_template_kwargs': {'enable_thinking': False}, 'tools': [TOOL_PROBE], 'tool_choice': 'auto',
+               'messages': [{'role': 'user', 'content': 'What is 2 + 3? Report the result with the report_sum tool.'}]}
+    try:
+        result = _post(channel, '/chat/completions', payload, request_timeout())
+    except Rejected:
+        return {'supported': False, 'message': '服务不接受工具参数，Agent 会按原流程处理。'}
+    try:
+        calls = result['choices'][0]['message'].get('tool_calls') or []
+        named = [call for call in calls if call['function']['name'] == 'report_sum']
+    except (KeyError, IndexError, TypeError, AttributeError):
+        raise SettingsError('服务响应不符合预期协议，请确认使用 OpenAI 兼容接口。') from None
+    if not named:
+        return {'supported': False, 'message': '模型没有调用工具，Agent 会按原流程处理。'}
+    return {'supported': True, 'message': '工具调用可用，可以使用 Agent。'}
+
+
 def probe(name, channel):
     if not channel['base_url'] or not channel['model']:
         raise SettingsError('请先填写服务地址和模型名称。')
@@ -131,22 +182,7 @@ def probe(name, channel):
                    'max_tokens': 1024, 'temperature': 0, 'stream': False,
                    'chat_template_kwargs': {'enable_thinking': False}}
         endpoint = '/chat/completions'
-    headers = {'Content-Type': 'application/json'}
-    if channel['api_key']:
-        headers['Authorization'] = 'Bearer ' + channel['api_key']
-    req = urllib.request.Request(channel['base_url'] + endpoint,
-                                 data=json.dumps(payload).encode('utf-8'), headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=request_timeout() if name=='llm' else 120) as response:
-            result = json.load(response)
-    except urllib.error.HTTPError as exc:
-        status = exc.code
-        exc.close()
-        raise SettingsError(f'服务返回 HTTP {status}，请检查地址、模型名称和访问权限。') from None
-    except (urllib.error.URLError, OSError):
-        raise SettingsError('无法连接服务或请求超时，请确认服务已启动并检查网络。') from None
-    except (ValueError, UnicodeError):
-        raise SettingsError('服务未返回有效 JSON，请检查接口地址。') from None
+    result = _post(channel, endpoint, payload, request_timeout() if name == 'llm' else 120)
     try:
         if name == 'embedding':
             vectors = [item['embedding'] for item in result['data']]
@@ -175,7 +211,9 @@ def probe(name, channel):
         raise SettingsError('服务响应不符合预期协议，请确认使用 OpenAI 兼容接口。') from None
 
 
-def register_model_settings(app, env_path):
+def register_model_settings(app, env_path, on_tool_probe=None):
+    """on_tool_probe(channel, {'supported', 'message'}): told the outcome whenever a language-model test asked
+    whether the model calls tools."""
     app.config['MODEL_ENV_FILE'] = str(env_path)
 
     def saved():
@@ -293,7 +331,22 @@ def register_model_settings(app, env_path):
             if not isinstance(name, str) or name not in CHANNELS:
                 raise SettingsError('请选择有效的模型类型。')
             channel = validate_channel(name, data.get('config'), saved()[name])
-            return jsonify(ok=True, **probe(name, channel))
+            found = probe(name, channel)
+            if name == 'llm':
+                # The agents need tool calls; the answer is kept for this address and model (agents/settings.py).
+                try:
+                    tools = probe_tools(channel)
+                except SettingsError:
+                    tools = None
+                if tools is not None:
+                    found['tools'] = tools['supported']
+                    found['message'] = found['message'].rstrip('。') + '；' + tools['message']
+                    if on_tool_probe:
+                        try:
+                            on_tool_probe(channel, tools)
+                        except Exception:   # the answer is still shown; it is only not remembered
+                            app.logger.warning('Could not remember the tool-call test result.')
+            return jsonify(ok=True, **found)
         except SettingsError as exc:
             return jsonify(error=str(exc)), 400
         except OSError:

@@ -582,7 +582,53 @@ async function pageChangeDoesNotReplayEntryAnimations() {
   assert.ok(animations.every(one => !one.finished), 'switching a tab inside a page keeps its fade');
 }
 
-const cases = {reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+async function agentSwitchesSaveAndRevert() {
+  const calls = [];
+  let fail = false;
+  const state = grading => ({agents: [{key: 'grading', label: '阅卷 Agent', enabled: grading},
+      {key: 'retrieval', label: '学情检索 Agent', enabled: true}, {key: 'quiz', label: '出题核对 Agent', enabled: true}],
+    tools: {model: 'm', status: 'supported', message: '工具调用可用，可以使用 Agent。', checked_at: null}});
+  const e = environment(async (url, options) => {
+    calls.push([url, options && JSON.parse(options.body)]);
+    if (fail) throw new Error('数据库暂不可用，开关没有保存。');
+    return state(!options);
+  });
+  const boxes = ['grading', 'retrieval', 'quiz'].map(key => {
+    const box = new Element('input'); box.dataset.agent = key; box.parentElement = {textContent: key}; return box;
+  });
+  const panel = new Element('section'); panel.querySelectorAll = () => boxes;
+  e.context.document.querySelector = selector => selector === '[data-settings="agents"]' ? panel : null;
+  e.load('agents.js'); await flush();
+  assert.deepEqual(boxes.map(box => [box.checked, box.disabled]), [[true, false], [true, false], [true, false]]);
+  assert.match(e.$('agents-tools').textContent, /当前模型 m：工具调用可用/);
+  boxes[0].checked = false; await boxes[0].listeners.change();
+  assert.deepEqual(calls.at(-1), ['/api/agents', {enabled: {grading: false}}], 'one switch is saved on its own');
+  assert.equal(boxes[0].checked, false);
+  fail = true; boxes[1].checked = false; await boxes[1].listeners.change();
+  assert.equal(boxes[1].checked, true, 'a switch that was not saved goes back');
+  assert.equal(boxes[1].disabled, false);
+  assert.match(e.$('agents-status').textContent, /没有保存/);
+}
+
+function agentTraceListsEveryStep() {
+  const e = environment(); e.load('agent-trace.js');
+  assert.equal(e.context.agentTrace.render(null), null);
+  assert.equal(e.context.agentTrace.render({status: 'finished', trace: []}), null);
+  const box = e.context.agentTrace.render({status: 'limit', note: '达到 6 步上限', trace: [
+    {step: 1, label: '重新识读', summary: '第 2 页下部：x = 3'},
+    {step: 2, label: '提交评分', summary: '分数不能为负', error: 'refused'},
+    {step: 2, label: '查参考答案', summary: '答案 x = 3'}]});
+  assert.equal(box.tagName, 'DETAILS');
+  const [summary, list, note] = box.children;
+  assert.equal(summary.children[0].textContent, '处理过程（2 步）', 'steps are model calls, not tool calls');
+  assert.match(summary.children[1].textContent, /达到上限/);
+  assert.equal(list.children.length, 3);
+  assert.equal(list.children[1].className, 'agent-trace-step has-error');
+  assert.deepEqual(list.children[0].children.map(c => c.textContent), ['重新识读', '第 2 页下部：x = 3']);
+  assert.equal(note.textContent, '达到 6 步上限');
+}
+
+const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');
