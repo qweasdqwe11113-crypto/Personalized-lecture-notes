@@ -179,7 +179,7 @@ window.openLecture=async id=>{if(busy)return;error('');const version=++contextVe
 function drawHistory(history){const put=window.ui?.morph||((box,nodes)=>box.replaceChildren(...nodes));window.dispatchEvent(new Event('lectures-changed'));if(!history.length){put($('history'),[el('p','暂无已保存讲义','helper')]);return;}
  put($('history'),history.map(h=>{const b=el('button',`${h.name} · ${h.topic}`);b.type='button';b.disabled=busy;if(h.created_at)b.append(el('span',new Date(h.created_at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),'history-date'));b.onclick=()=>window.openLecture(h.id);return b;}));}
 async function refreshHistory(){const d=await api('/api/bootstrap');drawHistory(d.history);if(typeof refreshRuns==='function')await refreshRuns();}
-function setBusy(value){busy=value;window.dispatchEvent(new Event('lecture-version-changed'));if(typeof setTeachingBusy==='function')setTeachingBusy(value);if(typeof setLecturePlanBusy==='function')setLecturePlanBusy(value);document.querySelectorAll('#visual-evidence-options input').forEach(n=>n.disabled=value);if(typeof setRetrievalBusy==='function')setRetrievalBusy(value);for(const id of ['student','topic','goal','personalization-mode','retrieval-mode','generation-mode','lecture-format','batch-open'])$(id).disabled=value;$('generate').disabled=value||!modelConfigured||!hasGenerationBasis(current);$('edit-profile').disabled=value||!window.selectedProfileStudentId;if(typeof setReviewBusy==='function')setReviewBusy(value);if(typeof setProfileComparisonBusy==='function')setProfileComparisonBusy(value);if(typeof setLectureComparisonBusy==='function')setLectureComparisonBusy(value);for(const b of $('history').querySelectorAll('button'))b.disabled=value;$('generate').replaceChildren(...[window.ui?.icon(value?'loader-circle':'sparkles',value?'spin':'')].filter(Boolean),document.createTextNode(value?'正在生成…':'生成讲义'));}
+function setBusy(value){busy=value;window.dispatchEvent(new Event('lecture-version-changed'));if(typeof setTeachingBusy==='function')setTeachingBusy(value);if(typeof setLecturePlanBusy==='function')setLecturePlanBusy(value);document.querySelectorAll('#visual-evidence-options input').forEach(n=>n.disabled=value);if(typeof setRetrievalBusy==='function')setRetrievalBusy(value);for(const id of ['student','course-audience','topic','goal','personalization-mode','retrieval-mode','generation-mode','lecture-format','batch-open'])$(id).disabled=value;$('generate').disabled=value||!modelConfigured||!hasGenerationBasis(current);$('edit-profile').disabled=value||!window.selectedProfileStudentId;if(typeof setReviewBusy==='function')setReviewBusy(value);if(typeof setProfileComparisonBusy==='function')setProfileComparisonBusy(value);if(typeof setLectureComparisonBusy==='function')setLectureComparisonBusy(value);for(const b of $('history').querySelectorAll('button'))b.disabled=value;$('generate').replaceChildren(...[window.ui?.icon(value?'loader-circle':'sparkles',value?'spin':'')].filter(Boolean),document.createTextNode(value?'正在生成…':'生成讲义'));}
 function filterStudents(preferred){
  const topic=topics[$('topic').value],ids=topic?.student_ids;
  const selected=String(preferred||$('student').value||'');
@@ -187,14 +187,17 @@ function filterStudents(preferred){
  // In a class: the whole class first, then its students. Without one: every student of the lesson.
  const members=inCourse?new Set(cls.student_ids):null;
  const available=students.filter(s=>(!ids||ids.includes(s.id))&&(!members||members.has(s.id)||String(s.id)===selected));
- if(!topic){const o=el('option','先新建备课');o.value='';$('student').replaceChildren(o);$('student-label').textContent='讲给谁';return;}
+ if(!topic){const o=el('option','先新建备课');o.value='';$('student').replaceChildren(o);$('student-label').textContent='讲给谁';targetChanged();return;}
  const options=available.map(s=>{const o=el('option',s.name+' · '+s.subtitle+(members&&!members.has(s.id)?'（不在当前班级）':''));o.value=s.id;return o;});
  if(inCourse&&cls.student_ids.length){const o=el('option',`全班 · ${cls.name}（${cls.student_ids.length} 人，按班级画像）`);o.value='class:'+cls.id;options.unshift(o);}
  $('student').replaceChildren(...options);
  if(options.some(o=>o.value===selected))$('student').value=selected;
  $('student-label').textContent=inCourse?'讲给谁':'选择学生';
+ targetChanged();
 }
-$('student').onchange=()=>{if(typeof restoreVisualSelection==='function')restoreVisualSelection([]);loadContext();};
+// The lecture's target may have moved: 讲给谁 on the 备课 page (course-manager.js) shows the same one.
+function targetChanged(){window.dispatchEvent(new Event('lecture-target-changed'));}
+$('student').onchange=()=>{targetChanged();if(typeof restoreVisualSelection==='function')restoreVisualSelection([]);loadContext();};
 $('topic').onchange=()=>{if(typeof restoreVisualSelection==='function')restoreVisualSelection([]);filterStudents();$('goal').value=topics[$('topic').value].goal;loadContext();};
 let scopePending=false;
 function applyScope(event){
