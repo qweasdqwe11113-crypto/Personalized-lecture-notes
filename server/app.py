@@ -33,6 +33,7 @@ from retrieval.api import register_retrieval
 from course.quick_start import register_quick_start
 from workspace import read_setting, register_workspace, write_setting
 from agents import retrieval as learner_agent
+from agents import quizcheck
 from agents.settings import SETTING as AGENT_SETTING, AgentSettings, register_agent_settings
 from course.classes import class_context_states, class_members, evidence_samples, library_ids, register_classes, student_class
 from lecture.comparisons import comparison_options, compare_lectures
@@ -600,8 +601,26 @@ register_presentations(app, lambda: db(), lambda: TASKS)
 designed.register_designs(app, lambda: db(), lambda: TASKS, lambda: MODEL)
 register_packages(app, lambda: db())
 register_roster_import(app, lambda: db())
-QUIZZES = QuizQueue(lambda: db(), lambda prepared, attempted: call_qwen(prepared, attempted), GENERATION_LOCK)
-register_quizzes(app, lambda: db(), lambda: QUIZZES, topic_catalog, get_context, lambda: MODEL)
+
+
+def check_quiz(context, options, result, generate, progress):
+    """The 出题核对 Agent's pass over a finished set (agents/quizcheck.py). The blind solves need no tools and
+    run whenever the check is on; the agent itself only where the model calls tools."""
+    return quizcheck.check_set(context, options, result, call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
+                               gate=GENERATION_LOCK, model=MODEL, agent=AGENTS.ready('quiz'), generate=generate,
+                               progress=progress)
+
+
+def quiz_check_on():
+    try:
+        return next(agent['enabled'] for agent in AGENTS.state()['agents'] if agent['key'] == 'quiz')
+    except (psycopg.Error, SettingsError):
+        return False
+
+
+QUIZZES = QuizQueue(lambda: db(), lambda prepared, attempted: call_qwen(prepared, attempted), GENERATION_LOCK,
+                    check=check_quiz)
+register_quizzes(app, lambda: db(), lambda: QUIZZES, topic_catalog, get_context, lambda: MODEL, answer_check=quiz_check_on)
 KNOWLEDGE = KnowledgeQueue(lambda: db(), DATA, lambda prepared, attempted: call_qwen(prepared, attempted),
                            GENERATION_LOCK, lambda: MODEL)
 register_knowledge(app, lambda: db(), DATA, lambda: KNOWLEDGE, topic_catalog)

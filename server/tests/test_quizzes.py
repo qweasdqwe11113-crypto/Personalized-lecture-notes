@@ -34,6 +34,8 @@ class QuizFixture(ProfileDatabaseFixture):
         self.queue = QuizQueue(lambda: module.db(), lambda prepared, attempted: module.call_qwen(prepared, attempted), Lock())
         self.queue_patch = patch.object(module, 'QUIZZES', self.queue)
         self.queue_patch.start()
+        # Generation as it is without the answer check; test_quiz_check.py covers the check.
+        module.AGENTS.set_enabled({'quiz': False})
 
     def tearDown(self):
         self.queue.wait_idle(5)

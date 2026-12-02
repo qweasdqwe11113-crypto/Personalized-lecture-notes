@@ -354,6 +354,9 @@ ALTER TABLE generation_runs ADD COLUMN IF NOT EXISTS class_id integer REFERENCES
 ALTER TABLE generation_runs DROP CONSTRAINT IF EXISTS generation_runs_target_check;
 ALTER TABLE generation_runs ADD CONSTRAINT generation_runs_target_check CHECK (student_id IS NOT NULL OR class_id IS NOT NULL);
 ALTER TABLE quiz_jobs ADD COLUMN IF NOT EXISTS class_id integer REFERENCES classes(id);
+-- The answer check (agents/quizcheck.py): progress and record for the page, and every request body it sent.
+ALTER TABLE quiz_jobs ADD COLUMN IF NOT EXISTS agent_trace jsonb;
+ALTER TABLE quiz_jobs ADD COLUMN IF NOT EXISTS agent_requests jsonb;
 
 -- The subject a course is taught as: math and probability add subject-wide rules to its lessons' prompts.
 ALTER TABLE courses ADD COLUMN IF NOT EXISTS subject text NOT NULL DEFAULT 'general'

@@ -3,6 +3,34 @@
   const difficultyLabels={basic:'基础',medium:'中等',advanced:'拔高',mixed:'混合'};
   const levelLabels={foundation:'基础待巩固',standard:'常规水平',advanced:'学有余力'};
   const statusLabels={queued:'排队中',running:'生成中',succeeded:'已生成',failed:'失败',interrupted:'已中断'};
+  // The answer check (server/agents/quizcheck.py): each question's mark, and the set's line under the title.
+  const checkLabels={checked:'已核对',accepted:'已核对',corrected:'已改正答案',rewritten:'已重出',review:'请核对',edited:'教师修改',unchecked:'未核对'};
+  function checkProgress(d){
+    const t=d.agent_trace;
+    return d.status==='running'&&t?.stage==='checking'?(t.total?`正在核对答案（${t.done||0}/${t.total}）`:'正在核对答案'):'';
+  }
+  function checkSummary(d){
+    if(d.agent_trace?.failed)return d.agent_trace.note||'答案核对没有完成，本组题未核对。';
+    const marks=(d.result?.questions||[]).map(q=>q.verification?.status).filter(Boolean);
+    if(!marks.length)return '';
+    const count=(...keys)=>marks.filter(m=>keys.includes(m)).length;
+    return [[count('checked','accepted'),'已核对'],[count('corrected'),'已改正答案'],[count('rewritten'),'已重出'],[count('review'),'请核对'],[count('unchecked'),'未核对'],[count('edited'),'教师改过']]
+      .filter(([n])=>n).map(([n,label])=>`${n} 题${label}`).join('，');
+  }
+  function checkMark(d,q){
+    const v=q.verification;if(!v)return null;
+    const box=el('div',undefined,'quiz-check quiz-check-'+v.status);
+    box.append(el('strong','答案核对：'+(checkLabels[v.status]||v.status)));
+    if(v.note)box.append(rich('p',v.note));
+    if(v.status!=='checked')for(const problem of v.problems||[])box.append(rich('p','· '+problem,'helper'));
+    if(v.original?.stem){
+      const old=el('details',undefined,'quiz-check-original');
+      old.append(el('summary','重出前的原题'),rich('p',v.original.stem),rich('p','原参考答案：'+v.original.answer,'helper'));box.append(old);
+    }else if(v.original)box.append(rich('p','原参考答案：'+v.original.answer,'helper'));
+    const steps=window.agentTrace?.render(d.agent_trace?.questions?.[String(q.number)]?.agent);
+    if(steps)box.append(steps);
+    return box;
+  }
   // Same rule as quizzes.option_lines: an option the model already labelled with its own letter is not labelled twice.
   const optionText=(i,text)=>{const own=`[${'ABCD'[i]}${'ＡＢＣＤ'[i]}]`;return 'ABCD'[i]+'. '+text.replace(new RegExp(`^\\s*(?:[(（]${own}[)）]|${own}(?:[.:]\\s+|[．、：]))\\s*`),'');};
   let catalog={}, roster=[], pointNames=new Map(), displayed=null, teacher=false, watching=0, submitting=false, linked=null;
@@ -134,19 +162,25 @@
     $('quiz-preview-title').textContent=displayed.context.topic.title+' · 练习题';
     const d=displayed;
     const lineage=(d.context.replace?` · 由上一版题组换掉第 ${d.context.replace.number} 题而来`:'')+(d.context.edits?.length?` · 教师改过第 ${[...new Set(d.context.edits.map(e=>e.number))].join('、')} 题`:'');
-    $('quiz-preview-note').textContent=`${d.options.count} 题 · ${difficultyLabels[d.options.difficulty]}难度 · ${d.options.student_level==='profile'?'参考 '+d.context.student.name+' 的画像':levelLabels[d.options.student_level]} · ${statusLabels[d.status]}`+lineage+(d.status==='succeeded'?'。答案正确性、难度和引用支持仍需教师复核。':'');
+    const checked=d.status==='succeeded'?checkSummary(d):'';
+    $('quiz-preview-note').textContent=`${d.options.count} 题 · ${difficultyLabels[d.options.difficulty]}难度 · ${d.options.student_level==='profile'?'参考 '+d.context.student.name+' 的画像':levelLabels[d.options.student_level]} · ${checkProgress(d)||statusLabels[d.status]}`+lineage
+      +(d.status!=='succeeded'?'':checked?`。答案核对：${checked}；难度和引用支持仍需教师复核。`:'。答案正确性、难度和引用支持仍需教师复核。');
     const objectives=new Map((d.context.lecture?.design?.objectives||[]).filter(o=>typeof o==='object').map(o=>[o.number,o.text]));
     const reminders=new Map((d.checks||[]).map(c=>[c.number,c.details]));
     if(d.status!=='succeeded')return;
     for(const q of d.result.questions){
       const card=el('section',undefined,'quiz-question');
-      card.append(el('h3',`第 ${q.number} 题 · ${typeLabels[q.type]} · ${difficultyLabels[q.difficulty]}`),rich('p',q.stem,'quiz-text'));
+      const title=el('h3',`第 ${q.number} 题 · ${typeLabels[q.type]} · ${difficultyLabels[q.difficulty]}`);
+      if(teacher&&q.verification)title.append(el('span',checkLabels[q.verification.status]||'','quiz-check-badge quiz-check-'+q.verification.status));
+      card.append(title,rich('p',q.stem,'quiz-text'));
       for(const [i,text] of q.options.entries())card.append(rich('p',optionText(i,text),'quiz-text'));
       if(!teacher)card.append(el('p','作答：____________________________','quiz-workspace'));
       else{
         const answer=el('div',undefined,'quiz-answer');
         for(const [label,text] of [['考查知识点',d.context.knowledge_names[String(q.knowledge_id)]],...(objectives.has(q.objective)?[['学习目标',`目标 ${q.objective}：${objectives.get(q.objective)}`]]:[]),['参考答案',q.answer],['解析',q.analysis],['易错点',q.common_mistake],['材料依据',q.source_ids.join('、')||'自编题目，未标注直接材料依据，请复核。']])answer.append(el('h4',label),rich('p',text));
-        for(const detail of reminders.get(q.number)||[])answer.append(el('p','算式复算提醒（可能误报）：'+detail,'check-warning'));
+        // A checked question shows what the check found instead; the reminders say the same thing.
+        if(!q.verification)for(const detail of reminders.get(q.number)||[])answer.append(el('p','算式复算提醒（可能误报）：'+detail,'check-warning'));
+        const mark=checkMark(d,q);if(mark)answer.prepend(mark);
         card.append(answer,questionTools(d,q,card));
       }
       $('quiz-questions').append(card);
@@ -202,7 +236,7 @@
       const row=await api('/api/quizzes/'+id);if(token!==watching)return;
       if(!restored){restoreSettings(row);restored=true;}
       displayed=row;drawResult();
-      setStatus(statusLabels[row.status]+(row.status==='queued'?'，正在等待模型空闲。':row.status==='running'?'，可切换页面，完成后可在记录中查看。':''));
+      setStatus((checkProgress(row)||statusLabels[row.status])+(row.status==='queued'?'，正在等待模型空闲。':row.status==='running'?'，可切换页面，完成后可在记录中查看。':''));
       if(row.confirmation_pending){showError('任务结束状态尚未确认，请检查本地服务后刷新记录。');break;}
       if(['succeeded','failed','interrupted'].includes(row.status)){
         if(row.error_message)showError(row.error_message);await refreshHistory();break;
