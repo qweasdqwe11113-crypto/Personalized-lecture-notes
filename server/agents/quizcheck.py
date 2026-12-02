@@ -124,9 +124,12 @@ _TAIL = re.compile(r'(?:=|＝|≈|约为|约等于|约|为|是|得|:|：)(?!.*(?
 _WORDS = re.compile(r'^[\s一-鿿，。、：:]+|[\s一-鿿，。、；;：:.!！]+$')
 
 
+_ALTERNATIVE = re.compile(r'[（(]\s*(?:或|即|也可写作?)[^）)]*[）)]')
+
+
 def _value(text):
-    """The number a piece of an answer ends with (「$P(D)=0.019$」「约 0.33」「x=2」), or None."""
-    text = re.sub(r'\$+', ' ', text).strip()
+    """The number a piece of an answer ends with (「$P(D)=0.019$」「约 0.33」「x=2」「1/4（或0.25）」), or None."""
+    text = _ALTERNATIVE.sub('', re.sub(r'\$+', ' ', text)).strip()
     for piece in (text, _TAIL.split(text)[-1]):
         piece = _WORDS.sub('', piece.strip())
         if piece and re.search(r'\d', piece):

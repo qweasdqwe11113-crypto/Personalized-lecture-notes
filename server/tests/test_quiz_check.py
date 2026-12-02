@@ -64,7 +64,9 @@ class CompareTests(unittest.TestCase):
     def test_final_values_are_read_from_how_answers_are_written(self):
         cases = {'$P(A_1\\mid D)=\\frac{0.0095}{0.019}=0.5$': ['0.5'], '约 0.33': ['0.33'], 'x=2': ['2'],
                  '（1）0.019；（2）0.5': ['0.019', '0.5'], '概率为 37.5%': ['37.5%'], '互斥事件': [],
-                 'P(L|出险)=2/9，P(M|出险)=1/3': ['2/9', '1/3'], '5/19, 6/19': ['5/19', '6/19']}
+                 'P(L|出险)=2/9，P(M|出险)=1/3': ['2/9', '1/3'], '5/19, 6/19': ['5/19', '6/19'],
+                 # An alternative way of writing it is not a second answer (a rewritten question in the evaluation).
+                 '1/4（或0.25）；不变': ['1/4'], '两两互斥（或互不相容）': []}
         for text, expected in cases.items():
             with self.subTest(text):
                 self.assertEqual([shown for _, shown in C.final_values([text])], expected)

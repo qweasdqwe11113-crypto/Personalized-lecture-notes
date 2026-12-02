@@ -32,7 +32,7 @@ _ABOUT = re.compile(r'对应(?:学习)?目标\s*\d+|(?:与|和)[^。，；]{0,12
 _SENTENCE = re.compile(r'[^。！？\n]+[。！？]?|\n')
 # A model correcting itself in the answer or analysis (「等等，重新核验……调整数值……」): the stem, options and
 # answer it wrote do not agree, so the question goes back rather than to the teacher.
-_SCRATCH = re.compile(r'(?:^|[。！？\n])\s*等等[，,]|重新(?:核验|审视)|需(?:要)?修正|上面(?:的)?答案|调整(?:数值|数据)'
+_SCRATCH = re.compile(r'(?:^|[。！？\n…])\s*等等[，,]|重新(?:核验|审视|审题)|需(?:要)?修正|上面(?:的)?答案|调整(?:数值|数据)'
                       r'|选项中(?:没有|无)|题目设计|不匹配|这也不整')
 
 

@@ -495,6 +495,9 @@ class DesignedQuizChecks(unittest.TestCase):
         data = json.loads(self.reply('全新的题目：先验变大时后验怎样变化？'))
         data['questions'][0]['analysis'] = '$P(A_2\\mid D)=\\frac{3}{8}$。\n\n等等，重新核验计算：选项中无 $\\frac{3}{8}$，调整数值。'
         self.assertIn('改算的过程（「等等，」）', self.rejected(json.dumps(data, ensure_ascii=False)))
+        # Found in a rewritten question of the answer check: after an ellipsis, and 「重新审题」.
+        data['questions'][0]['analysis'] = '列式 2 − a = 0，解得 a = 2……等等，重新审题：右边有 5x。'
+        self.assertIn('改算的过程', self.rejected(json.dumps(data, ensure_ascii=False)))
         data['questions'][0]['analysis'] = '先验变化后重新计算全概率：$P(D)=0.066$。选项 A、B 等等，都不对。'
         self.assertEqual(len(parse_questions(json.dumps(data, ensure_ascii=False), self.context())['questions']), 2)
 
