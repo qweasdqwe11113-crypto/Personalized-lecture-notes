@@ -39,6 +39,9 @@ AGENT_PICK = 'Agent 通读后挑出：'
 
 HISTORY_LIMIT = 3
 SECTION_LIMIT = 3000
+GENERAL_LIMIT = 600      # characters of what a reference says before its first question
+QUESTION_MARK = r'^\s*(?:#+\s*)?(?:第\s*{n}\s*题|[（(]\s*{n}\s*[)）]|{n}\s*(?:[.、．:：)）](?!\d)))'
+ANY_NUMBER = r'(?:\d{1,3}|[一二三四五六七八九十]{1,3})'
 # Overlapping bands so an answer on the boundary is whole in one of them.
 REGIONS = {'whole': (0, 0, 1, 1), 'top': (0, 0, 1, .42), 'middle': (0, .29, 1, .71), 'bottom': (0, .58, 1, 1)}
 REGION_NAMES = {'whole': '整页', 'top': '上部', 'middle': '中部', 'bottom': '下部', 'box': '指定区域'}
@@ -101,9 +104,7 @@ def reasons(question):
 def reference_section(text, number):
     """The part of a reference answer about one question number, or '' when no line starts it."""
     digits = re.escape(str(number).strip())
-    any_number = r'(?:\d{1,3}|[一二三四五六七八九十]{1,3})'
-    marker = r'^\s*(?:#+\s*)?(?:第\s*{n}\s*题|[（(]\s*{n}\s*[)）]|{n}\s*(?:[.、．:：)）](?!\d)))'
-    own, other = re.compile(marker.format(n=digits)), re.compile(marker.format(n=any_number))
+    own, other = re.compile(QUESTION_MARK.format(n=digits)), re.compile(QUESTION_MARK.format(n=ANY_NUMBER))
     parts, current = [], None
     for line in (text or '').splitlines():
         if own.match(line):
@@ -115,6 +116,18 @@ def reference_section(text, number):
             current.append(line)
     section = '\n\n'.join('\n'.join(part).strip() for part in parts).strip()
     return section[:SECTION_LIMIT]
+
+
+def reference_general(text):
+    """What a reference says before its first question, such as scoring rules for the whole paper; '' when
+    nothing comes first or no line starts a question (then the whole text is the fallback anyway)."""
+    first = re.compile(QUESTION_MARK.format(n=ANY_NUMBER))
+    head = []
+    for line in (text or '').splitlines():
+        if first.match(line):
+            return '\n'.join(head).strip()[:GENERAL_LIMIT]
+        head.append(line)
+    return ''
 
 
 def crop(raw, region, box=None):
@@ -151,7 +164,8 @@ def reference_for(paper, number):
     section = reference_section(paper.reference_text, paper.number_key(number))
     source = '系统题组的教师版' if paper.reference_kind == 'quiz' else '上传的参考答案'
     if section:
-        return dict(available=True, source=source, text=section)
+        general = reference_general(paper.reference_text)
+        return dict(available=True, source=source, text=section, **({'general': general} if general else {}))
     return dict(available=True, source=source, found=False,
                 note=f'参考答案里没有找到以第 {number} 题开头的一段，下面是参考答案的开头部分，请自行对应。',
                 text=paper.reference_text[:SECTION_LIMIT])
@@ -287,7 +301,7 @@ def tools_for(question, paper, validate, reads):
                         'description': '可选：[左, 上, 右, 下]，0—1 的比例；给出时不看 region'}},
             'required': ['page']}, reread,
             summary=lambda a, r: f"第 {r['page']} 页{r['region']}：{_brief(r['text'])}"))
-    tools.append(Tool('get_reference', '取参考答案', '取本题的参考答案、解析和易错点。', {'type': 'object', 'properties': {}},
+    tools.append(Tool('get_reference', '取参考答案', '取本题的参考答案、解析和易错点；参考答案开头写有整份的评分说明时，放在 general 里一并给出。', {'type': 'object', 'properties': {}},
                       reference, summary=lambda a, r: (f"{r['source']}：{_brief(r['text'])}" if r.get('available')
                                                        else r['note'])))
     tools.append(Tool('recompute', '复算', '复算一个算式的值，或检查一段计算过程里的等式是否对得上。', {
@@ -374,7 +388,7 @@ def triage(result, picked, paper, *, call_model, gate, model, steps, clock=time.
         return chosen
 
     tools = [
-        Tool('get_reference', '取参考答案', '取某一题的参考答案和评分细则。', {'type': 'object', 'properties': {
+        Tool('get_reference', '取参考答案', '取某一题的参考答案和评分细则；参考答案开头写有整份的评分说明时，放在 general 里一并给出。', {'type': 'object', 'properties': {
             'number': {'type': 'string', 'description': '题号，例如 "3"'}}, 'required': ['number']}, reference,
              summary=lambda a, r: f"第 {a.get('number')} 题：" + (_brief(r['text']) if r.get('available') else r['note'])),
         Tool('recompute', '复算', '复算一个算式的值，或检查一段计算过程里的等式是否对得上。', {

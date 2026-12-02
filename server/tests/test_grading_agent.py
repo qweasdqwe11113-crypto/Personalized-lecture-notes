@@ -97,6 +97,16 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(agent.reference_section(plain, '3'), '（3）y=1')
         self.assertEqual(agent.reference_section(plain, '9'), '')
 
+    def test_reference_carries_rules_written_before_the_first_question(self):
+        rules = '随堂检测 · 参考答案\n\n评分说明：前面出错后，后面按错误结果做对的步骤照常给分。\n\n'
+        paper = agent.Paper(reference_kind='file', reference_text=rules + '第 1 题：x = 8\n第 2 题：x = -4')
+        found = agent.reference_for(paper, '2')
+        self.assertEqual(found['text'], '第 2 题：x = -4')
+        self.assertIn('评分说明：前面出错后', found['general'])
+        self.assertNotIn('general', agent.reference_for(agent.Paper(reference_kind='file', reference_text='1. 5\n2. 7'), '1'))
+        self.assertEqual(agent.reference_general('只有一段说明，没有题号'), '')
+        self.assertEqual(len(agent.reference_general('说' * 900 + '\n1. 5')), agent.GENERAL_LIMIT)
+
 
 class Fixture(unittest.TestCase):
     ready = (True, '')
