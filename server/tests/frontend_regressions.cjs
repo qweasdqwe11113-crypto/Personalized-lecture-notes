@@ -775,6 +775,13 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(read[1].children[0].children[0].textContent, '通读过程（1 步）');
   assert.equal(line(read[2]).children[1].textContent, '沿用第一遍（Agent 通读后挑出：作答 6 与参考答案 5 不同）');
   assert.equal(line(read[3]).children[1].textContent, '已改分（原 待核对 → 10 分）', 'a question the program picked keeps its line');
+  for (const [selected, words] of [[[{number: '2', by: 'program'}], '（都是程序挑出的，Agent 通读后没有另挑）'],
+                                   [[{number: '1', by: 'agent'}], '（都是 Agent 通读后挑出的）']]) {
+    shown = {...row, agent: {...row.agent, selected, questions: [], triage: {added: [], note: '', agent: {status: 'finished', trace: []}}}};
+    await e.$('grading-form').onsubmit({preventDefault() {}});
+    for (let i = 0; i < 3; i++) await flush();
+    assert.equal(e.$('grading-results').children[0].textContent, `阅卷 Agent 复查了 1 题${words}，分数都不变。`);
+  }
 }
 
 const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};

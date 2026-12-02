@@ -23,7 +23,9 @@
     const parts = [['changed', '题已改分'], ['escalated', '题交教师'], ['unfinished', '题未核对完']]
       .filter(([action]) => count(action)).map(([action, words]) => count(action) + ' ' + words);
     const added = agent.selected.filter(s => s.by === 'agent').length;
-    const who = agent.triage ? `（程序挑出 ${agent.selected.length - added} 题，Agent 通读后另挑 ${added} 题）` : '';
+    const program = agent.selected.length - added;
+    const who = !agent.triage ? '' : !added ? '（都是程序挑出的，Agent 通读后没有另挑）'
+      : !program ? '（都是 Agent 通读后挑出的）' : `（程序挑出 ${program} 题，Agent 通读后另挑 ${added} 题）`;
     return `阅卷 Agent 复查了 ${agent.selected.length} 题${who}` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
       + (agent.triage?.note ? agent.triage.note : '') + (agent.note ? agent.note : '');
   }
