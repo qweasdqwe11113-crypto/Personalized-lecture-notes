@@ -79,6 +79,24 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(C.compare(rounded, dict(final=['0.35'], choice=None)),
                          ('differ', '独立重解得到 0.35，参考答案是 0.33。'))
 
+    def test_a_worked_calculation_is_compared_by_its_results(self):
+        # Real reference answers: the working, then a check whose sides are not the answer.
+        worked = {'方程两边同时乘2，得 x + 6 = 14；移项，得 x = 14 - 6；合并同类项，得 x = 8。检验：8/2 + 3 = 4 + 3 = 7，左右相等。': '8',
+                  '移项，得 5x = -2 - 8。合并同类项，得 5x = -10。系数化为1，得 x = -2。检验：左边 = 5 × (-2) + 8 = -2，右边 = -2。': '-2',
+                  '（1）由全概率公式 P(D)=0.6×0.02+0.4×0.05=0.032；（2）P(甲|D)=0.012/0.032=0.375。': ['0.032', '0.375']}
+        for answer, final in worked.items():
+            with self.subTest(answer):
+                final = final if isinstance(final, list) else [final]
+                self.assertEqual(C.compare(question(1, answer=answer), dict(final=final, choice=None))[0], 'agree')
+                wrong = ['9'] if final == ['8'] else [*final[:-1], '0.475'] if len(final) > 1 else ['2']
+                self.assertEqual(C.compare(question(1, answer=answer), dict(final=wrong, choice=None))[0], 'differ')
+        # A wrong result stays wrong even when the right one shows up in the working.
+        self.assertEqual(C.compare(question(1, answer='x + 6 = 14；x = 14 - 6 = 8；所以 x = 7。'),
+                                   dict(final=['8'], choice=None)),
+                         ('differ', '独立重解得到 8，参考答案是 7。'))
+        # A fill-in answer keeps the strict rule: every value it gives is an answer.
+        self.assertEqual(C.compare(question(1, answer='14；8', kind='fill_blank'), dict(final=['8'], choice=None))[0], 'differ')
+
     def test_a_choice_is_compared_by_letter_or_by_the_value_of_the_options(self):
         q = question(1, answer='B', kind='single_choice', options=['0.25', '$\\frac{1}{2}$', '0.75', '1'])
         self.assertEqual(C.compare(q, dict(final=['0.75'], choice='C'))[0], 'differ')

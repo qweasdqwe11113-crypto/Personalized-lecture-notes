@@ -148,6 +148,22 @@ def final_values(texts):
     return found
 
 
+_SECTIONS = re.compile(r'[（(]\s*\d{1,2}\s*[)）]|[①②③④⑤⑥⑦⑧⑨⑩]|第\s*\d\s*问[：:]?')
+_CHECKING = re.compile(r'检验|验算|验证')
+
+
+def worked_results(text):
+    """[(value, text)]: the result of each （1）（2） part of a worked answer, the last value before its 检验.
+    A calculation's reference answer often writes the working out (「移项，得 x=14-6；…；x=8。检验：…=7」);
+    a blind solve arrives at the results only."""
+    found = []
+    for section in _SECTIONS.split(text):
+        values = final_values([_CHECKING.split(section)[0]])
+        if values:
+            found.append(values[-1])
+    return found
+
+
 def same_value(a, b, a_text, b_text):
     """Two answers are the same number: exactly, or within the rounding the less precise one shows
     (0.33 and 1/3 agree, 0.5 and 0.6 do not). mathcheck's own rule allows a full unit, too loose here."""
@@ -180,10 +196,12 @@ def compare(q, blind):
         return 'uncompared', ''
     given, solved = final_values([q['answer']]), final_values(blind['final'])
     if given and solved:
-        if _matched(given, solved) and _matched(solved, given):
+        # A worked calculation: its results must be among the solve's, and the solve's anywhere in the answer.
+        results = (worked_results(q['answer']) if q['type'] == 'calculation' else None) or given
+        if _matched(results, solved) and _matched(solved, given):
             return 'agree', ''
         return 'differ', (f'独立重解得到 {"、".join(t for _, t in solved[:3])}，'
-                          f'参考答案是 {"、".join(t for _, t in given[:3])}。')
+                          f'参考答案是 {"、".join(t for _, t in results[:3])}。')
     bare = _bare(q['answer'])
     if blind['final'] and all(_bare(v) and (_bare(v) in bare or bare in _bare(v)) for v in blind['final']):
         return 'agree', ''

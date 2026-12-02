@@ -532,7 +532,8 @@ class DesignRules(unittest.TestCase):
         self.assertEqual(len(wrong['findings']), 1)
         self.assertEqual(mathcheck.check_text('$\\binom{n}{x}p^x = 0.5$')['findings'], [])
         # Numbers beside a letter continue an algebraic expression or name a symbol.
-        for algebra in ('$2x + 5 - 5 = 17 - 5$', '1. $2x + 5 - 5 = 17 - 5$　——两边同减 5', '$np_1 = 20 \\times 0.01 = 0.2$', '$p_{2} = 0.8$'):
+        for algebra in ('$2x + 5 - 5 = 17 - 5$', '1. $2x + 5 - 5 = 17 - 5$　——两边同减 5', '$np_1 = 20 \\times 0.01 = 0.2$', '$p_{2} = 0.8$',
+                        '移到右边：150 + 50 = 75x - 25x，即 200 = 50x'):
             self.assertEqual(mathcheck.check_text(algebra)['findings'], [], algebra)
         self.assertEqual(len(mathcheck.check_text('$np_1 = 20 \\times 0.01 = 0.5$')['findings']), 1)
         self.assertEqual(len(mathcheck.check_text('所以 $0.6 \\times 0.02 = 0.12$')['findings']), 1)
