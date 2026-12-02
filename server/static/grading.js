@@ -18,11 +18,14 @@
     if (!agent) return '';
     if (!agent.ran) return agent.reason || '';
     const done = agent.questions || [], count = action => done.filter(e => e.action === action).length;
-    if (!agent.selected?.length) return '阅卷 Agent：第一遍没有需要复查的题。';
+    // Records from before the whole-paper read have no triage.
+    if (!agent.selected?.length) return agent.triage ? '阅卷 Agent 通读了整份，没有需要复查的题。' : '阅卷 Agent：第一遍没有需要复查的题。';
     const parts = [['changed', '题已改分'], ['escalated', '题交教师'], ['unfinished', '题未核对完']]
       .filter(([action]) => count(action)).map(([action, words]) => count(action) + ' ' + words);
-    return `阅卷 Agent 复查了 ${agent.selected.length} 题` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
-      + (agent.note ? agent.note : '');
+    const added = agent.selected.filter(s => s.by === 'agent').length;
+    const who = agent.triage ? `（程序挑出 ${agent.selected.length - added} 题，Agent 通读后另挑 ${added} 题）` : '';
+    return `阅卷 Agent 复查了 ${agent.selected.length} 题${who}` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
+      + (agent.triage?.note ? agent.triage.note : '') + (agent.note ? agent.note : '');
   }
   let activeId, timer;
   const message = text => { $('grading-error').textContent = text || ''; $('grading-error').hidden = !text; };
@@ -30,7 +33,9 @@
   function render(row) {
     window.dispatchEvent(new CustomEvent('grading-record-shown', {detail: row}));
     const total = row.agent?.selected?.length, done = row.agent?.questions?.length || 0;
-    $('grading-status').textContent = row.status === 'checking' && total ? `正在逐题核对（${Math.min(done + 1, total)}/${total}）…`
+    const reading = row.status === 'checking' && row.agent?.ran && row.agent.triage === null;
+    $('grading-status').textContent = reading ? '正在通读整份…'
+      : row.status === 'checking' && total ? `正在逐题核对（${Math.min(done + 1, total)}/${total}）…`
       : labels[row.status] || row.status;
     $('grading-status').dataset.status = row.status;
     $('grading-extraction').hidden = !row.extracted;
@@ -45,6 +50,8 @@
     $('grading-download').href = '/api/grading/' + row.id + '/download';
     $('grading-summary').textContent = `${row.filename} · 共 ${result.questions.length} 题 · 已评得分 ${result.score} / 全卷 ${result.max_score} 分 · 待核对 ${result.pending} 题。所有分数均为建议评分。`;
     if (agentLine(row.agent)) $('grading-results').append(el('p', agentLine(row.agent), 'helper grading-agent-note'));
+    const read = row.agent?.triage?.agent && window.agentTrace?.render(row.agent.triage.agent, {title: '通读过程'});
+    if (read) $('grading-results').append(read);
     if (row.objectives?.length) {
       // A quiz written for a designed lesson: how each learning objective went, from the same suggested scores.
       const box = el('section', undefined, 'grading-objectives');
@@ -68,7 +75,8 @@
       }
       if (q.review) {
         const p = el('p', undefined, 'grading-review'); p.dataset.action = q.review.action;
-        p.append(el('strong', '处理：'), document.createTextNode(reviewText(q.review, q)));
+        const pick = row.agent?.selected?.find(s => s.number === q.number && s.by === 'agent');
+        p.append(el('strong', '处理：'), document.createTextNode(reviewText(q.review, q) + (pick ? `（${pick.reasons[0]}）` : '')));
         card.append(p);
         const entry = row.agent?.questions?.find(e => e.number === q.number);
         const trace = entry?.agent && window.agentTrace?.render(entry.agent);

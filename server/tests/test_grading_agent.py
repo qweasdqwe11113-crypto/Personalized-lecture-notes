@@ -41,11 +41,16 @@ def call(name, arguments, ident=None):
             'function': {'name': name, 'arguments': json.dumps(arguments, ensure_ascii=False)}}
 
 
+def triage_request(body):
+    return any(tool['function']['name'] == 'pick_questions' for tool in body.get('tools', []))
+
+
 class Model:
-    """The first pass answers with first_pass(); each agent step takes the next scripted reply."""
+    """The first pass answers with first_pass(); the whole-paper read takes the next reply of triage (none
+    left: it adds nothing); each question's agent step takes the next scripted reply."""
 
     def __init__(self, *steps, grade=None):
-        self.steps, self.grade, self.bodies = list(steps), grade or first_pass(), []
+        self.steps, self.grade, self.bodies, self.triage = list(steps), grade or first_pass(), [], []
 
     def __call__(self, prepared, attempt):
         assert sha256(prepared.body.encode('utf-8')).hexdigest() == prepared.sha256
@@ -54,7 +59,10 @@ class Model:
         attempt()
         if 'tools' not in body:
             return ModelResult(json.dumps(self.grade, ensure_ascii=False), {'total_tokens': 1000})
-        reply = self.steps.pop(0)
+        if triage_request(body):
+            reply = self.triage.pop(0) if self.triage else [call('pick_questions', {'questions': []})]
+        else:
+            reply = self.steps.pop(0)
         if isinstance(reply, Exception):
             raise reply
         if isinstance(reply, str):
@@ -62,7 +70,8 @@ class Model:
         return ModelResult('', {'total_tokens': 100}, tool_calls=reply)
 
     def agent_bodies(self):
-        return [b for b in self.bodies if 'tools' in b]
+        """The question loops' requests (not the whole-paper read's)."""
+        return [b for b in self.bodies if 'tools' in b and not triage_request(b)]
 
 
 class SelectionTests(unittest.TestCase):
@@ -166,10 +175,12 @@ class GradingAgentTests(Fixture):
         self.assertEqual(json.loads(stored['first_pass'])['pending'], 1)
         self.assertEqual(stored['agent_version'], agent.VERSION)
         requests = json.loads(stored['agent_requests'])
-        self.assertEqual([r['number'] for r in requests], ['2', '2'])
+        # The whole-paper read comes first; it added nothing here.
+        self.assertEqual([r['number'] for r in requests], ['通读', '2', '2'])
+        self.assertEqual((row['agent']['triage']['added'], row['agent']['triage']['agent']['status']), ([], 'finished'))
         for kept in requests:   # every step can be replayed byte for byte
             self.assertEqual(sha256(kept['body'].encode('utf-8')).hexdigest(), kept['sha256'])
-        self.assertEqual([r['sha256'] for r in requests], entry['agent']['request_sha256'])
+        self.assertEqual([r['sha256'] for r in requests[1:]], entry['agent']['request_sha256'])
         self.assertNotIn('agent_requests', row)
         text = self.client.get(f'/api/grading/{identity}/download').get_data(as_text=True)
         self.assertIn('处理：已改分（原 待核对）', text)
@@ -233,10 +244,78 @@ class GradingAgentTests(Fixture):
         self.assertEqual(record['steps'], agent.PAPER_STEPS)
         self.assertEqual(len(requests), agent.PAPER_STEPS)
         used = [len(e.get('agent', {}).get('request_sha256', [])) for e in record['questions']]
-        # Each question's last step offers only the finishing tools; the refused call earns one more step.
-        self.assertEqual(used, [7, 7, 7, 7, 7, 5, 0, 0, 0])
+        # Each loop's last step offers only the finishing tools; the refused call earns one more step. The
+        # whole-paper read (4 steps and that one) comes out of the same 40.
+        self.assertEqual(len(record['triage']['agent']['request_sha256']), 5)
+        self.assertIn('只复查程序挑出的题', record['triage']['note'])
+        self.assertEqual(used, [7, 7, 7, 7, 7, 0, 0, 0, 0])
         self.assertIn('整份已用满 40 步', record['questions'][-1]['note'])
         self.assertEqual([q['score'] for q in merged['questions']], [5] * 9)
+
+    def test_the_whole_paper_read_adds_what_the_rules_cannot_see(self):
+        # Full marks for a wrong answer: no rule picks it; the read does, and its check takes the marks back.
+        self.model.grade = {'questions': [question(1, student_answer='6', reference_answer='5', score=10, feedback='正确。'),
+                                          question(2, score=6, feedback='第二步算错。')]}
+        self.model.triage = [[call('get_reference', {'number': '1'})],
+                             [call('pick_questions', {'questions': [{'number': '1', 'reason': '作答 6 与参考答案 5 不同，却给了满分'}]})]]
+        self.model.steps = [[call('submit_grade', {'status': 'graded', 'score': 0, 'cause': '计算错误', 'cause_detail': '2+3 算成 6',
+                                                   'feedback': '作答 6，应为 5，不得分。'})],
+                            [call('submit_grade', {'status': 'graded', 'score': 6, 'cause': '计算错误', 'cause_detail': '第二步算错',
+                                                   'feedback': '核对后维持 6 分。'})]]
+        row = self.wait(self.submit())
+        q1, q2 = row['result']['questions']
+        self.assertEqual((q1['score'], q1['review']['action'], q2['review']['action']), (0, 'changed', 'confirmed'))
+        selected = row['agent']['selected']
+        self.assertEqual([(s['number'], s['by']) for s in selected], [('1', 'agent'), ('2', 'program')])
+        self.assertEqual(selected[0]['reasons'], [agent.AGENT_PICK + '作答 6 与参考答案 5 不同，却给了满分'])
+        triage = row['agent']['triage']
+        self.assertEqual((triage['added'], [t['tool'] for t in triage['agent']['trace']]), (['1'], ['get_reference', 'pick_questions']))
+        # The read sees every question and what the program already took; its reference tool reads one number.
+        read = next(b for b in self.model.bodies if 'tools' in b and any(t['function']['name'] == 'pick_questions' for t in b['tools']))
+        shown = json.loads(read['messages'][1]['content'])
+        self.assertEqual(([q['number'] for q in shown['questions']], shown['already']), (['1', '2'], ['2']))
+        self.assertEqual(row['agent']['steps'], 4)
+
+    def test_what_the_read_hands_on_is_checked_before_it_is_kept(self):
+        self.model.triage = [[call('pick_questions', {'questions': [{'number': '2', 'reason': '再看看'}]})],
+                             [call('pick_questions', {'questions': [{'number': '9', 'reason': '看看'}]})],
+                             [call('pick_questions', {'questions': [{'number': '1'}]})],
+                             [call('pick_questions', {'questions': []})]]
+        self.model.steps = [[call('escalate', {'reason': '仍看不清'})]]
+        row = self.wait(self.submit())
+        trace = row['agent']['triage']['agent']['trace']
+        self.assertEqual([t.get('error') for t in trace], ['refused', 'refused', 'refused', None])
+        self.assertIn('程序已经挑出', trace[0]['summary'])
+        self.assertIn('没有第 9 题', trace[1]['summary'])
+        self.assertIn('为什么要复查', trace[2]['summary'])
+        self.assertEqual([s['number'] for s in row['agent']['selected']], ['2'])
+        # More than EXTRA_PICKS is refused too.
+        too_many = [{'number': str(n), 'reason': '看看'} for n in range(1, agent.EXTRA_PICKS + 2)]
+        model = lambda prepared, attempt: ModelResult('', {'total_tokens': 10}, tool_calls=[
+            call('pick_questions', {'questions': too_many})])
+        outcome = agent.triage(grading.parse_result(json.dumps({'questions': [question(n) for n in range(1, 7)]})), set(),
+                               agent.Paper(), call_model=model, gate=Lock(), model='m', steps=1)
+        self.assertEqual((outcome.status, outcome.trace[0]['error']), ('limit', 'refused'))
+
+    def test_a_paper_nothing_was_picked_on_is_still_read_once(self):
+        self.model.grade = {'questions': [question(1), question(2)]}
+        row = self.wait(self.submit())
+        self.assertEqual((len(self.model.agent_bodies()), len(row['agent']['triage']['agent']['trace'])), (0, 1))
+        self.assertEqual(row['agent']['selected'], [])
+        self.assertEqual([q['review']['action'] for q in row['result']['questions']], ['first_pass', 'first_pass'])
+
+    def test_a_failed_read_stops_the_rest_and_an_unfinished_one_leaves_the_programs_picks(self):
+        self.model.grade = {'questions': [question(1, score=6)]}
+        self.model.triage = [ModelError('timeout', '模型服务超时。', 'model')]
+        row = self.wait(self.submit())
+        self.assertEqual(row['result']['questions'][0]['review']['action'], 'unfinished')
+        self.assertEqual(row['agent']['questions'][0]['note'], '模型调用失败，其余题沿用第一遍，请核对。')
+        self.model.triage = ['先看看第 1 题。', '还是先看看。']
+        self.model.steps = [[call('submit_grade', {'status': 'graded', 'score': 6, 'cause': '计算错误', 'cause_detail': '第二步算错',
+                                                   'feedback': '维持 6 分。'})]]
+        row = self.wait(self.submit())
+        self.assertIn('只复查程序挑出的题', row['agent']['triage']['note'])
+        self.assertEqual(row['agent']['questions'][0]['action'], 'confirmed')
 
     def test_rereading_crops_the_saved_page_and_deleting_the_record_removes_it(self):
         image = BytesIO()

@@ -761,6 +761,20 @@ async function gradingShowsWhatTheAgentDid() {
   const plain = e.$('grading-results').children;
   assert.equal(plain[0].textContent, '阅卷 Agent 已在设置里关闭。');
   assert.ok(!plain[1].children.some(c => c.className === 'grading-review'), 'without the agent there is no 处理 line');
+  // The whole-paper read: its own status, who picked what, its steps, and why a question it picked was checked.
+  shown = {...row, status: 'checking', result: null, agent: {ran: true, selected: [{number: '2', by: 'program'}], triage: null, questions: []}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  assert.equal(e.$('grading-status').textContent, '正在通读整份…');
+  shown = {...row, agent: {...row.agent,
+    selected: [{number: '1', by: 'agent', reasons: ['Agent 通读后挑出：作答 6 与参考答案 5 不同']}, {number: '2', by: 'program', reasons: ['第一遍没能评分']}],
+    triage: {added: ['1'], note: '', agent: {status: 'finished', trace: [{step: 1, label: '挑出要复查的题', summary: '第 1 题：作答 6 与参考答案 5 不同'}]}}}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  for (let i = 0; i < 3; i++) await flush();
+  const read = e.$('grading-results').children;
+  assert.equal(read[0].textContent, '阅卷 Agent 复查了 2 题（程序挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
+  assert.equal(read[1].children[0].children[0].textContent, '通读过程（1 步）');
+  assert.equal(line(read[2]).children[1].textContent, '沿用第一遍（Agent 通读后挑出：作答 6 与参考答案 5 不同）');
+  assert.equal(line(read[3]).children[1].textContent, '已改分（原 待核对 → 10 分）', 'a question the program picked keeps its line');
 }
 
 const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};

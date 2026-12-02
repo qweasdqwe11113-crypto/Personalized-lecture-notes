@@ -3,7 +3,9 @@
 The first pass (GRADE_PROMPT, one model call) still grades the whole paper and stays the result whenever
 the agent is off or cannot run. The program then picks the questions worth a second look: the first
 pass could not grade them, graded them without a reference answer, gave part marks, or wrote a sum that
-does not add up. Each picked question gets its own agent loop with read-only tools: re-read part of a
+does not add up. Those rules cannot see a wrong answer given full marks, or a right one written another
+way and given none, so the agent then reads the whole first pass and may add a few questions of its own
+(the whole-paper read: triage below). Each picked question gets its own agent loop with read-only tools: re-read part of a
 page, the reference answer for that number, a recomputation, and (when the teacher said whose paper it
 is) the student's recent evidence on that point. It ends by submitting a grade, which passes the same
 checks as the first pass, or by handing the question to the teacher. Nothing here writes a profile:
@@ -28,7 +30,13 @@ REREAD_VERSION = 'grading-reread-v1'
 CAUSES = ('概念错误', '计算错误', '审题错误', '步骤缺失', '未作答')
 NO_CAUSE = '无'
 QUESTION_LIMITS = Limits(steps=6, tokens=40000, seconds=240)
-PAPER_STEPS = 40
+TRIAGE_VERSION = 'grading-triage-v1'
+TRIAGE_LIMITS = Limits(steps=4, tokens=30000, seconds=120)
+EXTRA_PICKS = 4         # questions the whole-paper read may add to the program's
+PAPER_STEPS = 40        # model calls of one paper: the whole-paper read and every question's loop
+TRIAGE_FIELD = 300      # characters of each field the whole-paper read shows of one question
+AGENT_PICK = 'Agent 通读后挑出：'
+
 HISTORY_LIMIT = 3
 SECTION_LIMIT = 3000
 # Overlapping bands so an answer on the boundary is whole in one of them.
@@ -136,6 +144,35 @@ def _brief(text, limit=120):
     return text if len(text) <= limit else text[:limit - 1] + '…'
 
 
+def reference_for(paper, number):
+    """The reference answer's part for one question number, as a tool result."""
+    if paper.reference_kind == 'none' or not paper.reference_text.strip():
+        return dict(available=False, note='这份作答没有参考答案。请独立求解，basis 写 inferred。')
+    section = reference_section(paper.reference_text, paper.number_key(number))
+    source = '系统题组的教师版' if paper.reference_kind == 'quiz' else '上传的参考答案'
+    if section:
+        return dict(available=True, source=source, text=section)
+    return dict(available=True, source=source, found=False,
+                note=f'参考答案里没有找到以第 {number} 题开头的一段，下面是参考答案的开头部分，请自行对应。',
+                text=paper.reference_text[:SECTION_LIMIT])
+
+
+def recompute(args):
+    expression, text = args.get('expression'), args.get('text')
+    if isinstance(expression, str) and expression.strip() and '=' not in expression:
+        try:
+            return dict(expression=expression.strip(), value=_display(mathcheck.evaluate(expression)))
+        except (mathcheck.MathError, ZeroDivisionError, OverflowError):
+            raise ToolError('无法计算这个式子：只支持数字、四则运算、括号、乘方、分数、百分数和组合数。') from None
+    source = text if isinstance(text, str) and text.strip() else expression
+    if not isinstance(source, str) or not source.strip():
+        raise ToolError('请给出 expression（一个算式）或 text（一段计算过程）。')
+    checked = mathcheck.check_text(source[:4000])
+    return dict(checked=checked['checked'], findings=[f['detail'] for f in checked['findings']],
+                note='checked 为 0 表示没有找到能复算的式子。' if not checked['checked'] else
+                ('全部对得上。' if not checked['findings'] else '以上几处对不上。'))
+
+
 def tools_for(question, paper, validate, reads):
     """The tools of one question's loop; a tool the paper cannot back (no pages, no student) is left out."""
     number, maximum = question['number'], question['max_score']
@@ -169,30 +206,7 @@ def tools_for(question, paper, validate, reads):
         return cache[key]
 
     def reference(args):
-        if paper.reference_kind == 'none' or not paper.reference_text.strip():
-            return dict(available=False, note='这份作答没有参考答案。请独立求解，basis 写 inferred。')
-        section = reference_section(paper.reference_text, paper.number_key(number))
-        source = '系统题组的教师版' if paper.reference_kind == 'quiz' else '上传的参考答案'
-        if section:
-            return dict(available=True, source=source, text=section)
-        return dict(available=True, source=source, found=False,
-                    note=f'参考答案里没有找到以第 {number} 题开头的一段，下面是参考答案的开头部分，请自行对应。',
-                    text=paper.reference_text[:SECTION_LIMIT])
-
-    def recompute(args):
-        expression, text = args.get('expression'), args.get('text')
-        if isinstance(expression, str) and expression.strip() and '=' not in expression:
-            try:
-                return dict(expression=expression.strip(), value=_display(mathcheck.evaluate(expression)))
-            except (mathcheck.MathError, ZeroDivisionError, OverflowError):
-                raise ToolError('无法计算这个式子：只支持数字、四则运算、括号、乘方、分数、百分数和组合数。') from None
-        source = text if isinstance(text, str) and text.strip() else expression
-        if not isinstance(source, str) or not source.strip():
-            raise ToolError('请给出 expression（一个算式）或 text（一段计算过程）。')
-        checked = mathcheck.check_text(source[:4000])
-        return dict(checked=checked['checked'], findings=[f['detail'] for f in checked['findings']],
-                    note='checked 为 0 表示没有找到能复算的式子。' if not checked['checked'] else
-                    ('全部对得上。' if not checked['findings'] else '以上几处对不上。'))
+        return reference_for(paper, number)
 
     def history(args):
         rows = paper.history(paper.student['id'], point['knowledge_id'])[:HISTORY_LIMIT]
@@ -321,6 +335,72 @@ def check_question(question, why, paper, *, call_model, gate, model, validate, s
     return outcome, reads
 
 
+def _glance(question):
+    view = {k: question[k] for k in ('number', 'basis', 'max_score', 'score', 'status')}
+    view.update({k: _brief(question[k], TRIAGE_FIELD) for k in ('stem', 'student_answer', 'reference_answer', 'feedback')})
+    return view
+
+
+def triage(result, picked, paper, *, call_model, gate, model, steps, clock=time.monotonic):
+    """The whole-paper read: the agent looks over every question's first pass and names up to EXTRA_PICKS
+    more to check, each with a reason. picked: the numbers the program already took. Returns the Outcome;
+    a finished one's result is [{number, reason}]."""
+    numbers = {q['number']: q for q in result['questions']}
+    name = (paper.student or {}).get('name')
+    scrub = (lambda text: without_name(text, name)) if name else None
+
+    def reference(args):
+        number = args.get('number')
+        if not isinstance(number, str) or number not in numbers:
+            raise ToolError('number 写题号，例如 "3"；可用的题号：' + '、'.join(numbers) + '。')
+        return reference_for(paper, number)
+
+    def pick(args):
+        items = args.get('questions')
+        if not isinstance(items, list) or len(items) > EXTRA_PICKS:
+            raise ToolError(f'questions 是一个列表，最多 {EXTRA_PICKS} 题；没有要复查的题时提交空列表。')
+        chosen = []
+        for item in items:
+            number, reason = (item.get('number'), item.get('reason')) if isinstance(item, dict) else (None, None)
+            if not isinstance(number, str) or number not in numbers:
+                raise ToolError(f'没有第 {number} 题；可用的题号：' + '、'.join(numbers) + '。')
+            if number in picked:
+                raise ToolError(f'第 {number} 题程序已经挑出，会照常复查，不用再提交。')
+            if number in (c['number'] for c in chosen):
+                raise ToolError(f'第 {number} 题提交了两次。')
+            if not isinstance(reason, str) or not reason.strip():
+                raise ToolError(f'请写明第 {number} 题为什么要复查（reason）。')
+            chosen.append(dict(number=number, reason=_brief(reason, 200)))
+        return chosen
+
+    tools = [
+        Tool('get_reference', '取参考答案', '取某一题的参考答案和评分细则。', {'type': 'object', 'properties': {
+            'number': {'type': 'string', 'description': '题号，例如 "3"'}}, 'required': ['number']}, reference,
+             summary=lambda a, r: f"第 {a.get('number')} 题：" + (_brief(r['text']) if r.get('available') else r['note'])),
+        Tool('recompute', '复算', '复算一个算式的值，或检查一段计算过程里的等式是否对得上。', {
+            'type': 'object', 'properties': {
+                'expression': {'type': 'string', 'description': '一个算式，例如 3*4-5'},
+                'text': {'type': 'string', 'description': '一段带等号的计算过程，逐行检查'}}}, recompute,
+             summary=lambda a, r: (f"{a.get('expression')} = {r['value']}" if 'value' in r
+                                   else f"检查 {r['checked']} 处，" + ('；'.join(r['findings']) or '都对得上'))),
+        Tool('pick_questions', '挑出要复查的题', f'提交程序没有挑出、但需要复查的题（最多 {EXTRA_PICKS} 题）并结束；没有就提交空列表。', {
+            'type': 'object', 'properties': {'questions': {'type': 'array', 'maxItems': EXTRA_PICKS, 'items': {
+                'type': 'object', 'properties': {
+                    'number': {'type': 'string', 'description': '题号'},
+                    'reason': {'type': 'string', 'description': '一句话：第一遍可能哪里判错了'}},
+                'required': ['number', 'reason']}}}, 'required': ['questions']}, pick, final=True,
+             summary=lambda a, r: '；'.join(f"第 {c['number']} 题：{c['reason']}" for c in r) or '没有另外要复查的题'),
+    ]
+    user = json.dumps(dict(questions=[_glance(q) for q in result['questions']], already=sorted(picked, key=list(numbers).index),
+                           reference={'quiz': '系统题组的教师版答案', 'file': '上传的参考答案', 'none': '没有参考答案'}[paper.reference_kind],
+                           teacher_requirements=paper.note, max_extra=EXTRA_PICKS), ensure_ascii=False)
+    system = (PROMPTS / 'agent-grading-triage-v1.md').read_text(encoding='utf-8').strip()
+    return run_agent(call_model=call_model, gate=gate, model=model, system=system, user=scrub(user) if scrub else user,
+                     tools=tools, version=TRIAGE_VERSION,
+                     limits=Limits(steps=steps, tokens=TRIAGE_LIMITS.tokens, seconds=TRIAGE_LIMITS.seconds),
+                     scrub=scrub, clock=clock)
+
+
 def check_paper(result, paper, *, call_model, gate, model, validate, progress=None, clock=time.monotonic):
     """The first-pass result with the picked questions checked: (result, record, requests).
 
@@ -328,10 +408,36 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
     again. record is what the page shows (no request bodies); requests are the frozen bodies in order.
     """
     picked = [(q, why) for q in result['questions'] if (why := reasons(q))]
-    record = dict(version=VERSION, ran=True, selected=[dict(number=q['number'], reasons=why) for q, why in picked],
-                  questions=[], steps=0, usage={})
+    record = dict(version=VERSION, ran=True, selected=[dict(number=q['number'], reasons=why, by='program') for q, why in picked],
+                  triage=None, questions=[], steps=0, usage={})
     requests, budget, stopped = [], PAPER_STEPS, ''
     checked = {}
+    if progress:
+        progress(record)
+
+    def spent(outcome, number):
+        nonlocal budget
+        budget -= len(outcome.requests)
+        requests.extend(dict(number=number, **r) for r in outcome.requests)
+        for key, value in outcome.usage.items():
+            record['usage'][key] = record['usage'].get(key, 0) + value
+
+    # The whole-paper read first, so what it adds is checked like the program's picks (budget - 1: see below).
+    outcome = triage(result, {q['number'] for q, _ in picked}, paper, call_model=call_model, gate=gate, model=model,
+                     steps=min(TRIAGE_LIMITS.steps, budget - 1), clock=clock)
+    spent(outcome, '通读')
+    added = outcome.result if outcome.finished else []
+    order = [q['number'] for q in result['questions']]
+    by_number = {q['number']: q for q in result['questions']}
+    picked = sorted(picked + [(by_number[c['number']], [AGENT_PICK + c['reason']]) for c in added],
+                    key=lambda pair: order.index(pair[0]['number']))
+    record['selected'] = [dict(number=q['number'], reasons=why, by='agent' if why[0].startswith(AGENT_PICK) else 'program')
+                          for q, why in picked]
+    record['triage'] = dict(version=TRIAGE_VERSION, agent=outcome.record(), added=[c['number'] for c in added],
+                            note='' if outcome.finished else f'{outcome.note or "通读没有做完"}，只复查程序挑出的题。')
+    if outcome.status == 'error':
+        stopped = '模型调用失败，其余题沿用第一遍，请核对。'
+    record['steps'] = PAPER_STEPS - budget
     if progress:
         progress(record)
     for question, why in picked:
@@ -343,10 +449,7 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
             # budget - 1: the loop may add one step after the last (agents.loop), which still fits.
             outcome, reads = check_question(question, why, paper, call_model=call_model, gate=gate, model=model,
                                             validate=validate, steps=min(QUESTION_LIMITS.steps, budget - 1), clock=clock)
-            budget -= len(outcome.requests)
-            requests.extend(dict(number=question['number'], **r) for r in outcome.requests)
-            for key, value in outcome.usage.items():
-                record['usage'][key] = record['usage'].get(key, 0) + value
+            spent(outcome, question['number'])
             if outcome.finished:
                 updated = outcome.result
                 action = ('escalated' if outcome.final_tool == 'escalate' else
