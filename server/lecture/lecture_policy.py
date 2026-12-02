@@ -78,6 +78,15 @@ def _excerpts(material, query, quota):
                          content_sha256=hashlib.sha256(content.encode()).hexdigest())}
 
 
+def _counted(ctx):
+    """The context as the budget counts it. The 学情检索 Agent's request bodies (agents/retrieval.py frozen) are the
+    record of its own model calls, kept for replay; the lecture model never reads them."""
+    agent = (ctx.get('retrieval') or {}).get('learner_agent')
+    if not isinstance(agent, dict) or not agent.get('requests'):
+        return ctx
+    return {**ctx, 'retrieval': {**ctx['retrieval'], 'learner_agent': {k: v for k, v in agent.items() if k != 'requests'}}}
+
+
 def budget_context(context, goal):
     """Budget the actual saved model context; no alteration of stored source documents."""
     ctx = copy.deepcopy(context)
@@ -120,7 +129,7 @@ def budget_context(context, goal):
         limit=CONTEXT_BUDGET, notes=list(dict.fromkeys(notes)), context_characters=0,
         note='这是字符预算，不是精确token计数；仍受实际模型上下文限制。')
     for _ in range(3):
-        size = len(json.dumps(dict(goal=goal, context=ctx), ensure_ascii=False, default=str))
+        size = len(json.dumps(dict(goal=goal, context=_counted(ctx)), ensure_ascii=False, default=str))
         ctx['input_budget']['context_characters'] = size
     if size > CONTEXT_BUDGET:
         raise LectureInputError(f'本次输入约{size}字符，超过{CONTEXT_BUDGET}字符预算，请减少材料、教案或图片解析后重试。')

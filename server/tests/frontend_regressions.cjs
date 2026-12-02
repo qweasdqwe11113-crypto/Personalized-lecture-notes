@@ -407,6 +407,98 @@ async function anchoredChoiceCoversOnlyPassages() {
   assert.equal(e.$('sources-summary').textContent, '生成时 · 本课资料全文 1 份 + 整门课补充 1 段');
 }
 
+// The 学情检索 Agent's picks: they take the fixed passages' place while the teacher has not changed the
+// selection, are added once the teacher has, travel with the run's id, and show their reason.
+async function learnerAgentPicksJoinTheSelection() {
+  const texts = node => [node.textContent || '', ...(node.children || []).map(texts)].join(' ');
+  const item = (key, role, extra = {}) => ({key, role, anchor: false, role_label: '', material_id: Number(key.slice(1, key.indexOf('#'))),
+    title: '片段', content: '内容', char_length: 60, source_title: '资料', kind: 'example', selected_point: false,
+    content_sha256: key.replace(/\D/g, '').padEnd(64, 'a'), ...extra});
+  const run = 'a'.repeat(32), reason = '该生把条件概率的方向弄反，这是同类应用题';
+  const found = {id: run, status: 'found', note: '', picks: [{key: 'M20#0', id: 'M20#0@200aaaaaaaaaaaaa', reason, evidence: '分母写成 P(A)',
+    item: item('M20#0', 'learner_agent', {reason})}], agent: {status: 'finished', trace: [
+      {step: 1, tool: 'search_course', label: '检索资料', summary: '「条件概率方向」：5 段'},
+      {step: 2, tool: 'propose', label: '提交补充', summary: 'M20#0：' + reason}]}};
+  const ctx = {personalization_mode: 'profile', materials: [{id: 11, content: '本课全文'}], retrieval: {mode: 'anchored',
+    base: {kind: 'materials', characters: 300, budget: 1000, materials: [{id: 11, title: '条件概率', characters: 300}]},
+    queries: [{role: 'learner', label: '针对学情', text: '把方向弄反'}], vector: {used: true}, scope: {materials: 5, chunks: 9},
+    learner_in_lesson: [], removed: [], items: [item('M16#0', 'learner')], alternatives: [item('M14#0', 'learner')]}};
+  const setup = () => {
+    const calls = [], answers = [];
+    const e = environment((url, options) => {
+      if (!url.startsWith('/api/retrieval/learner-agent')) return new Promise(() => {});
+      calls.push([url, options]); return new Promise(resolve => answers.push(resolve));
+    });
+    e.load('agent-trace.js'); e.load('retrieval.js'); e.load('jobs.js');
+    e.context.setTimeout = callback => setImmediate(callback);
+    e.context.lectureTarget = () => ({student_id: 11});
+    vm.runInContext(`drawRetrieval(${JSON.stringify(ctx)}, false)`, e.context);
+    return {e, calls, answers};
+  };
+  const payload = e => e.context.generationPayload();
+
+  // Untouched: the pick replaces M16, which moves to 备选 unticked.
+  let {e, calls, answers} = setup();
+  assert.equal(calls[0][0], '/api/retrieval/learner-agent');
+  assert.deepEqual(JSON.parse(calls[0][1].body), {student_id: 11, topic: '', goal: '', personalization_mode: '', retrieval_mode: 'anchored'});
+  const running = () => vm.runInContext('learnerAgentRunning()', e.context);
+  const asked = running();          // a submission now waits for the start request's answer, not for the run
+  answers.shift()({id: run, status: 'running'}); await flush(); await flush();
+  assert.equal(await asked, true);
+  assert.match(texts(e.$('retrieval-picks')), /正在按学情查找/);
+  assert.equal(payload(e).learner_agent_id, undefined, 'nothing travels while the agent is still looking');
+  assert.equal(calls[1][0], '/api/retrieval/learner-agent/' + run);
+  answers.shift()(found); await flush(); await flush();
+  assert.equal(await running(), false);
+  assert.deepEqual(Array.from(payload(e).retrieval_chunk_ids), ['M20#0@200aaaaaaaaaaaaa']);
+  assert.equal(payload(e).learner_agent_id, run);
+  assert.equal(e.$('sources-summary').textContent, '本课资料全文 1 份 + 整门课补充 1 段（含学情补充 1 段）');
+  const shown = texts(e.$('retrieval-picks'));
+  assert.match(shown, new RegExp('理由：' + reason));
+  assert.match(shown, /找到 1 段，已勾选并写明理由；原来按固定查询取到的片段移到了备选/);
+  assert.match(shown, /处理过程（2 步）/);
+  assert.match(e.$('retrieval-note').textContent, /按学情从整门课补充 1 段，其中学情检索 Agent 找到 1 段/);
+  assert.equal(vm.runInContext("retrievalState.spare.map(item => item.key).join()", e.context), 'M16#0,M14#0');
+  // 恢复 goes back to the list with the pick, which is not a change.
+  vm.runInContext("retrievalState.checked.add('M16#0'); resetRetrievalSelection()", e.context);
+  assert.deepEqual(Array.from(payload(e).retrieval_chunk_ids), ['M20#0@200aaaaaaaaaaaaa']);
+  assert.equal(e.$('sources-reset').hidden, true);
+
+  // Changed first: the pick is added, ticked, and the teacher's choice stays.
+  ({e, calls, answers} = setup());
+  vm.runInContext("retrievalState.checked.add('M14#0')", e.context);
+  answers.shift()(found); await flush(); await flush();
+  assert.deepEqual(Array.from(payload(e).retrieval_chunk_ids), ['M20#0@200aaaaaaaaaaaaa', 'M16#0@160aaaaaaaaaaaaa', 'M14#0@140aaaaaaaaaaaaa']);
+  assert.equal(payload(e).learner_agent_id, run);
+
+  // Agents switched off: the start request says so and nothing is shown or waited for.
+  ({e, calls, answers} = setup());
+  const off = vm.runInContext('learnerAgentRunning()', e.context);
+  answers.shift()({status: 'skipped', note: '学情检索 Agent 已在设置里关闭。'}); await flush();
+  assert.equal(await off, false);
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(texts(e.$('retrieval-picks')), /学情检索 Agent/);
+
+  // A newer context drawn meanwhile ignores the old run; nothing found leaves the automatic pick.
+  ({e, calls, answers} = setup());
+  vm.runInContext(`drawRetrieval(${JSON.stringify(ctx)}, false)`, e.context);
+  answers.shift()(found); await flush();
+  assert.equal(payload(e).retrieval_chunk_ids, undefined);
+  answers.shift()({id: run, status: 'none', note: '证据和之前的知识点无关', picks: []}); await flush();
+  assert.equal(payload(e).retrieval_chunk_ids, undefined);
+  assert.match(texts(e.$('retrieval-picks')), /没有找到合适的补充：证据和之前的知识点无关/);
+
+  // A saved lecture shows the kept pick with its reason and starts nothing.
+  ({e, calls} = (() => { const calls = []; const e = environment(url => { calls.push(url); return new Promise(() => {}); });
+    e.load('agent-trace.js'); e.load('retrieval.js'); return {e, calls}; })());
+  const saved = {...ctx, retrieval: {...ctx.retrieval, items: [item('M20#0', 'learner_agent', {reason})], alternatives: [],
+    learner_agent: {status: 'found', picks: [{key: 'M20#0', reason, kept: true}], agent: found.agent}}};
+  vm.runInContext(`drawRetrieval(${JSON.stringify(saved)}, true)`, e.context);
+  assert.deepEqual(calls, []);
+  assert.match(texts(e.$('retrieval-picks')), /学情检索 Agent 找到 1 段，生成时保留 1 段/);
+  assert.match(texts(e.$('retrieval-picks')), new RegExp('理由：' + reason));
+}
+
 async function quickStartSendsTheConfirmedPoints() {
   const calls = [], library = [{id: 11, name: '条件概率', chapter: '第一章', position: 1, materials: 1},
     {id: 12, name: '全概率', chapter: '第一章', position: 2, materials: 1}, {id: 16, name: '应用题', chapter: '第二章', position: 3, materials: 1}];
@@ -790,7 +882,7 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
-const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

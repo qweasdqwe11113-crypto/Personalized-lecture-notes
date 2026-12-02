@@ -32,8 +32,9 @@ from render.exports import register_exports
 from retrieval.api import register_retrieval
 from course.quick_start import register_quick_start
 from workspace import read_setting, register_workspace, write_setting
+from agents import retrieval as learner_agent
 from agents.settings import SETTING as AGENT_SETTING, AgentSettings, register_agent_settings
-from course.classes import class_context_states, class_members, library_ids, register_classes, student_class
+from course.classes import class_context_states, class_members, evidence_samples, library_ids, register_classes, student_class
 from lecture.comparisons import comparison_options, compare_lectures
 from lecture.jobs import JobError, JobQueue
 from llm.gate import ModelGate, configured_limit
@@ -163,13 +164,14 @@ register_quick_start(app, lambda: db(), lambda: EMBEDDER, embedder_ready)
 
 
 def get_context(student_id, topic_key, mode='profile', retrieval_mode='sql', goal=None, learner_note='', class_id=None,
-                keep_chunks=None):
+                keep_chunks=None, supplements=None, learner_record=None):
     """Frozen generation input for one student, or for a whole class when class_id is given.
 
     A class target uses mode 'class' (aggregated class profile) or 'none' (generic lecture);
     either way the class's own material is in scope. Returns None for an invalid target.
     keep_chunks: in the hybrid and anchored modes, the chunk keys the teacher kept on the page (None: the
-    automatic pick).
+    automatic pick). supplements, learner_record: the 学情检索 Agent's kept passages ({key: reason}) and what the
+    lecture keeps of its run (agents/retrieval.py frozen), anchored mode only.
     """
     topic = topic_catalog()[topic_key]
     whole_class = class_id is not None
@@ -247,7 +249,9 @@ def get_context(student_id, topic_key, mode='profile', retrieval_mode='sql', goa
                 retrieval, materials = anchored_search(
                     conn, embedder, plan, lesson_rows=scoped_materials(conn, topic['knowledge_ids'], scope),
                     lesson_ids=topic['knowledge_ids'], scope_ids=scope_ids, class_id=scope, keep=keep_chunks,
-                    vector_note=vector_note, budget=MATERIAL_BUDGET)
+                    vector_note=vector_note, budget=MATERIAL_BUDGET, supplements=supplements)
+                if learner_record is not None:
+                    retrieval['learner_agent'] = learner_record
             else:
                 retrieval = hybrid_search(conn, embedder, plan, scope_ids=scope_ids, selected=topic['knowledge_ids'],
                                           class_id=scope, keep=keep_chunks, vector_note=vector_note)
@@ -683,6 +687,102 @@ def retrieval_keep(data, retrieval_mode):
     return keep
 
 
+LEARNER_JOBS = learner_agent.Jobs()
+
+
+def learner_supplements(data, keep, owner, retrieval_mode):
+    """({key: reason}, frozen record) for the 学情检索 Agent run the page used, or (None, None). A run that is
+    gone (the service restarted) or was for another lecture target leaves the kept passages as 教师保留."""
+    identity = data.get('learner_agent_id')
+    if identity is None:
+        return None, None
+    if not isinstance(identity, str) or not re.fullmatch(r'[0-9a-f]{32}', identity):
+        raise JobError('学情补充的编号无效，请重新读取材料后再生成。')
+    job = LEARNER_JOBS.get(identity, full=True)
+    if retrieval_mode != 'anchored' or keep is None or not job or job['status'] != 'found' or job['owner'] != owner:
+        return None, None
+    kept = set(keep)
+    return ({pick['key']: pick['reason'] for pick in job['picks'] if pick['id'] in kept},
+            learner_agent.frozen(job, kept))
+
+
+def without_names(text, names):
+    for name in names:
+        text = without_name(text, name)
+    return text
+
+
+def run_learner_agent(student_id, class_id, topic_key, mode, goal, note):
+    """One background run of the 学情检索 Agent for the context the page shows (agents/retrieval.py)."""
+    ready, reason = AGENTS.ready('retrieval')
+    if not ready:
+        return dict(status='skipped', note=reason)
+    ctx = get_context(student_id, topic_key, mode, 'anchored', goal, note, class_id)
+    if not ctx:
+        return dict(status='failed', note='学生或班级已不在这份备课的范围内。')
+    wanted, why = learner_agent.wanted(ctx)
+    if not wanted:
+        return dict(status='skipped', note=why)
+    topic = topic_catalog()[topic_key]
+    vector = ctx['retrieval'].get('vector') or {}
+    embedder = EMBEDDER if embedder_ready() and (vector.get('used') or not vector.get('note')) else None
+    with db() as conn:
+        if class_id is not None:
+            members, scope = class_members(conn, class_id), class_id
+        else:
+            members, scope = [student_id], student_class(conn, student_id, topic.get('course_id'))
+        names = [row['name'] for row in conn.execute('SELECT name FROM students WHERE id=ANY(%s)', (members,)).fetchall()]
+
+        def evidence(point):
+            with db() as reader:
+                alias = reader.execute('SELECT canonical_id FROM knowledge_aliases WHERE knowledge_id=%s', (point,)).fetchone()
+                canonical = alias['canonical_id'] if alias else point
+                rows = (evidence_samples(reader, members, canonical, 3) if class_id is not None
+                        else evidence_history(reader, student_id, [canonical], limit=3))
+            return [dict(observed_on=(row.get('observed_at') or row.get('created_at') or '')[:10], source=row['source'],
+                         task=row['task_content'], performance=row['performance'], state=row.get('confirmed_state'))
+                    for row in rows]
+        library = learner_agent.build_library(
+            conn, embedder, scope_ids=hybrid_scope(topic), lesson_ids=topic['knowledge_ids'], class_id=scope,
+            evidence=evidence, room=learner_agent.room(ctx['retrieval']),
+            vector_note=None if embedder is not None else vector.get('note') or '嵌入模型尚未配置，本次只按关键词排序。')
+    return learner_agent.find(ctx, library, goal=goal or topic['goal'],
+                              call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
+                              gate=GENERATION_LOCK, model=MODEL, scrub=lambda text: without_names(text, names))
+
+
+@app.post('/api/retrieval/learner-agent')
+def start_learner_agent():
+    """Start (or rejoin) the 学情检索 Agent for the context the page shows; the page polls the GET below."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise JobError('请求格式必须是 JSON 对象。')
+    sid, class_id, topic = data.get('student_id'), data.get('class_id'), data.get('topic')
+    goal, mode = data.get('goal', ''), data.get('personalization_mode', 'profile')
+    if ((sid is None) == (class_id is None) or any(v is not None and type(v) is not int for v in (sid, class_id))
+            or not isinstance(topic, str) or topic not in topic_catalog() or not isinstance(goal, str) or len(goal) > 400
+            or mode not in ('profile', 'none', 'class')):
+        raise JobError('请选择有效学生或班级，以及备课。')
+    note, goal = learner_note(data), goal.strip()
+    if data.get('retrieval_mode') != 'anchored' or mode == 'none':
+        return jsonify(status='skipped', note='只有按画像、用「本课知识点的全部资料 + 整门课补充」取材时才做学情补充。')
+    ready, reason = AGENTS.ready('retrieval')
+    if not ready:
+        return jsonify(status='skipped', note=reason)
+    owner = dict(student_id=sid, class_id=class_id, topic=topic, mode='class' if class_id is not None else mode)
+    key = json.dumps([owner, goal, note, topic_catalog()[topic]['knowledge_ids']], ensure_ascii=False, sort_keys=True)
+    job = LEARNER_JOBS.start(key, owner, lambda: run_learner_agent(sid, class_id, topic, owner['mode'], goal, note))
+    return jsonify(job), 202 if job.get('id') else 200
+
+
+@app.get('/api/retrieval/learner-agent/<job_id>')
+def learner_agent_status(job_id):
+    job = LEARNER_JOBS.get(job_id)
+    if job is None:
+        raise JobError('学情补充的记录已经不在了，请重新读取材料。', 404)
+    return jsonify(job)
+
+
 def pipeline_options(data):
     """New clients choose how the lecture is produced; requests without these keys stay on the old path."""
     mode, layout = data.get('generation_mode'), data.get('lecture_format')
@@ -700,8 +800,12 @@ def build_job(data):
     """Validate one submission and freeze its context and request."""
     sid, topic, goal, mode, retrieval_mode, class_id = job_input(data)
     pipeline = pipeline_options(data)
+    keep = retrieval_keep(data, retrieval_mode)
+    owner = dict(student_id=None if class_id is not None else sid, class_id=class_id, topic=topic,
+                 mode='class' if class_id is not None and mode != 'none' else mode)
+    supplements, record = learner_supplements(data, keep, owner, retrieval_mode)
     ctx = get_context(sid, topic, mode, retrieval_mode, goal, learner_note(data), class_id,
-                      keep_chunks=retrieval_keep(data, retrieval_mode))
+                      keep_chunks=keep, supplements=supplements, learner_record=record)
     if not ctx:
         raise JobError('班级不属于这份备课的课程，或班级还没有学生。' if class_id is not None else
                        '学生不存在，或不在这份备课副本的学生范围内。', 404)
@@ -747,7 +851,7 @@ def submit_batch():
             # A batch is always per student; a class target on the form means "each classmate".
             # Nobody confirms sixty designs one by one: a batch writes each lesson straight through.
             # The chunks kept on the page were retrieved for one learner; each student gets their own.
-            each = {**{k: v for k, v in data.items() if k not in ('class_id', 'retrieval_chunk_ids')},
+            each = {**{k: v for k, v in data.items() if k not in ('class_id', 'retrieval_chunk_ids', 'learner_agent_id')},
                     'student_id': sid, 'plan_overrides': None, 'design_review': False}
             if each.get('personalization_mode') == 'class':
                 each['personalization_mode'] = 'profile'
