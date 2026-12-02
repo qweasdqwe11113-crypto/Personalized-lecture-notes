@@ -9,10 +9,10 @@
 | Page | What it does |
 | --- | --- |
 | 首页 Home | See the next step, the lesson preparation workflow and recent lectures |
-| 讲义 Lectures | Generate lectures for a whole class or individual students, run class batches, revise individual sections, compare and export. The 配套练习 (Matching exercises) and 授课课件 (Classroom slides) tabs provide matching quizzes, editable PPTX slides and lesson packages |
+| 备课 Lessons | Plan a lesson (knowledge points, audience, goal), then generate its lectures on the same page for a whole class or individual students; run class batches, revise individual sections, compare and export. The 配套练习 (Matching exercises) and 授课课件 (Classroom slides) tabs provide matching quizzes, editable PPTX slides and lesson packages |
 | 出题 Quizzes | Exercises by course, level, difficulty and type; student and teacher versions. Every answer is checked against a blind re-solve, and an agent corrects, rewrites or flags the ones that disagree |
 | 阅卷 Grading | Upload answers (images, PDF, Word), get suggested scores, confirm evidence into student profiles. An agent re-checks doubtful questions and hands the ones it cannot settle to the teacher |
-| 课程 Courses | Lessons, course resources and a knowledge library recognized from uploads and confirmed by the teacher |
+| 课程 Courses | Course resources and a knowledge library recognized from uploads and confirmed by the teacher |
 | 班级 Classes | Rosters with CSV import, class profiles, each student's record and learning evidence |
 | 记录 Records | Lecture, quiz and grading records, including lecture generation history and background jobs |
 | 设置 Settings | Appearance, model configuration, service checks and agent switches |
