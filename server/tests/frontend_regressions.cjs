@@ -672,7 +672,125 @@ async function pageChangeDoesNotReplayEntryAnimations() {
   assert.ok(animations.every(one => !one.finished), 'switching a tab inside a page keeps its fade');
 }
 
-const cases = {reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
+async function agentSwitchesSaveAndRevert() {
+  const calls = [];
+  let fail = false;
+  const state = grading => ({agents: [{key: 'grading', label: '阅卷 Agent', enabled: grading},
+      {key: 'retrieval', label: '学情检索 Agent', enabled: true}, {key: 'quiz', label: '出题核对 Agent', enabled: true}],
+    tools: {model: 'm', status: 'supported', message: '工具调用可用，可以使用 Agent。', checked_at: null}});
+  const e = environment(async (url, options) => {
+    calls.push([url, options && JSON.parse(options.body)]);
+    if (fail) throw new Error('数据库暂不可用，开关没有保存。');
+    return state(!options);
+  });
+  const boxes = ['grading', 'retrieval', 'quiz'].map(key => {
+    const box = new Element('input'); box.dataset.agent = key; box.parentElement = {textContent: key}; return box;
+  });
+  const panel = new Element('section'); panel.querySelectorAll = () => boxes;
+  e.context.document.querySelector = selector => selector === '[data-settings="agents"]' ? panel : null;
+  e.load('agents.js'); await flush();
+  assert.deepEqual(boxes.map(box => [box.checked, box.disabled]), [[true, false], [true, false], [true, false]]);
+  assert.match(e.$('agents-tools').textContent, /当前模型 m：工具调用可用/);
+  boxes[0].checked = false; await boxes[0].listeners.change();
+  assert.deepEqual(calls.at(-1), ['/api/agents', {enabled: {grading: false}}], 'one switch is saved on its own');
+  assert.equal(boxes[0].checked, false);
+  fail = true; boxes[1].checked = false; await boxes[1].listeners.change();
+  assert.equal(boxes[1].checked, true, 'a switch that was not saved goes back');
+  assert.equal(boxes[1].disabled, false);
+  assert.match(e.$('agents-status').textContent, /没有保存/);
+}
+
+function agentTraceListsEveryStep() {
+  const e = environment(); e.load('agent-trace.js');
+  assert.equal(e.context.agentTrace.render(null), null);
+  assert.equal(e.context.agentTrace.render({status: 'finished', trace: []}), null);
+  const box = e.context.agentTrace.render({status: 'limit', note: '达到 6 步上限', trace: [
+    {step: 1, label: '重新识读', summary: '第 2 页下部：x = 3'},
+    {step: 2, label: '提交评分', summary: '分数不能为负', error: 'refused'},
+    {step: 2, label: '查参考答案', summary: '答案 x = 3'}]});
+  assert.equal(box.tagName, 'DETAILS');
+  const [summary, list, note] = box.children;
+  assert.equal(summary.children[0].textContent, '处理过程（2 步）', 'steps are model calls, not tool calls');
+  assert.match(summary.children[1].textContent, /达到上限/);
+  assert.equal(list.children.length, 3);
+  assert.equal(list.children[1].className, 'agent-trace-step has-error');
+  assert.deepEqual(list.children[0].children.map(c => c.textContent), ['重新识读', '第 2 页下部：x = 3']);
+  assert.equal(note.textContent, '达到 6 步上限');
+}
+
+async function gradingShowsWhatTheAgentDid() {
+  const row = {id: 'x', filename: '答卷.pdf', status: 'completed', extracted: '…', reference_text: '', quiz_reference: null, objectives: [],
+    result: {score: 10, max_score: 20, pending: 0, questions: [
+      {number: '1', stem: '2+3=?', student_answer: '6', reference_answer: '5', basis: 'provided', max_score: 10, score: 0,
+       status: 'graded', feedback: '算错。', review: {action: 'first_pass', from_score: 0, from_status: 'graded', note: ''}},
+      {number: '2', stem: 'x+2=5', student_answer: 'x=3', reference_answer: 'x=3', basis: 'provided', max_score: 10, score: 10,
+       status: 'graded', feedback: '放大后看清是 x=3。', cause: null, review: {action: 'changed', from_score: null, from_status: 'needs_review', note: ''}}]},
+    agent: {ran: true, selected: [{number: '2', reasons: ['第一遍没能评分']}], questions: [{number: '2', action: 'changed',
+      agent: {status: 'finished', trace: [{step: 1, label: '重新识读', summary: '第 1 页下部：x=3'}, {step: 2, label: '提交评分', summary: '10 / 10 分'}]}}]}};
+  let shown = row;
+  const sent = [];
+  const e = environment(async url => url === '/api/grading' ? {records: []} : url === '/api/quizzes' ? {quizzes: []}
+    : url === '/api/course-tasks' ? {students: [{id: 7, name: '许嘉禾', subtitle: '初一（2）班'}]} : shown);
+  e.context.CustomEvent = class { constructor(name, options) { this.detail = options?.detail; } };
+  e.context.localStorage = {getItem: () => 'x', setItem() {}};
+  e.context.document.querySelector = () => null;
+  e.context.FormData = class { constructor() { this.entries = []; } append(...pair) { this.entries.push(pair); } };
+  e.context.fetch = async (url, options) => { sent.push(options.body.entries); return {ok: true, json: async () => ({id: 'x'})}; };
+  e.load('agent-trace.js'); e.load('grading.js');
+  for (let i = 0; i < 5; i++) await flush();
+  const [note, first, second] = e.$('grading-results').children;
+  assert.equal(note.textContent, '阅卷 Agent 复查了 1 题：1 题已改分。');
+  const line = card => card.children.find(c => c.className === 'grading-review');
+  assert.equal(line(first).children[1].textContent, '沿用第一遍');
+  assert.equal(line(second).children[1].textContent, '已改分（原 待核对 → 10 分）');
+  assert.equal(line(second).dataset.action, 'changed');
+  const trace = second.children.find(c => c.tagName === 'DETAILS' && c.className === 'agent-trace');
+  assert.equal(trace.children[0].children[0].textContent, '处理过程（2 步）');
+  assert.ok(!first.children.some(c => c.className === 'agent-trace'), 'a question the agent did not take has no trace');
+  assert.deepEqual(e.$('grading-student').children.map(o => [o.value, o.textContent]), [['', '不选择'], [7, '许嘉禾 · 初一（2）班']]);
+  shown = {...row, status: 'checking', result: null, agent: {ran: true, selected: [{number: '1'}, {number: '2'}], questions: [{number: '1'}]}};
+  e.$('grading-paper').files = [{size: 1}]; e.$('grading-reference').files = [{size: 1}];
+  e.$('grading-student').value = '7';
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  assert.deepEqual(sent[0].find(([key]) => key === 'student_id'), ['student_id', '7'], 'whose paper it is travels with the upload');
+  assert.equal(e.$('grading-status').textContent, '正在逐题核对（2/2）…');
+  shown = {...row, agent: {version: 'grading-agent-v1', ran: false, reason: '阅卷 Agent 已在设置里关闭。'},
+           result: {...row.result, questions: row.result.questions.map(({review, ...q}) => q)}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  for (let i = 0; i < 3; i++) await flush();
+  const plain = e.$('grading-results').children;
+  assert.equal(plain[0].textContent, '阅卷 Agent 已在设置里关闭。');
+  assert.ok(!plain[1].children.some(c => c.className === 'grading-review'), 'without the agent there is no 处理 line');
+  // The whole-paper read: its own status, who picked what, its steps, and why a question it picked was checked.
+  shown = {...row, status: 'checking', result: null, agent: {ran: true, selected: [{number: '2', by: 'program'}], triage: null, questions: []}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  assert.equal(e.$('grading-status').textContent, '正在通读整份…');
+  shown = {...row, agent: {...row.agent,
+    selected: [{number: '1', by: 'agent', reasons: ['Agent 通读后挑出：作答 6 与参考答案 5 不同']}, {number: '2', by: 'program', reasons: ['第一遍没能评分']}],
+    triage: {added: ['1'], note: '', agent: {status: 'finished', trace: [{step: 1, label: '挑出要复查的题', summary: '第 1 题：作答 6 与参考答案 5 不同'}]}}}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  for (let i = 0; i < 3; i++) await flush();
+  const read = e.$('grading-results').children;
+  assert.equal(read[0].textContent, '阅卷 Agent 复查了 2 题（程序挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
+  assert.equal(read[1].children[0].children[0].textContent, '通读过程（1 步）');
+  assert.equal(line(read[2]).children[1].textContent, '沿用第一遍（Agent 通读后挑出：作答 6 与参考答案 5 不同）');
+  assert.equal(line(read[3]).children[1].textContent, '已改分（原 待核对 → 10 分）', 'a question the program picked keeps its line');
+  for (const [selected, words] of [[[{number: '2', by: 'program'}], '（都是程序挑出的，Agent 通读后没有另挑）'],
+                                   [[{number: '1', by: 'agent'}], '（都是 Agent 通读后挑出的）']]) {
+    shown = {...row, agent: {...row.agent, selected, questions: [], triage: {added: [], note: '', agent: {status: 'finished', trace: []}}}};
+    await e.$('grading-form').onsubmit({preventDefault() {}});
+    for (let i = 0; i < 3; i++) await flush();
+    assert.equal(e.$('grading-results').children[0].textContent, `阅卷 Agent 复查了 1 题${words}，分数都不变。`);
+  }
+  // A question handed to the teacher says why on its 处理 line.
+  shown = {...row, agent: {...row.agent, triage: null}, result: {...row.result, questions: [{...row.result.questions[1], status: 'needs_review',
+    score: null, review: {action: 'escalated', from_score: 2, from_status: 'graded', note: '两次识读不一致，没有改分，请对照原卷核对。'}}]}};
+  await e.$('grading-form').onsubmit({preventDefault() {}});
+  for (let i = 0; i < 3; i++) await flush();
+  assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
+}
+
+const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

@@ -213,3 +213,16 @@ body[data-release="true"] .dev-only { display: none !important; }
 .license-table td { color: var(--fg-2); }
 .license-table td:last-child { white-space: nowrap; }
 @media (max-width: 760px) { .privacy-items { grid-template-columns: minmax(0, 1fr); } .license-table td:last-child { white-space: normal; } }
+
+/* 设置 → Agent, and the steps an agent took (agent-trace.js) */
+.agents-tools { margin-block: 12px 4px; color: var(--fg); }
+.agents-tools[data-status="unsupported"] { color: var(--warn); }
+.agents-switches { display: grid; gap: 2px; margin-block: 12px; }
+.agents-switches .settings-check { font-size: var(--fs-14); color: var(--fg); margin-block: 8px 0; }
+.agents-switches .helper { margin: 0 0 4px 26px; }
+.agent-trace { margin-block: 8px; font-size: var(--fs-13); color: var(--fg-2); }
+.agent-trace > summary { cursor: pointer; display: flex; gap: 12px; align-items: baseline; }
+.agent-trace-status { color: var(--muted); }
+.agent-trace-steps { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+.agent-trace-step strong { font-weight: 600; color: var(--fg); margin-right: 8px; }
+.agent-trace-step.has-error strong { color: var(--warn, var(--fg)); }

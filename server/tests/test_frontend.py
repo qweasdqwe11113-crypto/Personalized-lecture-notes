@@ -12,6 +12,15 @@ class FrontendTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_an_agent_switch_is_saved_alone_and_goes_back_when_saving_fails(self):
+        self.run_case('agentSwitchesSaveAndRevert')
+
+    def test_the_agent_trace_lists_every_step_and_counts_model_calls(self):
+        self.run_case('agentTraceListsEveryStep')
+
+    def test_grading_shows_what_the_agent_did(self):
+        self.run_case('gradingShowsWhatTheAgentDid')
+
     def test_a_reopened_lecture_shows_and_marks_its_newest_version(self):
         self.run_case('reopenedLectureShowsItsNewestVersion')
 

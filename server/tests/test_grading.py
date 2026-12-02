@@ -91,7 +91,7 @@ class GradingTests(GradingFixture):
 
     def test_admission_busy_and_model_failure(self):
         entered, release = Event(), Event()
-        def blocked(raw, filename):
+        def blocked(raw, filename, pages=None):
             entered.set(); release.wait(3)
             raise ValueError('识读失败')
         with patch('quiz.grading.read_document', blocked):

@@ -18,6 +18,33 @@ class ModelResult:
     content: str
     usage: dict = field(default_factory=dict)
     metadata: dict = field(default_factory=dict)
+    # The tools the model asked for, as chat/completions spells them: [{id, type, function: {name, arguments}}].
+    # Only an agent step (server/agents) sends tools, so every other caller always sees [].
+    tool_calls: list = field(default_factory=list)
+
+
+def _tool_calls(message):
+    """The well-formed tool calls of a reply message, or None when it has none; ValueError when malformed."""
+    calls = message.get('tool_calls')
+    if not calls:
+        return None
+    if not isinstance(calls, list):
+        raise ValueError
+    found = []
+    for call in calls:
+        function = call.get('function') if isinstance(call, dict) else None
+        if (not isinstance(function, dict) or not isinstance(function.get('name'), str) or not function['name']
+                or not isinstance(call.get('id'), str) or not call['id']):
+            raise ValueError
+        arguments = function.get('arguments')
+        if arguments is None:
+            arguments = '{}'
+        elif isinstance(arguments, dict):   # a few local servers send the object itself
+            arguments = json.dumps(arguments, ensure_ascii=False)
+        elif not isinstance(arguments, str):
+            raise ValueError
+        found.append({'id': call['id'], 'type': 'function', 'function': {'name': function['name'], 'arguments': arguments}})
+    return found
 
 
 class ModelError(ValueError):
@@ -231,6 +258,16 @@ def _reply(result):
             'response_model': result.get('model'), 'finish_reason': choice.get('finish_reason')
         }.items() if isinstance(v, str)}
         output = ModelResult(clean_content(raw_content), usage if isinstance(usage, dict) else {}, metadata)
+        try:
+            calls = _tool_calls(choice['message'])
+        except ValueError:
+            raise ModelError('invalid_protocol', '模型返回的工具调用格式不符合 chat/completions 协议。', 'output', output) from None
+        if calls is not None:
+            # An agent step: the reply is the tools to run, and its text (often empty) is only a remark.
+            output.tool_calls = calls
+            if choice.get('finish_reason') == 'length':
+                raise ModelError('truncated', '模型输出达到长度上限，这一步的工具调用不完整。', 'output', output)
+            return output
         if choice.get('finish_reason') == 'length':
             raise ModelError('truncated', '模型输出达到长度上限，未保存为完整讲义，请缩短教学目标后重试。',
                              'output', output)

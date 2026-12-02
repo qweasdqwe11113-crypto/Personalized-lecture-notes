@@ -28,3 +28,8 @@
 .evidence-draft-row :is(select,input){width:100%;min-width:0}
 .evidence-draft .trace-actions{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .grading-history-row{display:flex;gap:8px;align-items:stretch}.grading-history-row>button:first-child{flex:1;min-width:0}#grading-history .grading-history-row .delete-entry{flex:none;text-align:center;background: var(--surface)}
+#grading-student{width:100%}
+.grading-question .grading-cause{color:var(--fg)}
+.grading-question .grading-review{font-size:var(--fs-13);color:var(--fg-2);margin-bottom:0}
+.grading-question .grading-review[data-action="changed"],.grading-question .grading-review[data-action="escalated"],.grading-question .grading-review[data-action="unfinished"]{color:var(--warn)}
+.grading-agent-note{margin:12px 0 0}
