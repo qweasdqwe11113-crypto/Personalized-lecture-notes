@@ -36,7 +36,8 @@ async function showUploadImages(uploadId) {
   const data = await api('/api/uploads/' + uploadId + '/images');
   if (version !== uploadImagesVersion) return;
   container.replaceChildren();
-  if (!data.images.length) container.append(el('p', '未提取到图片。旧资料需重新上传以提取插图。', 'helper'));
+  if (!data.images.length) container.append(el('p', data.pending ? '插图还在后台提取，请稍后再打开。' : '未提取到图片。旧资料需重新上传以提取插图。', 'helper'));
+  else if (data.pending) container.append(el('p', '插图还在后台提取，已提取的先显示在下面。', 'helper'));
   for (const image of data.images) {
     const card = el('section', undefined, 'visual-card');
     const img = el('img'); img.src = '/api/vision/images/' + image.id; img.alt = image.label; img.loading = 'lazy';

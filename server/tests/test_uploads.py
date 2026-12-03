@@ -8,18 +8,20 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from flask import Flask
-from retrieval.uploads import ImportError, clean_text, extract, public_target, register_uploads
+from retrieval.uploads import ImportError, clean_text, extract, public_target, register_uploads, slide_texts
+from retrieval.vision import ImageJobs
 
 
 class UploadTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
-        app = Flask(__name__)
+        self.app = app = Flask(__name__)
         app.testing = True
         register_uploads(app, self.directory.name)
         self.client = app.test_client()
 
     def tearDown(self):
+        self.assertTrue(self.app.extensions['upload_images'].wait_idle(10))
         self.directory.cleanup()
 
     def test_file_roundtrip_and_download(self):
@@ -74,9 +76,60 @@ class UploadTests(unittest.TestCase):
         reader = type('Reader', (), {'is_encrypted': False, 'pages': [Page()]})()
         with patch('pypdf.PdfReader', return_value=reader), patch('retrieval.uploads.prepare_images', return_value=[]):
             response = self.client.post('/api/uploads', data={'file': (BytesIO(b'%PDF-1.7'), '教材.pdf')})
+            self.assertTrue(self.app.extensions['upload_images'].wait_idle(10))
         self.assertEqual(response.status_code, 201, response.json)
         content = self.client.get('/api/uploads/' + response.json['upload']['id']).json['upload']['content']
         self.assertEqual(content, '第一章 有理数\n点A 与点B 的距离')
+
+    def test_long_pdf_is_accepted(self):
+        class Page:
+            def extract_text(self):
+                return '正文'
+        reader = type('Reader', (), {'is_encrypted': False, 'pages': [Page()] * 450})()
+        with patch('pypdf.PdfReader', return_value=reader), patch('retrieval.uploads.prepare_images', return_value=[]):
+            response = self.client.post('/api/uploads', data={'file': (BytesIO(b'%PDF-1.7'), '教材.pdf')})
+            self.assertEqual(response.status_code, 201, response.json)
+            self.assertTrue(self.app.extensions['upload_images'].wait_idle(10))
+
+    def test_pptx_slides_give_text_tables_groups_and_notes_and_pictures_come_later(self):
+        from PIL import Image
+        from pptx import Presentation
+        from pptx.util import Inches
+        deck = Presentation()
+        first = deck.slides.add_slide(deck.slide_layouts[1])
+        first.shapes.title.text = '运输层服务'
+        first.placeholders[1].text_frame.text = '逻辑通信'
+        first.placeholders[1].text_frame.paragraphs[0].add_line_break()
+        first.placeholders[1].text_frame.paragraphs[0].add_run().text = '进程之间'
+        first.notes_slide.notes_text_frame.text = '先问学生：\n网络层和运输层有什么不同？'
+        second = deck.slides.add_slide(deck.slide_layouts[5])
+        second.shapes.title.text = 'UDP 报文段'
+        table = second.shapes.add_table(2, 2, Inches(1), Inches(2), Inches(4), Inches(1)).table
+        for (row, col), text in {(0, 0): '字段', (0, 1): '长度', (1, 0): '源端口', (1, 1): '16 位'}.items():
+            table.cell(row, col).text = text
+        group = second.shapes.add_group_shape()
+        group.shapes.add_textbox(Inches(1), Inches(4), Inches(2), Inches(1)).text_frame.text = '检验和'
+        picture = BytesIO()
+        Image.new('RGB', (40, 30), 'green').save(picture, format='PNG')
+        picture.seek(0)
+        second.shapes.add_picture(picture, Inches(6), Inches(2))
+        raw = BytesIO()
+        deck.save(raw)
+        self.assertEqual(slide_texts(raw.getvalue()), [
+            '运输层服务\n逻辑通信\n进程之间\n备注：先问学生： 网络层和运输层有什么不同？',
+            'UDP 报文段\n字段 | 长度\n源端口 | 16 位\n检验和'])
+        self.assertIn('另存为 PPTX', self.client.post('/api/uploads', data={'file': (BytesIO(b'old'), '课件.ppt')}).json['error'])
+        response = self.client.post('/api/uploads', data={'file': (BytesIO(raw.getvalue()), '第三章.pptx')})
+        self.assertEqual(response.status_code, 201, response.json)
+        item = response.json['upload']
+        self.assertEqual((item['title'], item['image_status']), ('第三章', 'pending'))
+        self.assertTrue(self.app.extensions['upload_images'].wait_idle(10))
+        images = self.client.get('/api/uploads/' + item['id'] + '/images').json
+        self.assertEqual(([i['page_no'] for i in images['images']], images['pending']), ([2], False))
+        self.assertEqual(self.client.get('/api/uploads').json['uploads'][0]['image_status'], 'done')
+        # An upload deleted while its pictures are being read gets none stored.
+        jobs = ImageJobs(self.directory.name)
+        jobs.run('missing')
 
     def test_binary_text_file_is_named_as_such(self):
         response = self.client.post('/api/uploads', data={'file': (BytesIO('Lesson 1 教案'.encode('utf-16-le')), '教案.txt')})

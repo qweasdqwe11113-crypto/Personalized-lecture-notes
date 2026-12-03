@@ -91,7 +91,7 @@ def build(raw, label=''):
 
 
 def extract(raw, filename, limit=None):
-    """Pull images out of a PDF, a DOCX or a plain image file."""
+    """Pull images out of a PDF, a DOCX, a PPTX or a plain image file."""
     ext = Path(filename).suffix.lower()
     if ext == '.pdf':
         try:
@@ -113,6 +113,27 @@ def extract(raw, filename, limit=None):
             raise
         except Exception as exc:
             raise AssetError('PDF 解析失败，请确认文件完整。') from exc
+    if ext == '.pptx':
+        # The pictures the slides themselves use, each once, with the first slide that shows it; layout
+        # and master pictures (logos, backgrounds) and vector formats Pillow cannot read are left out.
+        try:
+            from pptx import Presentation
+            from pptx.opc.constants import RELATIONSHIP_TYPE
+            found, seen = [], set()
+            for number, slide in enumerate(Presentation(io.BytesIO(raw)).slides, 1):
+                for rel in slide.part.rels.values():
+                    if rel.reltype != RELATIONSHIP_TYPE.IMAGE or rel.is_external:
+                        continue
+                    name = str(rel.target_part.partname)
+                    if name in seen or Path(name).suffix.lower() not in EXTENSIONS:
+                        continue
+                    seen.add(name)
+                    found.append(Source(rel.target_part.blob, Path(name).name, number))
+                    if limit is not None and len(found) >= limit:
+                        return found
+            return found
+        except Exception as exc:
+            raise AssetError('PPTX 解析失败，请确认文件完整。') from exc
     if ext == '.docx':
         try:
             with ZipFile(io.BytesIO(raw)) as archive:
@@ -121,7 +142,7 @@ def extract(raw, filename, limit=None):
         except Exception as exc:
             raise AssetError('DOCX 解析失败，请确认文件完整。') from exc
     if ext not in EXTENSIONS:
-        raise AssetError('支持 PNG、JPEG、WebP、BMP、GIF、TIFF 图片，或 PDF、DOCX 中的插图。')
+        raise AssetError('支持 PNG、JPEG、WebP、BMP、GIF、TIFF 图片，或 PDF、DOCX、PPTX 中的插图。')
     return [Source(raw, Path(filename).name)]
 
 

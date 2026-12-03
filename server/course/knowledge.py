@@ -4,8 +4,12 @@ A course owns a library of knowledge points shared by its lessons, so a diagnosi
 source segments recorded for a point serve every lesson that ticks it. Recognition of an
 upload runs in two passes: rules split it into units (PDF pages, or heading-led blocks), drop
 repeated page furniture and find numbered section headings; the model then proposes
-fine-grained points, each tied to a unit range. The result is a draft: nothing enters the
-library until the teacher edits and confirms it. Confirming files each kept point (reusing a
+fine-grained points, each tied to a unit range. Material longer than one model call reads is
+split into segments (at section headings where there are any, otherwise in windows that overlap by
+two units); each segment is one call that is told what the earlier ones found, and the program
+merges the points by name. There is no limit on how many points a material yields. Where the 补漏
+Agent is on, it then checks the pages no point covers (agents/knowledgegap.py). The result is a
+draft: nothing enters the library until the teacher edits and confirms it. Confirming files each kept point (reusing a
 same-named one) and stores its unit range as material of that point.
 """
 from collections import Counter, deque
@@ -22,16 +26,22 @@ from psycopg.types.json import Jsonb
 from course.classes import LIBRARY, library_names, name_key
 from lecture.prompts import PreparedRequest
 from llm.qwen import ModelError
-from retrieval.uploads import pdf_pages, read_upload
+from retrieval.uploads import pdf_pages, read_upload, slide_texts
 
 # v2 also sends the course library's names so a segment about an existing point reuses its name.
-PROMPT = PROMPTS / 'knowledge-recognition-v2.md'
-PROMPT_VERSION, INPUT_VERSION = 'knowledge-recognition-v2', 'knowledge-units-v2'
+# v3 drops the 6—25 guide for the number of points and reads long material in segments.
+PROMPT = PROMPTS / 'knowledge-recognition-v3.md'
+PROMPT_VERSION, INPUT_VERSION = 'knowledge-recognition-v3', 'knowledge-units-v3'
 UNIT_CHARS = 1600        # target size of a text block when the upload has no pages
-PROMPT_CHARS = 60000     # unit text sent to the model, shared evenly across units
+PROMPT_CHARS = 60000     # unit text one model call reads, shared evenly across its units
+SEGMENT_UNITS = 36       # about this many units per segment once the material needs more than one call
+ONE_CALL_UNITS = 40      # material up to this many units (and PROMPT_CHARS) is read in one call
+MIN_UNITS = 8            # a segment of very dense pages still holds this many
+OVERLAP = 2              # units shared by two segments cut where no section heading is near
+NEAR = 3                 # a point named again within this many units of where it was found widens
 MAX_LIBRARY_NAMES = 400  # existing library names offered for reuse
+MAX_EARLIER = 300        # points of earlier segments offered for reuse
 MATERIAL_CHARS = 12000   # one confirmed point's source segment
-MAX_POINTS = 60
 NUMBERED = re.compile(r'^\s*(\d{1,2}(?:\.\d{1,2}){1,3})\.?\s*([A-Za-z一-鿿][^\n]{0,78}?)\s*$')
 CHINESE = re.compile(r'^\s*(第[一二三四五六七八九十百零\d]{1,4}[章节])\s*([^\s\d][^\n]{0,40}?)\s*$')
 MARKDOWN = re.compile(r'^\s*(#{1,4})\s+(\S[^\n]{0,78}?)\s*#*\s*$')
@@ -75,11 +85,16 @@ def blocks(text):
 
 
 def units_of(record):
-    """[(label, text)]: the pages of a PDF, otherwise heading-led blocks of the stored text."""
-    if (record.get('filename') or '').lower().endswith('.pdf') and record.get('raw'):
+    """[(label, text)]: the pages of a PDF or the slides of a PPTX, otherwise heading-led blocks of the
+    stored text."""
+    name = (record.get('filename') or '').lower()
+    if name.endswith(('.pdf', '.pptx')) and record.get('raw'):
         try:
-            from pypdf import PdfReader
-            pages = pdf_pages(PdfReader(BytesIO(record['raw'])))
+            if name.endswith('.pptx'):
+                pages = slide_texts(bytes(record['raw']))
+            else:
+                from pypdf import PdfReader
+                pages = pdf_pages(PdfReader(BytesIO(record['raw'])))
             return [(f'第 {i} 页', page.strip()) for i, page in enumerate(pages, 1)]
         except Exception:
             pass
@@ -140,14 +155,77 @@ def structure(units):
 
 def rule_items(chapter, sections):
     return [dict(name=s['title'][:40], chapter=chapter, section=s['number'], units=list(s['units']),
-                 summary='', source='rules') for s in sections][:MAX_POINTS]
+                 summary='', source='rules') for s in sections]
 
 
-def prepare_recognition(course, upload, units, sections, toc, model, library=()):
-    per = max(300, PROMPT_CHARS // max(1, len(units)))
-    data = {'course': course, 'upload': upload, 'sections': sections, 'library': list(library)[:MAX_LIBRARY_NAMES],
-            'units': [{'n': n, 'label': label, **({'contents_page': True} if n in toc else {}),
-                       'text': text[:200 if n in toc else per]} for n, (label, text) in enumerate(units, 1)]}
+def plan_segments(units, sections=()):
+    """[(first, last)] unit ranges, one model call each.
+
+    Material of at most ONE_CALL_UNITS units and PROMPT_CHARS characters is one segment. Longer material
+    is cut into segments of about the same size, near SEGMENT_UNITS units and within PROMPT_CHARS: a
+    segment ends just before a section heading where one is near its end, and then the next starts at
+    the heading; where none is, the next starts OVERLAP units back, so a point the cut splits is seen
+    whole by one of the two calls."""
+    count = len(units)
+    sizes = [len(text) for _, text in units]
+    if count <= ONE_CALL_UNITS and sum(sizes) <= PROMPT_CHARS:
+        return [(1, count)] if count else []
+    parts = max(-(-count // SEGMENT_UNITS), -(-sum(sizes) // PROMPT_CHARS))
+    target = max(MIN_UNITS, -(-count // parts))
+    starts = sorted({s['units'][0] for s in sections if s['units'][0] > 1})
+    plan, first = [], 1
+    while first <= count:
+        last = min(count, first + target - 1)
+        while last - first + 1 > MIN_UNITS and sum(sizes[first - 1:last]) > PROMPT_CHARS:
+            last -= 1
+        if count - last < MIN_UNITS and sum(sizes[first - 1:]) <= PROMPT_CHARS and count - first < ONE_CALL_UNITS:
+            last = count     # a short tail joins this segment rather than becoming one of its own
+        if last == count:
+            plan.append((first, count))
+            break
+        near = [s for s in starts if first + target * 2 // 3 <= s <= min(last + target // 3, first + ONE_CALL_UNITS)]
+        heading = min(near, key=lambda s: abs(s - 1 - last), default=None)
+        if heading is not None and sum(sizes[first - 1:heading - 1]) <= PROMPT_CHARS:
+            plan.append((first, heading - 1))
+            first = heading
+        else:
+            plan.append((first, last))
+            first = last + 1 - OVERLAP
+    return plan
+
+
+def merge_points(items, found):
+    """Add one segment's points to those found so far. A name already there (same name_key) widens that
+    point when the two ranges touch or lie within NEAR units; a far mention of the same name keeps the
+    first range, and its pages are left for the 补漏 check."""
+    index = {name_key(item['name']): item for item in items}
+    for item in found:
+        same = index.get(name_key(item['name']))
+        if same is None:
+            items.append(item)
+            index[name_key(item['name'])] = item
+        elif item['units'][0] <= same['units'][1] + NEAR and same['units'][0] <= item['units'][1] + NEAR:
+            same['units'] = [min(same['units'][0], item['units'][0]), max(same['units'][1], item['units'][1])]
+            same['summary'] = same['summary'] or item['summary']
+            same['section'] = same['section'] or item['section']
+    items.sort(key=lambda item: item['units'][0])
+    return items
+
+
+def prepare_recognition(course, upload, units, sections, toc, model, library=(), span=None, part=None, earlier=()):
+    """One model call over units[first..last] (all of them without span). part is (index, of) when the
+    material is read in several segments; earlier holds the points the segments before this one found."""
+    first, last = span or (1, len(units))
+    per = max(300, PROMPT_CHARS // max(1, last - first + 1))
+    data = {'course': course, 'upload': upload,
+            'sections': [s for s in sections if s['units'][0] <= last and s['units'][1] >= first],
+            'library': list(library)[:MAX_LIBRARY_NAMES]}
+    if part and part[1] > 1:
+        data['segment'] = {'index': part[0], 'of': part[1], 'units': [first, last], 'total_units': len(units)}
+        data['earlier'] = [{'name': item['name'], 'units': item['units']} for item in earlier][-MAX_EARLIER:]
+    data['units'] = [{'n': n, 'label': label, **({'contents_page': True} if n in toc else {}),
+                      'text': text[:200 if n in toc else per]}
+                     for n, (label, text) in enumerate(units[first - 1:last], first)]
     payload = dict(model=model, temperature=0.2, max_tokens=8000, chat_template_kwargs={'enable_thinking': False},
                    response_format={'type': 'json_object'}, messages=[
                        {'role': 'system', 'content': PROMPT.read_text(encoding='utf-8')},
@@ -156,8 +234,10 @@ def prepare_recognition(course, upload, units, sections, toc, model, library=())
     return PreparedRequest(body, sha256(body.encode()).hexdigest(), PROMPT_VERSION, INPUT_VERSION)
 
 
-def parse_points(content, count):
-    """(chapter, items) from the model's JSON; unusable points are dropped, same names merged."""
+def parse_points(content, count, first_unit=1, allow_empty=False):
+    """(chapter, items) from the model's JSON; unusable points are dropped, same names merged. Ranges are
+    clamped to units first_unit..count (one segment's units). allow_empty: a segment may hold no point
+    (a run of exercises, say); the whole material may not."""
     text = re.sub(r'^```(?:json)?\s*|\s*```$', '', (content or '').strip())
     try:
         data = json.loads(text)
@@ -179,7 +259,7 @@ def parse_points(content, count):
             span = [span, span]
         if not name or not isinstance(span, list) or len(span) != 2 or any(type(x) is not int for x in span):
             continue
-        first, last = max(1, min(span)), min(count, max(span))
+        first, last = max(first_unit, min(span)), min(count, max(span))
         if first > last:
             continue
         if name in seen:
@@ -189,9 +269,9 @@ def parse_points(content, count):
                           section=str(point.get('section') or '').strip()[:20], units=[first, last],
                           summary=str(point.get('summary') or '').strip()[:200], source='model')
         items.append(seen[name])
-    if not items:
+    if not items and not allow_empty:
         raise ModelError('invalid_knowledge', '模型没有给出可用的知识点。')
-    return chapter, items[:MAX_POINTS]
+    return chapter, items
 
 
 def numbered(items):
@@ -199,10 +279,14 @@ def numbered(items):
 
 
 class KnowledgeQueue:
-    """One background worker; recognition shares the model gate with every other model call."""
+    """One background worker; recognition shares the model gate with every other model call.
 
-    def __init__(self, db, root, call_model, gate, model):
+    gap_check(units, items, toc, title) -> (items, record) runs the 补漏 Agent over a finished draft
+    (agents/knowledgegap.check); None leaves the draft as recognition gave it."""
+
+    def __init__(self, db, root, call_model, gate, model, gap_check=None):
         self.db, self.root, self.call_model, self.gate, self.model = db, root, call_model, gate, model
+        self.gap_check = gap_check
         self.condition, self.pending, self.active, self.thread = Condition(), deque(), None, None
 
     def recover(self):
@@ -243,12 +327,16 @@ class KnowledgeQueue:
                     self.active = None
                     self.condition.notify_all()
 
+    def progress(self, upload_id, text):
+        with self.db() as conn:
+            conn.execute('UPDATE knowledge_drafts SET progress=%s WHERE upload_id=%s', (text, upload_id))
+
     def run(self, upload_id):
         record = read_upload(self.root, upload_id, raw=True)
         if record is None:
             raise KnowledgeError('资料已不存在。', 404)
         with self.db() as conn:
-            draft = conn.execute('''UPDATE knowledge_drafts SET status='running',updated_at=now()
+            draft = conn.execute('''UPDATE knowledge_drafts SET status='running',progress='',updated_at=now()
                 WHERE upload_id=%s RETURNING course_id''', (upload_id,)).fetchone()
             course = conn.execute('SELECT name,stage FROM courses WHERE id=%s', (draft['course_id'],)).fetchone()
             names = [r['name'] for r in conn.execute(f'SELECT k.name {LIBRARY} ORDER BY k.position,k.id', (draft['course_id'],))]
@@ -256,24 +344,57 @@ class KnowledgeQueue:
         if not any(text for _, text in units):
             raise KnowledgeError('这份资料没有可识别的正文。')
         chapter, sections, toc = structure(units)
-        prepared = prepare_recognition(dict(course), record['title'], units, sections, toc, self.model(), names)
-        method, notice = 'rules+model', ''
-        try:
-            with self.gate:
-                output = self.call_model(prepared, lambda: None)
-            named, items = parse_points(output.content, len(units))
-            chapter = named or chapter
-        except ModelError as exc:
-            method, items = 'rules', rule_items(chapter or record['title'], sections)
-            notice = f'模型识别未完成（{exc}），以下草稿只按资料中的编号标题给出，请补充或改名。'
-            if not items:
-                notice = f'模型识别未完成（{exc}），资料中也没有找到编号标题，请手动添加知识点。'
-        stored = [{'n': n, 'label': label, 'text': text} for n, (label, text) in enumerate(units, 1)]
+        plan, model = plan_segments(units, sections), self.model()
+        items, segments, named, failed_in_a_row = [], [], '', 0
+        for index, span in enumerate(plan, 1):
+            if len(plan) > 1:
+                self.progress(upload_id, f'分段识别：第 {index}/{len(plan)} 部分')
+            prepared = prepare_recognition(dict(course), record['title'], units, sections, toc, model, names,
+                                           span=span, part=(index, len(plan)), earlier=items)
+            entry = dict(units=list(span), request_sha256=prepared.sha256)
+            try:
+                if failed_in_a_row >= 2:
+                    raise ModelError('skipped', '连续两部分没有识别成功，后面的部分不再调用模型')
+                with self.gate:
+                    output = self.call_model(prepared, lambda: None)
+                named_here, found = parse_points(output.content, span[1], span[0], allow_empty=len(plan) > 1)
+                named, failed_in_a_row = named or named_here, 0
+                entry.update(status='model', points=len(found))
+            except ModelError as exc:
+                failed_in_a_row += 1
+                found = [item for item in rule_items(chapter or record['title'], sections) if span[0] <= item['units'][0] <= span[1]]
+                entry.update(status='rules', points=len(found), error=str(exc))
+            merge_points(items, found)
+            segments.append(entry)
+        failures = [(n, s) for n, s in enumerate(segments, 1) if s['status'] == 'rules']
+        method, notice, chapter = 'rules+model', '', named or chapter
+        if len(failures) == len(segments):
+            method, error = 'rules', failures[0][1]['error']
+            notice = (f'模型识别未完成（{error}），以下草稿只按资料中的编号标题给出，请补充或改名。' if items else
+                      f'模型识别未完成（{error}），资料中也没有找到编号标题，请手动添加知识点。')
+        elif failures:
+            where = '、'.join(f"第 {n} 部分（{label_range(stored_units(units), *s['units'])}）" for n, s in failures)
+            notice = f'{where}模型识别未完成（{failures[0][1]["error"]}），这部分只按编号标题给出，请补充或重新识别。'
+        if not items and method != 'rules':
+            raise ModelError('invalid_knowledge', '模型没有给出可用的知识点。')
+        for item in items:
+            item['chapter'] = item['chapter'] or chapter
+        agent = None
+        if self.gap_check and method != 'rules':
+            self.progress(upload_id, '补漏检查：查看没有被知识点覆盖的页')
+            items, agent = self.gap_check(units, items, toc, record['title'])
+        digest = (segments[0]['request_sha256'] if len(segments) == 1 else
+                  sha256('\n'.join(s['request_sha256'] for s in segments).encode()).hexdigest())
         with self.db() as conn:
             conn.execute('''UPDATE knowledge_drafts SET status='ready',method=%s,units=%s,items=%s,notice=%s,error='',
-                model=%s,prompt_version=%s,input_sha256=%s,updated_at=now() WHERE upload_id=%s''',
-                         (method, Jsonb(stored), Jsonb(numbered(items)), notice, self.model(),
-                          prepared.prompt_version, prepared.sha256, upload_id))
+                progress='',segments=%s,agent=%s,model=%s,prompt_version=%s,input_sha256=%s,updated_at=now()
+                WHERE upload_id=%s''',
+                         (method, Jsonb(stored_units(units)), Jsonb(numbered(items)), notice, Jsonb(segments),
+                          Jsonb(agent) if agent is not None else None, model, PROMPT_VERSION, digest, upload_id))
+
+
+def stored_units(units):
+    return [{'n': n, 'label': label, 'text': text} for n, (label, text) in enumerate(units, 1)]
 
 
 def label_range(units, first, last):
@@ -298,8 +419,8 @@ def text_value(data, key, label, maximum, required=False):
 
 def confirmed_items(data, count):
     items = data.get('items') if isinstance(data, dict) else None
-    if not isinstance(items, list) or not 1 <= len(items) <= MAX_POINTS:
-        raise KnowledgeError(f'请保留 1—{MAX_POINTS} 个知识点后再确认。')
+    if not isinstance(items, list) or not items:
+        raise KnowledgeError('请至少保留 1 个知识点后再确认。')
     result, names = [], set()
     for item in items:
         if not isinstance(item, dict):
@@ -428,7 +549,7 @@ def library(conn, course_id, topics):
 
 
 def drafts(conn, course_id):
-    return conn.execute('''SELECT upload_id,status,method,notice,error,jsonb_array_length(items) AS count,
+    return conn.execute('''SELECT upload_id,status,method,notice,error,progress,jsonb_array_length(items) AS count,
         updated_at,confirmed_at FROM knowledge_drafts WHERE course_id=%s ORDER BY created_at,upload_id''',
                         (course_id,)).fetchall()
 
@@ -533,7 +654,7 @@ def register_knowledge(app, db, root, queue, topics):
                 raise KnowledgeError('这份资料正在识别，请稍候。', 409)
             conn.execute('''INSERT INTO knowledge_drafts(upload_id,course_id,class_id,status) VALUES (%s,%s,%s,'queued')
                 ON CONFLICT (upload_id) DO UPDATE SET course_id=EXCLUDED.course_id,class_id=EXCLUDED.class_id,
-                status='queued',error='',notice='',updated_at=now()''',
+                status='queued',error='',notice='',progress='',updated_at=now()''',
                          (upload_id, record['course_id'], record.get('class_id')))
         queue().submit(upload_id)
         return jsonify(upload_id=upload_id, status='queued'), 202

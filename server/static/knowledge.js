@@ -7,6 +7,8 @@
   if (!scope) return;
   const json = (method, body) => ({method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const pending = d => d.status === 'queued' || d.status === 'running';
+  // A long upload is read in parts and then checked for pages no point covers; progress names the step.
+  const pendingText = d => d.status === 'queued' ? '排队等待识别…' : `正在识别知识点${d.progress ? '（' + d.progress + '）' : ''}…`;
   // Same rule as classes.name_key: full- / half-width forms, spaces and case do not make a new point.
   const nameKey = name => name.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
   let library = {courseId: null, points: [], drafts: []}, loadVersion = 0, poll = null, editingPoint = null;
@@ -41,7 +43,7 @@
   async function recognize(uploadId) {
     try {
       await api('/api/knowledge/recognize', json('POST', {upload_id: uploadId}));
-      say('正在识别知识点：先按章节标题切分资料，再由模型细分。完成后点「审核并确认」。');
+      say('正在识别知识点：按章节标题切分资料由模型细分，长资料分几部分识别，最后检查没有被覆盖的页。完成后点「审核并确认」。');
       await refresh();
     } catch (e) { say(e.message, true); }
   }
@@ -54,7 +56,7 @@
     const box = el('div', undefined, 'upload-knowledge');
     const draft = library.drafts.find(d => d.upload_id === item.id);
     if (!draft) box.append(el('span', '尚未识别知识点', 'knowledge-badge'), button('识别知识点', () => recognize(item.id)));
-    else if (pending(draft)) box.append(el('span', '正在识别知识点…', 'knowledge-badge running'));
+    else if (pending(draft)) box.append(el('span', pendingText(draft), 'knowledge-badge running'));
     // A draft from the heading rules alone (model unavailable) can be run again once the model is set up.
     else if (draft.status === 'ready') box.append(el('span', `识别出 ${draft.count} 个知识点，待确认`, 'knowledge-badge ready'), button('审核并确认', () => review(item.id), 'primary'), button('重新识别', () => recognize(item.id)));
     else if (draft.status === 'confirmed') box.append(el('span', `已确认 ${draft.count} 个知识点`, 'knowledge-badge done'), button('用这些知识点备课', () => prepare(item.id), 'primary'), button('查看识别结果', () => review(item.id)), button('重新识别', () => recognize(item.id)));
@@ -82,6 +84,8 @@
       name.setAttribute('aria-label', `第 ${index + 1} 条知识点名称`);
       const known = el('span', '库中已有：合并资料', 'knowledge-badge done'); known.hidden = !shelf.has(nameKey(item.name));
       name.oninput = () => { item.name = name.value; known.hidden = !shelf.has(nameKey(name.value)); summary(); };
+      const found = item.note ? el('span', item.source === 'agent' ? '补漏新增' : '补漏延伸', 'knowledge-badge agent') : null;
+      if (found) found.title = item.note;
       const range = el('span', undefined, 'knowledge-range');
       const bound = (value, label, apply) => {
         const input = el('input'); input.type = 'number'; input.min = 1; input.max = max; input.value = value;
@@ -96,7 +100,7 @@
       range.title = first ? `${first.label}：${first.preview}` : '';
       const note = el('input'); note.value = item.summary || ''; note.maxLength = 200; note.placeholder = '一句话概括（选填）';
       note.setAttribute('aria-label', `第 ${index + 1} 条概括`); note.oninput = () => { item.summary = note.value; };
-      const head = el('div', undefined, 'knowledge-item-head'); head.append(el('span', String(index + 1), 'knowledge-index'), name, known);
+      const head = el('div', undefined, 'knowledge-item-head'); head.append(el('span', String(index + 1), 'knowledge-index'), name, known, ...(found ? [found] : []));
       const tail = el('div', undefined, 'knowledge-item-tail');
       const merge = button('并入上一条', () => {
         const above = items[index - 1];
@@ -120,16 +124,38 @@
     $('knowledge-dialog-summary').textContent = `共 ${items.length} 条：新增 ${items.length - reused}，合并到已有 ${reused}`;
     $('knowledge-dialog-submit').disabled = !items.length;
   }
+  // What the 知识点补漏 Agent did with the pages no point covered, and its steps.
+  function drawAgent(agent, units) {
+    const box = $('knowledge-dialog-agent');
+    box.replaceChildren(); box.hidden = !agent;
+    if (!agent) return;
+    const count = kind => agent.actions.filter(a => a.kind === kind).length;
+    const where = ([a, b]) => rangeText(units, a, b);
+    let text;
+    if (agent.status === 'clean') text = '知识点补漏：所有正文页都已被知识点覆盖。';
+    else if (agent.status === 'skipped') text = `知识点补漏没有运行：${agent.note}有 ${agent.gaps.length} 处正文没有被知识点覆盖（${agent.gaps.slice(0, 6).map(where).join('、')}${agent.gaps.length > 6 ? ' 等' : ''}），请核对。`;
+    else {
+      text = `知识点补漏 Agent 查看了 ${agent.gaps.length} 处没有被知识点覆盖的正文：新增 ${count('add')} 条，延伸 ${count('extend')} 条，跳过 ${count('skip')} 处。`;
+      if (agent.left?.length) text += ` 还有 ${agent.left.length} 处没有处理（${agent.left.slice(0, 6).map(where).join('、')}），请核对。`;
+    }
+    box.append(el('p', text, 'helper'));
+    const skipped = agent.actions.filter(a => a.kind === 'skip');
+    if (skipped.length) box.append(el('p', '跳过：' + skipped.map(a => `${where(a.units)}（${a.reason}）`).join('；'), 'helper'));
+    const trace = window.agentTrace?.render(agent.record, {title: '知识点补漏 Agent 处理过程'});
+    if (trace) box.append(trace);
+  }
   async function review(uploadId) {
     $('knowledge-dialog-status').textContent = '';
     try {
       const d = await api('/api/knowledge/drafts/' + uploadId);
-      const items = d.draft.items.map(i => ({name: i.name, chapter: i.chapter || '', section: i.section || '', summary: i.summary || '', units: [...i.units]}));
+      const items = d.draft.items.map(i => ({name: i.name, chapter: i.chapter || '', section: i.section || '', summary: i.summary || '', units: [...i.units], source: i.source || '', note: i.note || ''}));
       review_ = {uploadId, version: d.draft.version, units: d.units, items, shelf: new Set(d.library.map(nameKey)), chapter: mainChapter(items)};
       $('knowledge-dialog-title').textContent = (d.draft.status === 'confirmed' ? '知识点识别结果 · ' : '确认知识点 · ') + (d.upload.title || '资料');
-      const method = d.draft.method === 'rules' ? '只按资料中的编号标题切分' : '按编号标题切分资料，再由模型细分';
+      const parts = (d.draft.segments || []).length;
+      const method = d.draft.method === 'rules' ? '只按资料中的编号标题切分' : parts > 1 ? `资料较长，分 ${parts} 部分由模型识别后合并` : '按编号标题切分资料，再由模型细分';
       $('knowledge-dialog-meta').textContent = `${method} · 资料共 ${d.units.length} ${d.units[0]?.label.endsWith('页') ? '页' : '段'} · ${d.draft.status === 'confirmed' ? '已确认，可修改后再次确认' : '确认后才会加入知识点库'}`;
       $('knowledge-dialog-notice').hidden = !d.draft.notice; $('knowledge-dialog-notice').textContent = d.draft.notice || '';
+      drawAgent(d.draft.agent, d.units);
       $('knowledge-dialog-chapter').value = review_.chapter;
       $('knowledge-dialog-submit').textContent = d.draft.status === 'confirmed' ? '再次确认' : '确认加入知识点库';
       drawItems();
@@ -241,7 +267,7 @@
     const waiting = library.drafts.filter(d => d.status !== 'confirmed');
     $('knowledge-drafts').replaceChildren(...waiting.map(d => {
       const row = el('div', undefined, 'knowledge-draft');
-      const text = pending(d) ? `「${d.title}」正在识别知识点…` : d.status === 'ready' ? `「${d.title}」识别出 ${d.count} 个知识点，待确认` : `「${d.title}」识别未完成：${d.error}`;
+      const text = pending(d) ? `「${d.title}」${pendingText(d)}` : d.status === 'ready' ? `「${d.title}」识别出 ${d.count} 个知识点，待确认` : `「${d.title}」识别未完成：${d.error}`;
       row.append(el('span', text));
       if (d.status === 'ready') row.append(button('审核并确认', () => review(d.upload_id), 'primary'));
       if (d.status === 'failed') row.append(button('重新识别', () => recognize(d.upload_id)));

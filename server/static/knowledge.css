@@ -8,6 +8,10 @@
 .knowledge-badge.done::before { background: var(--ok); }
 .knowledge-badge.failed { color: var(--danger, var(--bad)); }
 .knowledge-badge.failed::before { background: var(--danger, var(--bad)); }
+.knowledge-badge.agent { color: var(--accent); }
+.knowledge-badge.agent::before { background: var(--accent); }
+.knowledge-agent { display: grid; gap: 6px; margin-block: 4px 8px; }
+.knowledge-agent > p { margin: 0; }
 @keyframes knowledge-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .knowledge-badge.running::before { animation: none; } }
 
