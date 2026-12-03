@@ -267,7 +267,7 @@ async function duplicatesOpenAfterTheCheckAndSendEachDecision() {
   e.load('knowledge.js'); await flush();
   await e.context.courseKnowledge.review('u1');
   await e.$('knowledge-dialog-form').onsubmit({preventDefault() {}}); await flush();
-  assert.match(e.$('upload-status').textContent, /正在检查新知识点/);
+  assert.match(e.$('upload-status').textContent, /正在后台查重/);
   assert.equal(e.$('duplicates-dialog').open, false, 'nothing to show while the check runs');
   // The check finishes; the next look at the library opens the dialog by itself.
   state = {checking: false, pending: 2};
@@ -845,18 +845,18 @@ function agentTraceListsEveryStep() {
   const e = environment(); e.load('agent-trace.js');
   assert.equal(e.context.agentTrace.render(null), null);
   assert.equal(e.context.agentTrace.render({status: 'finished', trace: []}), null);
-  const box = e.context.agentTrace.render({status: 'limit', note: '达到 6 步上限', trace: [
+  const box = e.context.agentTrace.render({status: 'limit', note: '用完了 6 步', trace: [
     {step: 1, label: '重新识读', summary: '第 2 页下部：x = 3'},
     {step: 2, label: '提交评分', summary: '分数不能为负', error: 'refused'},
     {step: 2, label: '查参考答案', summary: '答案 x = 3'}]});
   assert.equal(box.tagName, 'DETAILS');
   const [summary, list, note] = box.children;
   assert.equal(summary.children[0].textContent, '处理过程（2 步）', 'steps are model calls, not tool calls');
-  assert.match(summary.children[1].textContent, /达到上限/);
+  assert.match(summary.children[1].textContent, /没做完/);
   assert.equal(list.children.length, 3);
   assert.equal(list.children[1].className, 'agent-trace-step has-error');
   assert.deepEqual(list.children[0].children.map(c => c.textContent), ['重新识读', '第 2 页下部：x = 3']);
-  assert.equal(note.textContent, '达到 6 步上限');
+  assert.equal(note.textContent, '用完了 6 步');
 }
 
 async function gradingShowsWhatTheAgentDid() {

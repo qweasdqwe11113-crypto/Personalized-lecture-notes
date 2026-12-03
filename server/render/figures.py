@@ -542,7 +542,7 @@ def build(source):
     try:
         spec = json.loads(source)
     except json.JSONDecodeError:
-        raise FigureError('图的描述不是有效 JSON。') from None
+        raise FigureError('图的描述格式不对。') from None
     if not isinstance(spec, dict) or spec.get('type') not in BUILDERS:
         raise FigureError('不支持的图类型；可用：' + '、'.join(BUILDERS) + '。')
     if 'title' in spec:

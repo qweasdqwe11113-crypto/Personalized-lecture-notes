@@ -216,7 +216,7 @@ class GradingAgentTests(Fixture):
         trace = row['agent']['questions'][0]['agent']['trace']
         self.assertEqual([t.get('error') for t in trace], ['refused', 'refused', None])
         self.assertIn('题目得分或参考答案无效', trace[0]['summary'])
-        self.assertIn('没拿满分', trace[1]['summary'])
+        self.assertIn('没拿满分', trace[1]['detail'])
         drafts = self.client.get(f"/api/grading/{row['id']}/evidence-drafts").json
         self.assertIn('（计算错误：把 3×4 算成 7）', drafts['groups'][0]['performance'])
 
@@ -313,9 +313,9 @@ class GradingAgentTests(Fixture):
         row = self.wait(self.submit())
         trace = row['agent']['triage']['agent']['trace']
         self.assertEqual([t.get('error') for t in trace], ['refused', 'refused', 'refused', None])
-        self.assertIn('程序已经挑出', trace[0]['summary'])
-        self.assertIn('没有第 9 题', trace[1]['summary'])
-        self.assertIn('为什么要复查', trace[2]['summary'])
+        self.assertIn('程序已经挑出', trace[0]['detail'])
+        self.assertIn('没有第 9 题', trace[1]['detail'])
+        self.assertIn('为什么要复查', trace[2]['detail'])
         self.assertEqual([s['number'] for s in row['agent']['selected']], ['2'])
         # More than EXTRA_PICKS is refused too.
         too_many = [{'number': str(n), 'reason': '看看'} for n in range(1, agent.EXTRA_PICKS + 2)]

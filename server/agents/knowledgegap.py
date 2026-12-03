@@ -21,8 +21,8 @@ from agents.loop import Limits, Tool, ToolError, run_agent
 from course.classes import name_key
 from paths import PROMPTS
 
-VERSION = 'knowledge-gap-agent-v2'
-PROMPT = 'agent-knowledge-gap-v2'
+VERSION = 'knowledge-gap-agent-v3'
+PROMPT = 'agent-knowledge-gap-v3'
 MIN_TEXT = 80          # characters a unit needs to count as content
 MAX_GAPS = 15          # runs given to the agent, the ones with the most text
 READ_UNITS = 6         # units one read returns
@@ -149,7 +149,8 @@ class Draft:
             other = self.owner(n, but)
             if other is not None:
                 raise ToolError(f'{self.where(n, n)}已属于知识点「{other["name"]}」（{self.where(*other["units"])}）；'
-                                '范围只能落在没有知识点的页上。')
+                                '范围只能落在没有知识点的页上。',
+                                shown=f'{self.where(n, n)}已经属于「{other["name"]}」，没有执行。')
 
     def touches_gap(self, first, last):
         if not any(run['units'][0] <= last and first <= run['units'][1] for run in self.runs):
@@ -181,7 +182,8 @@ class Draft:
         same = next((item for item in self.items if name_key(item['name']) == name_key(name)), None)
         if same is not None:
             raise ToolError(f'已有同名知识点「{same["name"]}」（{self.where(*same["units"])}）。同一个知识点请用 '
-                            'extend_point 延伸它的范围；隔着别的知识点时，用 skip_pages 说明这几页是它的再次出现。')
+                            'extend_point 延伸它的范围；隔着别的知识点时，用 skip_pages 说明这几页是它的再次出现。',
+                            shown=f'已经有「{same["name"]}」，没有重复新增。')
         self.touches_gap(first, last)
         self.free(first, last)
         before, after = self.neighbours(first, last)
@@ -232,7 +234,7 @@ class Draft:
 
     def skipped(self, arguments):
         entries = [entry for entry in arguments.get('pages') or [] if isinstance(entry, dict)]
-        return '跳过' + '；'.join(f'{self.where(entry.get("first", 0), entry.get("last", entry.get("first", 0)))}：'
+        return '；'.join(f'{self.where(entry.get("first", 0), entry.get("last", entry.get("first", 0)))}：'
                                 f'{entry.get("reason", "")}' for entry in entries)
 
     def finish(self, arguments):
@@ -240,8 +242,9 @@ class Draft:
         left = self.unsettled()
         if left and not self.warned:
             self.warned = True
-            raise ToolError('还有空缺没有处理：' + '、'.join(self.where(*run) for run in left[:8]) +
-                            '。请逐个处理；确实无法判断时，再次调用 finish 并在 note 里说明。')
+            pages = '、'.join(self.where(*run) for run in left[:8]) + ('等' if len(left) > 8 else '')
+            raise ToolError(f'还有空缺没有处理：{pages}。请逐个处理；确实无法判断时，再次调用 finish 并在 note 里说明。',
+                            shown=f'还有{pages}没有看，先不结束。')
         return {'note': note, 'left': left}
 
     def tools(self):
@@ -249,7 +252,7 @@ class Draft:
                 'last': {'type': 'integer', 'description': '结束单元编号 n（含）'}}
         where = lambda a: self.where(a.get('first', 0), a.get('last', a.get('first', 0)))
         return [
-            Tool('read_pages', '读取空缺页', f'读取资料第 first—last 个单元的正文（一次最多 {READ_UNITS} 个）。'
+            Tool('read_pages', '查看正文', f'读取资料第 first—last 个单元的正文（一次最多 {READ_UNITS} 个）。'
                  'point 是已经覆盖该单元的知识点名称，没有则为 null。',
                  {'type': 'object', 'properties': span, 'required': ['first', 'last']}, self.read,
                  summary=lambda a, r: f'读了{where(a)}'),
@@ -267,13 +270,13 @@ class Draft:
                  {'type': 'object', 'properties': {'name': {'type': 'string', 'description': '已有知识点的名称（逐字）'}, **span},
                   'required': ['name', 'first', 'last']}, self.extend,
                  summary=lambda a, r: f'「{a.get("name")}」延伸到{self.where(*r["extended"]["units"])}'),
-            Tool('skip_pages', '跳过空缺页', '这些页不讲新的知识点（标题页、导览、小结、习题列表、参考资料，或已有知识点在别处的再次出现）时，'
+            Tool('skip_pages', '跳过', '这些页不讲新的知识点（标题页、导览、小结、习题列表、参考资料，或已有知识点在别处的再次出现）时，'
                  '说明理由并跳过。一次可以跳过多处，每处一项。',
                  {'type': 'object', 'properties': {'pages': {'type': 'array', 'minItems': 1, 'items': {
                      'type': 'object', 'properties': {**span, 'reason': {'type': 'string', 'description': f'不超过 {REASON_LIMIT} 字的理由'}},
                      'required': ['first', 'last', 'reason']}}}, 'required': ['pages']}, self.skip,
                  summary=lambda a, r: self.skipped(a)),
-            Tool('finish', '完成补漏', '所有空缺都处理完后调用，结束补漏。',
+            Tool('finish', '结束补漏', '所有空缺都处理完后调用，结束补漏。',
                  {'type': 'object', 'properties': {'note': {'type': 'string', 'description': '可选：给教师的一句说明'}}},
                  self.finish, final=True, summary=lambda a, r: a.get('note') or '补漏完成'),
         ]

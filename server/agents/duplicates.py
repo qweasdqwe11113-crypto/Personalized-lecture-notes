@@ -135,7 +135,8 @@ class Review:
             if self.flags.get(other, (None,))[0] == point:
                 raise ToolError(f'「{self.all[point]["name"]}」和「{self.all[other]["name"]}」已经作为一组标过了。')
             if pair_key(self.all[point]['name'], self.all[other]['name']) in self.dismissed:
-                raise ToolError(f'教师已确认「{self.all[point]["name"]}」和「{self.all[other]["name"]}」不是重复，不要再标。')
+                raise ToolError(f'教师已确认「{self.all[point]["name"]}」和「{self.all[other]["name"]}」不是重复，不要再标。',
+                                shown=f'「{self.all[point]["name"]}」和「{self.all[other]["name"]}」你已确认不是重复，没有再标。')
             reason = entry.get('reason')
             if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > REASON_LIMIT:
                 raise ToolError(f'请为每一组写明理由（不超过 {REASON_LIMIT} 字）。')

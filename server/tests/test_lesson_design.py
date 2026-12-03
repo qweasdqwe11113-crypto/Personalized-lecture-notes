@@ -938,7 +938,7 @@ class DesignedPipeline(base.CourseJobTests):
         self.assertIn('题目 E2 没有放进任何环节', refused.json['problems'])
         empty = copy.deepcopy(edited)
         empty['items'][0]['stem'] = ''
-        self.assertIn('题目 E1缺少题干（stem）', self.client.post(f'/api/lesson-designs/{run["id"]}/check', json={'design': empty}).json['problems'])
+        self.assertIn('题目 E1缺少题干', self.client.post(f'/api/lesson-designs/{run["id"]}/check', json={'design': empty}).json['problems'])
         job, written = self.run_job(self.staged, {'design': edited}, f'/api/lesson-designs/{run["id"]}/expand')
         self.assertEqual(job['status'], 'succeeded', written['error_message'])
         self.assertEqual(written['context']['designed']['confirmed']['edited'], True)

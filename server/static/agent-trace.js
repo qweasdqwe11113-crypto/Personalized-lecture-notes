@@ -1,7 +1,7 @@
 /* The steps an agent took (server/agents/loop.py Outcome.record()), as a folded list beside its result.
    window.agentTrace.render(record, {open, title}) returns a <details> element, or null when there is no record. */
 (() => {
-  const STATUS = {finished: '已完成', limit: '达到上限，未做完的部分交给你核对', stalled: '重复同一步，已停止',
+  const STATUS = {finished: '已完成', limit: '没做完，剩下的交给你核对', stalled: '重复同一步，已停止',
                   no_tool: '模型没有调用工具，已停止', error: '模型调用失败，已按原流程处理'};
   const node = (tag, text, cls) => {
     const e = document.createElement(tag);

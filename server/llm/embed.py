@@ -92,7 +92,7 @@ class QwenEmbedder:
         except TimeoutError:
             raise EmbeddingError('timeout', '嵌入请求超时，请减少资料后重试。') from None
         except (json.JSONDecodeError, UnicodeDecodeError):
-            raise EmbeddingError('invalid_json', '嵌入服务没有返回有效 JSON。') from None
+            raise EmbeddingError('invalid_json', '嵌入服务返回的内容无法读取，请检查服务地址。') from None
         except OSError:
             raise EmbeddingError('connection_error', '嵌入连接中断，请稍后重试。') from None
         return self._vectors(result, len(texts))
@@ -134,7 +134,7 @@ class OllamaEmbedder:
         except urllib.error.HTTPError as exc:
             code = exc.code
             exc.close()
-            raise EmbeddingError('http_error', f'本地 embedding 服务返回 HTTP {code}。') from None
+            raise EmbeddingError('http_error', f'本地嵌入服务返回 HTTP {code}。') from None
         except urllib.error.URLError as exc:
             timeout_hit = isinstance(exc.reason, TimeoutError)
             raise EmbeddingError('timeout' if timeout_hit else 'unreachable',
@@ -143,16 +143,16 @@ class OllamaEmbedder:
         except TimeoutError:
             raise EmbeddingError('timeout', '本地 embedding 请求超时，请减少资料后重试。') from None
         except (json.JSONDecodeError, UnicodeDecodeError):
-            raise EmbeddingError('invalid_json', '本地 embedding 服务没有返回有效 JSON。') from None
+            raise EmbeddingError('invalid_json', '本地嵌入服务返回的内容无法读取。') from None
         except OSError:
             raise EmbeddingError('connection_error', '本地 embedding 连接中断。') from None
         vectors = result.get('embeddings')
         if not isinstance(vectors, list) or len(vectors) != len(texts):
-            raise EmbeddingError('invalid_protocol', '本地 embedding 服务返回的向量数量不匹配。')
+            raise EmbeddingError('invalid_protocol', '本地嵌入服务返回的向量数量不匹配。')
         try:
             return [[float(value) for value in vector] for vector in vectors]
         except (TypeError, ValueError):
-            raise EmbeddingError('invalid_protocol', '本地 embedding 服务返回的向量格式不正确。') from None
+            raise EmbeddingError('invalid_protocol', '本地嵌入服务返回的向量格式不正确。') from None
 
 
 class HashingEmbedder:

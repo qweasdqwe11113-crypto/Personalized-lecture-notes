@@ -456,6 +456,39 @@ def validate(raw, context):
     return design, unique(reader.hard), unique(reader.soft + reader.notes)
 
 
+# The problems above are written for the model and name its fields; the teacher reads the same problems on the
+# design page, so there the field names become what the page calls them. Quoted text 「…」 is the design's own.
+TEACHER_WORDS = {**FIELDS,
+                 'focus': '重点与难点', 'learner': '学情', 'plan_links': '学情落实',
+                 'personalization_plan': '讲解安排', 'knowledge_id': '知识点', 'segment': '环节', 'checked_by': '检验题',
+                 'figures': '插图', 'spec': '绘图描述', 'kind': '环节类型', 'role': '题目类型', 'id': '编号',
+                 'board_plan': '板书', 'true': '是'}
+_FIELD = re.compile(r'(?<![A-Za-z_])[a-z]+(?:_[a-z]+)*(?![A-Za-z_])')
+_PHRASES = (('缺少 focus（重点、难点、本课不展开的内容）', '缺少重点、难点和本课不展开的内容'),
+            ('（checked_by 为空或编号不存在）', '（没有写检验题，或写的题号不存在）'), ('（focus 为 true）', ''),
+            ('没有提供学生信息时 learner 应为空', '没有提供学生信息，学情一栏应留空'),
+            ('没有在 plan_links 中落到具体环节；personalization_plan 有几条，plan_links 就要有几项', '没有落到具体环节'),
+            ('；只能使用输入中提供的编号', ''), ('不要写一级或二级标题，只写这个环节的正文', '正文里写了不该有的大标题'),
+            ('环节正文为空', '模型没有写出这个环节的正文'))
+_SQUEEZE = re.compile(r'(?<=[\u4e00-\u9fff」）；，、])[ \t]+(?=[\u4e00-\u9fff「（；，、])')
+
+
+def for_teacher(problem):
+    """One design problem in the page's words: 「重点（key_points）」 → 「重点」, plan_links → 学情落实."""
+    if problem.startswith(('输出不是', '局部修正不是')):
+        return '模型返回的课堂设计格式不对'
+    for old, new in _PHRASES:
+        problem = problem.replace(old, new)
+    problem = re.sub(r'的 (kind|role) 应为 .*之一', '的类型无效', problem)
+    problem = re.sub(r'：JSON 字符串中的每个反斜杠要写成两个', '，请重写这个公式', problem)
+    parts = re.split(r'(「[^」]*」)', problem)
+    for i in range(0, len(parts), 2):
+        text = re.sub(r'（[a-z]+(?:_[a-z]+)*）', '', parts[i])
+        text = _FIELD.sub(lambda m: TEACHER_WORDS.get(m.group(), m.group()), text)
+        parts[i] = _SQUEEZE.sub('', text) if re.search(r'[\u4e00-\u9fff]', text) else text
+    return ''.join(parts)
+
+
 def worth_retry(soft):
     """The reminders that justify asking the model again; the rest are only shown to the teacher."""
     return [problem for problem in soft if not any(mark in problem for mark in (ARITHMETIC, TRIMMED, UNCHECKED))]

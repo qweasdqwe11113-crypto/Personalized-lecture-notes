@@ -286,7 +286,7 @@ def register_grading(app, root, call_model, generation_lock, quiz_reference=None
             ready, reason = hooks.ready()
         except Exception:
             app.logger.exception('Grading agent readiness failed: %s', identity)
-            ready, reason = False, '暂时无法确认阅卷 Agent 能否运行，本次按原流程处理。'
+            ready, reason = False, '暂时无法确认阅卷 Agent 能否运行，这次没有用 Agent。'
         if not ready:
             return result, agent.not_run(reason), None
         with closing(connect()) as conn:

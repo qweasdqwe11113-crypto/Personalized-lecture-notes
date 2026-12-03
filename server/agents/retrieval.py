@@ -239,7 +239,7 @@ def tools_for(library, states, queries, scrub=None):
                     'evidence': {'type': 'string', 'description': '针对哪条证据，一句话'},
                     'reason': {'type': 'string', 'description': f'为什么有用，{REASON_LIMIT} 字以内；会写进资料用途，例如：该生把条件概率的方向弄反，这是条件概率的例题（全班时写「班上有学生……」）'}},
                 'required': ['key', 'evidence', 'reason']}}}, 'required': ['passages']},
-             propose, final=True, summary=lambda a, r: '；'.join(f"{p['key']}：{p['reason']}" for p in r)),
+             propose, final=True, summary=lambda a, r: '；'.join(f"「{library.by_key[p['key']]['title']}」：{p['reason']}" for p in r)),
         Tool('give_up', '没有合适的', '找不到合适的补充时说明原因并结束。', {
             'type': 'object', 'properties': {'reason': {'type': 'string'}}, 'required': ['reason']},
              give_up, final=True, summary=lambda a, r: r['reason']),

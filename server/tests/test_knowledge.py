@@ -196,7 +196,7 @@ class RuleTests(ProfileDatabaseFixture):
         done = skip.run({'pages': [{'first': 1, 'last': 1, 'reason': '标题页'}, {'first': 10, 'last': 12, 'reason': '小结'}]})
         self.assertEqual((done['skipped'], draft.unsettled()), ([[1, 1], [10, 12]], [[5, 5]]))
         self.assertEqual([(a['units'], a['reason']) for a in draft.actions], [([1, 1], '标题页'), ([10, 12], '小结')])
-        self.assertEqual(skip.summary(bad, None), '跳过第 1 页：标题页；第 3 页：不是空缺')
+        self.assertEqual(skip.summary(bad, None), '第 1 页：标题页；第 3 页：不是空缺')
 
 
 class RecognitionFixture(ProfileDatabaseFixture):

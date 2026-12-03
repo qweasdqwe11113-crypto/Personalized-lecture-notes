@@ -248,7 +248,7 @@ def parse_points(content, count, first_unit=1, allow_empty=False):
         except ValueError:
             data = None
     if not isinstance(data, dict):
-        raise ModelError('invalid_knowledge', '模型返回的知识点不是有效 JSON。')
+        raise ModelError('invalid_knowledge', '模型返回的知识点格式不对，请重新识别。')
     chapter = str(data.get('chapter') or '').strip()[:100]
     items, seen = [], {}
     for point in data.get('points') or []:

@@ -227,7 +227,7 @@ def tools_for(question, paper, validate, reads):
                 result = paper.read({'raw': raw, 'normalized_sha256': sha256(raw).hexdigest()},
                                     prompt=reread_prompt(page, region, number, question['stem']), max_tokens=2000)
             except ValueError as exc:   # VisionError: the image service is down or the read was cut short
-                raise ToolError(f'重新识读失败：{exc}') from None
+                raise ToolError(f'重新识读失败：{exc}', shown=f'重新识读失败：{exc}') from None
             reads.append(dict(page=page, region=region, box=box, request_sha256=result.get('request_sha256')))
             cache[key] = dict(page=page, region=REGION_NAMES[region], text=result['content'])
         return cache[key]
@@ -264,7 +264,7 @@ def tools_for(question, paper, validate, reads):
         try:
             validate(json.dumps({'questions': [graded]}, ensure_ascii=False))
         except ValueError as exc:
-            raise ToolError(str(exc)) from None
+            raise ToolError(str(exc), shown=str(exc)) from None
         detail = args.get('cause_detail')
         graded['cause'] = None if cause == NO_CAUSE else cause
         graded['cause_detail'] = _brief(detail, 200) if isinstance(detail, str) and graded['cause'] else ''
@@ -281,7 +281,7 @@ def tools_for(question, paper, validate, reads):
         try:
             validate(json.dumps({'questions': [handed]}, ensure_ascii=False))
         except ValueError as exc:
-            raise ToolError(str(exc)) from None
+            raise ToolError(str(exc), shown=str(exc)) from None
         return handed
 
     def graded_line(args, result):
