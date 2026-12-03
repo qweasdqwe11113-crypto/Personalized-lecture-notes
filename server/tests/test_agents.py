@@ -239,7 +239,7 @@ class AgentSettingsTests(unittest.TestCase):
 
     def test_all_on_by_default_and_the_tool_question_is_asked_once(self):
         state = self.client.get('/api/agents').json
-        self.assertEqual([a['enabled'] for a in state['agents']], [True, True, True, True])
+        self.assertEqual([a['enabled'] for a in state['agents']], [True, True, True, True, True])
         self.assertEqual(state['tools']['status'], 'unknown')
         self.assertEqual(self.settings.ready('grading'), (True, ''))
         self.assertEqual(self.settings.ready('quiz'), (True, ''))

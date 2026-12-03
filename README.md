@@ -21,7 +21,7 @@ How it behaves:
 
 - Every model request is saved with its SHA-256 before it is sent, and history does not change when materials or profiles change later.
 - The model never edits a student profile; a teacher confirms every change.
-- The four agents (grading re-check, learner-based retrieval, answer check, knowledge-point gap check) never write a profile or the knowledge library: what they produce is a draft the teacher confirms. Each can be switched off, and without tool calls the steps run as before.
+- The five agents (grading re-check, learner-based retrieval, answer check, knowledge-point gap check, knowledge-point duplicate check) never write a profile or the knowledge library: what they produce is a draft the teacher confirms. Each can be switched off, and without tool calls the steps run as before.
 - Images are read by a separate vision model; the language model receives only the text.
 
 ## Install the desktop app

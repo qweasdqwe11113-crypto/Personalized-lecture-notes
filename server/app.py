@@ -35,6 +35,7 @@ from workspace import read_setting, register_workspace, write_setting
 from agents import retrieval as learner_agent
 from agents import quizcheck
 from agents import knowledgegap
+from agents import duplicates as duplicate_agent
 from agents.settings import SETTING as AGENT_SETTING, AgentSettings, register_agent_settings
 from course.classes import class_context_states, class_members, evidence_samples, library_ids, register_classes, student_class
 from lecture.comparisons import comparison_options, compare_lectures
@@ -49,6 +50,7 @@ from render.packages import register_packages
 from course.roster_import import register_roster_import
 from quiz.quizzes import QuizQueue, grading_reference, register_quizzes
 from course.knowledge import KnowledgeQueue, register_knowledge
+from course.duplicates import DuplicateChecks, register_duplicates
 from quiz.grading import register_grading
 from agents.grading import Hooks as GradingHooks
 from lecture.evaluation import register_evaluation
@@ -628,13 +630,22 @@ def check_knowledge_gaps(units, items, toc, title):
                               gate=GENERATION_LOCK, model=MODEL, ready=lambda: AGENTS.ready('knowledge'))
 
 
+def check_duplicates(new, others, dismissed, read, course):
+    """The 知识点查重 Agent's look for new library points that repeat another under a different name."""
+    return duplicate_agent.check(new, others, dismissed, read, course,
+                                 call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
+                                 gate=GENERATION_LOCK, model=MODEL, ready=lambda: AGENTS.ready('duplicates'))
+
+
 KNOWLEDGE = KnowledgeQueue(lambda: db(), DATA, lambda prepared, attempted: call_qwen(prepared, attempted),
                            GENERATION_LOCK, lambda: MODEL, gap_check=check_knowledge_gaps)
-register_knowledge(app, lambda: db(), DATA, lambda: KNOWLEDGE, topic_catalog)
+DUPLICATES = DuplicateChecks(lambda: db(), check_duplicates)
+register_knowledge(app, lambda: db(), DATA, lambda: KNOWLEDGE, topic_catalog, checks=lambda: DUPLICATES)
+register_duplicates(app, lambda: db(), lambda: DUPLICATES)
 # The fixed experiment compares the built-in probability lesson, which the release does not carry.
 recover_evaluation = (lambda: None) if release() else register_evaluation(
     app, lambda: db(), lambda: TASKS, get_context, lambda: MODEL,
-    lambda: not GENERATION_LOCK.locked() and QUIZZES.wait_idle(0) and KNOWLEDGE.wait_idle(0)
+    lambda: not GENERATION_LOCK.locked() and QUIZZES.wait_idle(0) and KNOWLEDGE.wait_idle(0) and DUPLICATES.wait_idle(0)
     and not app.extensions['grading_busy']())
 
 
@@ -1146,6 +1157,7 @@ if __name__ == '__main__':
     TASKS.recover()
     QUIZZES.recover()
     KNOWLEDGE.recover()
+    DUPLICATES.recover()
     recover_evaluation()
     # Waitress rather than Flask's development server, still one process: the job queues live in it. A live
     # preview (/api/jobs/<id>/stream) holds one of the threads while it is open, and its events still go out

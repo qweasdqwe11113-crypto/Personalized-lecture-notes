@@ -55,7 +55,9 @@ dialog {
   padding: 0;
   overflow: hidden;
 }
-dialog[open] { display: flex; flex-direction: column; }
+/* Column even while closing: the fade-out keeps display: flex, and a row layout would flash for its length. */
+dialog { flex-direction: column; }
+dialog[open] { display: flex; }
 dialog .editor-top {
   position: static;
   flex: 0 0 auto;

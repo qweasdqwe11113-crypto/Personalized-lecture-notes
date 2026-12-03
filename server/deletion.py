@@ -1,4 +1,5 @@
-"""Deleting what a teacher no longer wants kept: an upload, a student, a lecture, a grading record.
+"""Deleting what a teacher no longer wants kept: an upload, a student, a lecture, a grading record, a
+knowledge point nothing uses yet.
 
 Each kind has a preview (GET …/delete-preview) that counts what would go, and a delete (POST …/delete)
 that removes it in one PostgreSQL transaction, in foreign-key order, so schema.sql needs no cascades.
@@ -10,6 +11,9 @@ from pathlib import Path
 import sqlite3
 
 from flask import jsonify, request
+from psycopg.types.json import Jsonb
+
+from course.knowledge import renumber
 
 
 class DeletionError(ValueError):
@@ -98,6 +102,60 @@ def purge_upload_file(root, upload_id):
                 store.execute('DELETE FROM upload_notices WHERE upload_id=?', (upload_id,))
             store.execute('DELETE FROM uploads WHERE id=?', (upload_id,))
         store.execute('VACUUM')   # the bytes leave the file, not only the index
+
+
+# --- knowledge points ------------------------------------------------------------------------------
+
+USES = (('lessons', '份备课'), ('lectures', '份讲义'), ('quizzes', '份题组'), ('students', '名学生的诊断记录'),
+        ('copies', '份备课副本'))
+
+
+def knowledge_preview(conn, kid):
+    """A point goes only while nothing uses it: no lesson, lecture or quiz chose it, no student has a record
+    or evidence on it, no lesson copy stands for it. Used points are archived instead, so no history is lost."""
+    point = conn.execute('SELECT id,name,course_id FROM knowledge_points WHERE id=%s', (kid,)).fetchone()
+    if point is None:
+        raise DeletionError('知识点不存在，请刷新后重试。', 404)
+    chosen = Jsonb([kid])
+    uses = conn.execute('''SELECT
+        (SELECT count(*) FROM course_tasks WHERE payload->'knowledge_ids' @> %(chosen)s) AS lessons,
+        (SELECT count(*) FROM lectures WHERE context->'topic'->'knowledge_ids' @> %(chosen)s) AS lectures,
+        (SELECT count(*) FROM quiz_jobs WHERE options->'knowledge_ids' @> %(chosen)s
+            OR context->'topic'->'knowledge_ids' @> %(chosen)s) AS quizzes,
+        (SELECT count(*) FROM (SELECT student_id FROM student_knowledge WHERE knowledge_id=%(kid)s
+            UNION SELECT student_id FROM learning_evidence WHERE knowledge_id=%(kid)s) s) AS students,
+        (SELECT count(*) FROM knowledge_aliases WHERE knowledge_id=%(kid)s OR canonical_id=%(kid)s) AS copies''',
+                        dict(chosen=chosen, kid=kid)).fetchone()
+    used = '、'.join(f'{uses[key]} {label}' for key, label in USES if uses[key])
+    materials = conn.execute('SELECT count(*) AS n FROM materials WHERE knowledge_id=%s', (kid,)).fetchone()['n']
+    return dict(kind='knowledge', id=kid, name=point['name'], course_id=point['course_id'], materials=materials,
+                uses=dict(uses), deletable=not used,
+                reason=f'「{point["name"]}」已被 {used}用到，不能删除；不再需要可以归档。' if used else '')
+
+
+def delete_knowledge(conn, kid):
+    """The point, its own course materials (with their search chunks and images) and any pending duplicate
+    pairs about it. A confirmed recognition draft forgets the item too, so confirming it again does not
+    make the point anew; the uploaded file itself stays."""
+    conn.execute('LOCK TABLE knowledge_points IN EXCLUSIVE MODE')
+    preview = knowledge_preview(conn, kid)
+    if not preview['deletable']:
+        raise DeletionError(preview['reason'], 409)
+    materials = [row['id'] for row in conn.execute('SELECT id FROM materials WHERE knowledge_id=%s', (kid,)).fetchall()]
+    assets = [row['id'] for row in conn.execute('SELECT id FROM material_assets WHERE material_id=ANY(%s)', (materials,)).fetchall()]
+    conn.execute('DELETE FROM generation_run_assets WHERE asset_id=ANY(%s)', (assets,))
+    conn.execute('DELETE FROM material_assets WHERE id=ANY(%s)', (assets,))
+    conn.execute('DELETE FROM material_chunks WHERE material_id=ANY(%s) OR knowledge_id=%s', (materials, kid))
+    conn.execute('DELETE FROM materials WHERE id=ANY(%s)', (materials,))
+    for row in conn.execute("SELECT upload_id,items FROM knowledge_drafts WHERE status='confirmed' AND items @> %s",
+                            (Jsonb([{'knowledge_id': kid}]),)).fetchall():
+        conn.execute('UPDATE knowledge_drafts SET items=%s WHERE upload_id=%s',
+                     (Jsonb([item for item in row['items'] if item.get('knowledge_id') != kid]), row['upload_id']))
+    conn.execute("DELETE FROM knowledge_duplicates WHERE status='pending' AND (point_id=%s OR other_id=%s)", (kid, kid))
+    conn.execute('DELETE FROM knowledge_points WHERE id=%s', (kid,))
+    if preview['course_id'] is not None:
+        renumber(conn, preview['course_id'])
+    return preview
 
 
 # --- lectures and students -------------------------------------------------------------------------
@@ -285,6 +343,16 @@ def register_deletion(app, db, root):
             deleted = delete_student(conn, student_id, data.get('confirm_name'))
         forget_grading_student(root, student_id)
         return jsonify(deleted=deleted)
+
+    @app.get('/api/knowledge/<int:kid>/delete-preview')
+    def deletion_knowledge_preview(kid):
+        with db() as conn:
+            return jsonify(knowledge_preview(conn, kid))
+
+    @app.post('/api/knowledge/<int:kid>/delete')
+    def deletion_knowledge(kid):
+        with db() as conn:
+            return jsonify(deleted=delete_knowledge(conn, kid))
 
     @app.get('/api/lectures/<int:lecture_id>/delete-preview')
     def deletion_lecture_preview(lecture_id):

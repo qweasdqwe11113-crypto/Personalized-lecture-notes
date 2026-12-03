@@ -240,6 +240,55 @@ async function knowledgeReviewMergesAndConfirms() {
   assert.match(e.$('upload-status').textContent, /新增 1 个，合并到已有 1 个/);
 }
 
+async function duplicatesOpenAfterTheCheckAndSendEachDecision() {
+  const posts = []; let state = {checking: false, pending: 0};
+  const draft = {draft: {status: 'ready', method: 'rules+model', notice: '', version: 'v1', items: [
+      {name: '因特网检验和', chapter: '第六章', section: '6.2', summary: '', units: [1, 1]},
+      {name: 'Traceroute原理', chapter: '第六章', section: '6.3', summary: '', units: [2, 2]}]},
+    units: [1, 2].map(n => ({n, label: `第 ${n} 页`, preview: '页' + n})), library: [], upload: {title: '第六章'}};
+  const point = (id, name) => ({id, name, chapter: '第三章', summary: '', sources: [{source_title: '第三章', section: '第 5 页'}]});
+  const pairs = {checking: false, pending: 2, failed: null, check: {agent: {status: 'finished', note: '找到两组', record: null}}, pairs: [
+    {id: 11, check_id: 5, reason: '都讲检验和', suggested: true, other_new: false, point: point(31, '因特网检验和'), other: point(4, '校验和')},
+    {id: 12, check_id: 5, reason: '名称相近', suggested: false, other_new: false, point: point(32, 'Traceroute原理'), other: point(6, 'Traceroute工具')}]};
+  const e = environment((url, options) => {
+    if (url === '/api/courses/2/knowledge') return Promise.resolve({points: [], drafts: [], duplicates: state});
+    if (url === '/api/knowledge/drafts/u1') return Promise.resolve(draft);
+    if (url === '/api/knowledge/drafts/u1/confirm') { state = {checking: true, pending: 0}; return Promise.resolve({created: 2, reused: 0, check: 5}); }
+    if (url === '/api/courses/2/knowledge/duplicates' && !options) return Promise.resolve(pairs);
+    if (url === '/api/courses/2/knowledge/duplicates') { posts.push(JSON.parse(options.body)); state = {checking: false, pending: 0}; return Promise.resolve({merged: 1, dismissed: 1, skipped: 0}); }
+    return new Promise(() => {});
+  });
+  const toasts = [];
+  e.context.ui = {toast: message => toasts.push(message)};
+  e.context.document.querySelector = () => null;
+  e.context.location = {hash: '#materials/resources'};
+  e.context.workspaceScope = {courseId: () => 2, course: () => ({id: 2}), ready: Promise.resolve()};
+  e.context.sourceHref = url => url;
+  e.load('knowledge.js'); await flush();
+  await e.context.courseKnowledge.review('u1');
+  await e.$('knowledge-dialog-form').onsubmit({preventDefault() {}}); await flush();
+  assert.match(e.$('upload-status').textContent, /正在检查新知识点/);
+  assert.equal(e.$('duplicates-dialog').open, false, 'nothing to show while the check runs');
+  // The check finishes; the next look at the library opens the dialog by itself.
+  state = {checking: false, pending: 2};
+  await e.context.courseKnowledge.refresh(); await flush();
+  assert.equal(e.$('duplicates-dialog').open, true);
+  assert.deepEqual(toasts.slice(-1), ['发现 2 组疑似重复的知识点']);
+  const rows = e.$('duplicates-pairs').children;
+  assert.equal(rows.length, 2);
+  const [first, second] = rows.map(row => ({tick: row.children[0], radios: row.children[1].children[2].children.slice(1).map(l => l.children[0])}));
+  assert.equal(first.tick.checked, true, 'what the agent flagged comes ticked');
+  assert.equal(second.tick.checked, false, 'a guess by name comes unticked');
+  assert.equal(second.radios[0].disabled, true);
+  assert.equal(e.$('duplicates-summary').textContent, '合并 1 组，其余 1 组记为不是重复');
+  assert.match(e.$('duplicates-meta').textContent, /标出 1 组.*另有 1 组只是名称相近/);
+  first.radios[1].checked = true; first.radios[1].onchange();          // keep the new point's name
+  await e.$('duplicates-submit').click(); await flush();
+  assert.deepEqual(posts, [{decisions: [{id: 11, action: 'merge', keep: 'point'}, {id: 12, action: 'dismiss', keep: 'other'}]}]);
+  assert.equal(e.$('duplicates-dialog').open, false);
+  assert.match(e.$('upload-status').textContent, /合并了 1 组，1 组记为不是重复/);
+}
+
 async function studentEditKeepsItsBaseRevision() {
   let revision = 3; const posts = [];
   const record = () => ({student: {id: 7, name: '王一', subtitle: '七年级', profile: '计算稳', profile_revision: revision},
@@ -882,7 +931,7 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
-const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

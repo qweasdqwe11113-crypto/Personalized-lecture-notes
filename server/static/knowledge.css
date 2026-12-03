@@ -49,7 +49,6 @@
 
 /* Review dialog. */
 dialog.lesson-settings-dialog.knowledge-dialog { width: min(920px, calc(100vw - 32px)); inline-size: min(920px, calc(100vw - 32px)); }
-.knowledge-dialog[open] { display: flex; flex-direction: column; }
 .knowledge-dialog .dialog-body { flex: 1 1 auto; }
 .knowledge-items { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
 .knowledge-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
@@ -102,3 +101,26 @@ dialog.lesson-settings-dialog.knowledge-dialog { width: min(920px, calc(100vw - 
 #course-knowledge-groups .knowledge-pick { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 0 5px 4px; font-weight: 400; line-height: 1.5; }
 #course-knowledge-groups .knowledge-pick:hover span { color: var(--accent); }
 #course-knowledge-groups .knowledge-pick input:disabled + span { color: var(--gray-400); }
+
+/* Suspected duplicates: two points side by side, the reason, and which name the merged point keeps. */
+dialog.lesson-settings-dialog.duplicates-dialog { width: min(880px, calc(100vw - 32px)); inline-size: min(880px, calc(100vw - 32px)); }
+.duplicates-dialog .dialog-body { flex: 1 1 auto; overflow: auto; }
+.duplicates-dialog .lesson-dialog-footer { justify-content: flex-end; gap: 8px; }
+.duplicates-dialog .lesson-dialog-footer > span { margin-inline-end: auto; }
+.duplicates-dialog .lesson-dialog-footer .secondary { margin: 0; }
+.duplicate-pairs { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 8px; }
+.duplicate-pair { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-2); background: var(--gray-25); }
+.duplicate-pair > input { inline-size: 16px; block-size: 16px; margin: 3px 0 0; }
+.duplicate-pair.is-off .duplicate-points, .duplicate-pair.is-off .duplicate-reason { opacity: .55; }
+.duplicate-points { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.duplicate-sign { color: var(--muted); font-size: var(--fs-16); padding-block-start: 1px; }
+.duplicate-point-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.duplicate-point strong { font-size: var(--fs-14); font-weight: 600; }
+.duplicate-point p { margin: 2px 0 0; }
+.duplicate-reason { margin: 8px 0 0; font-size: var(--fs-13); color: var(--fg-2); }
+.duplicate-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-block-start: 6px; font-size: var(--fs-13); color: var(--muted); }
+#duplicates-pairs .duplicate-keep label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-13); font-weight: 400; color: var(--fg); cursor: pointer; }
+#duplicates-pairs .duplicate-keep input { inline-size: 14px; block-size: 14px; margin: 0; }
+#duplicates-pairs .duplicate-keep input:disabled + span { color: var(--gray-400); }
+@media (max-width: 760px) { .duplicate-points { grid-template-columns: 1fr; } .duplicate-sign { display: none; } }

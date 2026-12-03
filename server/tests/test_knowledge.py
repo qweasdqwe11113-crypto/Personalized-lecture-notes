@@ -5,9 +5,10 @@ from threading import Lock
 from unittest.mock import patch
 
 from test_profiles import ProfileDatabaseFixture, module
-from agents import knowledgegap
+from agents import duplicates, knowledgegap
 from course.classes import ensure_course_structure, library_ids
 from course import knowledge
+from course.duplicates import DuplicateChecks
 from course.knowledge import (KnowledgeError, KnowledgeQueue, PROMPT_CHARS, blocks, confirmed_items, merge_points,
                               parse_points, plan_segments, strip_furniture, structure)
 from llm.qwen import ModelResult
@@ -149,6 +150,54 @@ class RuleTests(ProfileDatabaseFixture):
         clean = knowledgegap.check(units[:3], items[:1], [], '讲义', call_model=None, gate=Lock(), model='m', ready=None)[1]
         self.assertEqual(clean['status'], 'clean')
 
+    def test_the_agent_is_given_page_text_and_told_which_pages_repeat(self):
+        roadmap = 'Transport layer: roadmap\nTransport-layer services\nMultiplexing and demultiplexing\nConnectionless transport: UDP\n'
+        topic = lambda n: chr(0x4E00 + 7 * n)   # each page its own topic, with no digits to blur them
+        units = [(f'第 {n} 页', f'主题{topic(n)}\n{topic(n)}的定义\n' + f'{topic(n)}的讲解' * 30) for n in range(1, 31)]
+        for n in (2, 12, 22):
+            units[n - 1] = (f'第 {n} 页', roadmap + f'Transport Layer: 3-{n}')   # the same slide, its own footer
+        units[17] = ('第 18 页', units[5][1])                                     # slide 6 shown again
+        units[26] = ('第 27 页', '长页\n' + '很长的正文' * 200)
+        items = [dict(name='a', units=[1, 1]), dict(name='b', units=[3, 10]), dict(name='c', units=[13, 17]),
+                 dict(name='d', units=[19, 21]), dict(name='e', units=[23, 26]), dict(name='f', units=[29, 30])]
+        # Roadmap pages 2, 12 and 22 are only "roadmap" in their title, which the program leaves out of any run.
+        runs = knowledgegap.gaps(units, items)
+        self.assertEqual([r['units'] for r in runs], [[11, 11], [18, 18], [27, 28]])
+        for n in (2, 12, 22):
+            units[n - 1] = (f'第 {n} 页', roadmap.replace('roadmap', 'overview') + f'Transport Layer: 3-{n}')
+        runs = knowledgegap.gaps(units, items)
+        self.assertEqual([r['units'] for r in runs], [[2, 2], [11, 12], [18, 18], [22, 22], [27, 28]])
+        self.assertEqual(knowledgegap.repeats(units, [2, 11, 12, 18, 22, 27, 28]), {12: 2, 18: 6, 22: 2})
+        draft = knowledgegap.Draft(units, items, runs)
+        given = {page['n']: page for gap in knowledgegap.gap_input(units, draft, runs) for page in gap['pages']}
+        self.assertTrue(given[2]['text'].startswith('Transport layer: overview'))
+        self.assertEqual((given[12]['same_as'], given[12]['same_as_point'], 'text' in given[12]), (2, None, False))
+        self.assertEqual((given[18]['same_as'], given[18]['same_as_point']), (6, 'b'))
+        self.assertTrue(given[27]['text'].endswith('…（后文略）'))
+        self.assertEqual(len(given[27]['text']), knowledgegap.PAGE_CHARS + len('…（后文略）'))
+        with patch.object(knowledgegap, 'INPUT_CHARS', 200):   # text stops once the budget is spent
+            given = {page['n']: page for gap in knowledgegap.gap_input(units, draft, runs) for page in gap['pages']}
+        self.assertEqual(['text' in given[n] for n in (2, 11, 27, 28)], [True, True, False, False])
+        self.assertEqual((knowledgegap.limits(3).steps, knowledgegap.limits(15).steps), (16, 23))
+
+    def test_several_gaps_are_skipped_in_one_call_or_none_are(self):
+        units = [(f'第 {n} 页', '正文' * 50) for n in range(1, 13)]
+        items = [dict(name='a', units=[2, 4]), dict(name='b', units=[6, 9])]
+        runs = knowledgegap.gaps(units, items)
+        self.assertEqual([r['units'] for r in runs], [[1, 1], [5, 5], [10, 12]])
+        draft = knowledgegap.Draft(units, items, runs)
+        skip = next(tool for tool in draft.tools() if tool.name == 'skip_pages')
+        bad = {'pages': [{'first': 1, 'last': 1, 'reason': '标题页'}, {'first': 3, 'last': 3, 'reason': '不是空缺'}]}
+        with self.assertRaises(knowledgegap.ToolError):
+            skip.run(bad)
+        self.assertEqual(draft.unsettled(), [[1, 1], [5, 5], [10, 12]])
+        with self.assertRaises(knowledgegap.ToolError):
+            skip.run({'first': 1, 'last': 1, 'reason': '旧的写法'})
+        done = skip.run({'pages': [{'first': 1, 'last': 1, 'reason': '标题页'}, {'first': 10, 'last': 12, 'reason': '小结'}]})
+        self.assertEqual((done['skipped'], draft.unsettled()), ([[1, 1], [10, 12]], [[5, 5]]))
+        self.assertEqual([(a['units'], a['reason']) for a in draft.actions], [([1, 1], '标题页'), ([10, 12], '小结')])
+        self.assertEqual(skip.summary(bad, None), '跳过第 1 页：标题页；第 3 页：不是空缺')
+
 
 class RecognitionFixture(ProfileDatabaseFixture):
     def setUp(self):
@@ -166,9 +215,18 @@ class RecognitionFixture(ProfileDatabaseFixture):
         self.queue_patch.start()
         self.offline = patch.object(module, 'call_qwen', side_effect=module.ModelError('test', '隔离测试，不调用模型。'))
         self.offline.start()
+        # Each confirmation that creates points queues a duplicate check; the 查重 Agent is off unless a test scripts it.
+        self.duplicate_ready, self.duplicate_replies, self.duplicate_calls = (False, '测试中不运行知识点查重 Agent。'), [], []
+        self.checks = DuplicateChecks(lambda: module.db(), lambda new, others, dismissed, read, course: duplicates.check(
+            new, others, dismissed, read, course, call_model=self.duplicate_model, gate=Lock(), model='fixture-model',
+            ready=lambda: self.duplicate_ready))
+        self.checks_patch = patch.object(module, 'DUPLICATES', self.checks)
+        self.checks_patch.start()
 
     def tearDown(self):
         self.queue.wait_idle(5)
+        self.checks.wait_idle(5)
+        self.checks_patch.stop()
         self.queue_patch.stop()
         self.reader.stop()
         self.offline.stop()
@@ -179,6 +237,15 @@ class RecognitionFixture(ProfileDatabaseFixture):
         if self.reply is None:
             raise module.ModelError('offline', '模型服务不可用')
         return module.ModelResult(json.dumps(self.reply, ensure_ascii=False))
+
+    def duplicate_model(self, prepared, on_attempt):
+        on_attempt()
+        body = json.loads(prepared.body)
+        self.duplicate_calls.append(body)
+        reply = self.duplicate_replies.pop(0)
+        if callable(reply):    # built from what the agent was given: point ids are known only then
+            reply = reply(json.loads(self.duplicate_calls[0]['messages'][1]['content']))
+        return ModelResult('', {'total_tokens': 100}, tool_calls=reply)
 
     def json(self, method, url, body=None, status=200):
         response = getattr(self.client, method)(url, json=body)
@@ -356,7 +423,8 @@ class SegmentedRecognitionTests(RecognitionFixture):
              call('add_point', {'name': '重叠', 'first': 19, 'last': 22, 'summary': '跨到别的知识点'}, 'a2'),
              call('add_point', {'name': '知识点4', 'first': 22, 'last': 24, 'summary': '主题四'}, 'a3'),
              call('finish', {}, 'a4')],
-            [call('skip_pages', {'first': 25, 'last': 25, 'reason': '本页只是小结'}, 'a5'), call('finish', {'note': '补上了主题四'}, 'a6')],
+            [call('skip_pages', {'pages': [{'first': 25, 'last': 25, 'reason': '本页只是小结'}]}, 'a5'),
+             call('finish', {'note': '补上了主题四'}, 'a6')],
         ]
         self.ready = (True, '')
         self.queue.gap_check = lambda units, items, toc, title: knowledgegap.check(
