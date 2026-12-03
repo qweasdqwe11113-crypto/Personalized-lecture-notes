@@ -3,11 +3,12 @@
 Recognition ties every point to a page range. Pages no point covers are usually the material's own
 furniture, a title page, a roadmap or a summary; sometimes they are a whole subsection the model passed
 over, like UDP or TCP connection management in a 150-slide deck. The program finds the runs of
-uncovered pages that carry real text and are not contents, roadmap or summary pages. The agent is given
-the start of each page's text, and a page that repeats an earlier one (a roadmap slide shown again at
-every section) is marked as such instead; it settles each run: it widens the neighbouring point when
-the pages go on with it, adds a point when they teach something of their own, or leaves them out with a
-reason, several at once.
+uncovered pages that carry real text and are not contents, roadmap or summary pages. A run made only of
+pages that repeat an earlier one (a roadmap slide shown again at every section) it leaves out itself,
+naming the page they repeat. The agent is given the start of each page's text of the other runs, a
+repeated page among them marked as such instead; it settles each run: it widens the neighbouring point
+when the pages go on with it, adds a point when they teach something of their own, or leaves them out
+with a reason, several at once.
 
 Every tool works on the draft only. A point it adds or widens is marked in the draft with what it did,
 and the teacher reviews the draft as before; nothing enters the library until it is confirmed. Where
@@ -42,8 +43,9 @@ def title_of(text):
 
 
 def limits(gap_count):
-    """Steps grow with the gaps: a step can settle several, but adding or widening a point is one each."""
-    return Limits(steps=max(16, gap_count + 8), tokens=160000, seconds=480)
+    """Room for a read and an answer per gap, though a step can settle several: a model that takes them one
+    at a time still finishes. Tokens and time are the real bound on what a run costs."""
+    return Limits(steps=max(16, 2 * gap_count + 4), tokens=160000, seconds=480)
 
 
 def _lines(text):
@@ -63,6 +65,23 @@ def repeats(units, pages):
         if m is not None:
             found[n] = m
     return found
+
+
+def settle_repeats(units, runs):
+    """(runs left, skip actions): a run whose every content page repeats an earlier unit is left out here,
+    with the page it repeats as the reason, so the model neither reads it nor spends a step on it."""
+    unit = '页' if units and units[0][0].endswith('页') else '段'
+    content = lambda run: [n for n in range(run['units'][0], run['units'][1] + 1) if len(units[n - 1][1].strip()) >= MIN_TEXT]
+    same = repeats(units, [n for run in runs for n in content(run)])
+    left, actions = [], []
+    for run in runs:
+        pages = content(run)
+        if pages and all(n in same for n in pages):
+            earlier = '、'.join(str(m) for m in sorted({same[n] for n in pages}))
+            actions.append(dict(kind='skip', units=list(run['units']), reason=f'和第 {earlier} {unit}的内容相同', auto=True))
+        else:
+            left.append(run)
+    return left, actions
 
 
 def gaps(units, items, toc=()):
@@ -317,9 +336,12 @@ def check(units, items, toc, title, *, call_model, gate, model, ready, clock=tim
     base = dict(version=VERSION, gaps=[run['units'] for run in runs], actions=[])
     if not runs:
         return items, dict(base, status='clean', note='没有未被知识点覆盖的正文页。')
+    runs, base['actions'] = settle_repeats(units, runs)
+    if not runs:
+        return items, dict(base, status='finished', note='', left=[])
     on, reason = ready()
     if not on:
-        return items, dict(base, status='skipped', note=reason)
+        return items, dict(base, status='skipped', note=reason, left=[run['units'] for run in runs])
     shown = sorted(sorted(runs, key=lambda run: -run['chars'])[:MAX_GAPS], key=lambda run: run['units'][0])
     draft = Draft(units, items, shown)
     user = json.dumps(dict(material=title, unit=draft.unit, units_total=len(units), points_total=len(items),
@@ -333,5 +355,5 @@ def check(units, items, toc, title, *, call_model, gate, model, ready, clock=tim
         note = '；'.join(filter(None, [note, f'另有 {len(runs) - len(shown)} 处较短的空缺没有交给 Agent']))
     if outcome.finished and outcome.result.get('note'):
         note = '；'.join(filter(None, [outcome.result['note'], note]))
-    return draft.items, dict(base, status=outcome.status, note=note, actions=draft.actions,
+    return draft.items, dict(base, status=outcome.status, note=note, actions=base['actions'] + draft.actions,
                              left=left, record=outcome.record())

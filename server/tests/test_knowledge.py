@@ -178,7 +178,22 @@ class RuleTests(ProfileDatabaseFixture):
         with patch.object(knowledgegap, 'INPUT_CHARS', 200):   # text stops once the budget is spent
             given = {page['n']: page for gap in knowledgegap.gap_input(units, draft, runs) for page in gap['pages']}
         self.assertEqual(['text' in given[n] for n in (2, 11, 27, 28)], [True, True, False, False])
-        self.assertEqual((knowledgegap.limits(3).steps, knowledgegap.limits(15).steps), (16, 23))
+        self.assertEqual((knowledgegap.limits(3).steps, knowledgegap.limits(9).steps, knowledgegap.limits(15).steps), (16, 22, 34))
+        # A gap that only repeats an earlier page (18 is slide 6 again, 22 the roadmap of slide 2) is left out by the
+        # program with the page it repeats; 12 repeats too, but 11 beside it is new, so that gap goes to the agent.
+        kept, record = knowledgegap.check(units, items, [], '讲义', call_model=None, gate=Lock(), model='m',
+                                          ready=lambda: (False, '知识点补漏 Agent已在设置里关闭。'))
+        self.assertIs(kept, items)
+        self.assertEqual([(a['units'], a['reason'], a['auto']) for a in record['actions']],
+                         [([18, 18], '和第 6 页的内容相同', True), ([22, 22], '和第 2 页的内容相同', True)])
+        self.assertEqual((record['status'], record['gaps'], record['left']),
+                         ('skipped', [[2, 2], [11, 12], [18, 18], [22, 22], [27, 28]], [[2, 2], [11, 12], [27, 28]]))
+        # Nothing but repeats: the gaps are settled without asking whether the agent may run.
+        only, record = knowledgegap.check(units, [*items, dict(name='g', units=[2, 2]), dict(name='h', units=[11, 12]),
+                                                  dict(name='i', units=[27, 28])], [], '讲义',
+                                          call_model=None, gate=Lock(), model='m', ready=None)
+        self.assertEqual((record['status'], record['left'], [a['units'] for a in record['actions']]),
+                         ('finished', [], [[18, 18], [22, 22]]))
 
     def test_several_gaps_are_skipped_in_one_call_or_none_are(self):
         units = [(f'第 {n} 页', '正文' * 50) for n in range(1, 13)]

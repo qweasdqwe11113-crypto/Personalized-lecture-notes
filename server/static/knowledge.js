@@ -139,11 +139,14 @@
     const some = (runs, shown = 6) => runs.slice(0, shown).map(where).join('、') + (runs.length > shown ? ' 等' : '');
     let text;
     if (agent.status === 'clean') text = '每页正文都有对应的知识点，不用补漏。';
-    else if (agent.status === 'skipped') text = `${agent.note}有 ${agent.gaps.length} 处正文没有对应的知识点（${some(agent.gaps)}），请你核对。`;
+    else if (agent.status === 'skipped') {
+      const open = agent.left || agent.gaps;   // an older record has no left: every gap is open
+      text = `${agent.note}有 ${open.length} 处正文没有对应的知识点（${some(open)}），请你核对。`;
+    }
     else {
       const done = [count('add') && `新增 ${count('add')} 个知识点`, count('extend') && `${count('extend')} 处并入前后的知识点`,
                     count('skip') && `${count('skip')} 处不用补`].filter(Boolean);
-      text = `有 ${agent.gaps.length} 处正文没有对应的知识点。补漏 Agent ${done.length ? '看过后：' + done.join('，') + '。' : '没有做改动。'}`;
+      text = `有 ${agent.gaps.length} 处正文没有对应的知识点${done.length ? '：' + done.join('，') + '。' : '，没有改动。'}`;
       if (agent.left?.length) text += `还有 ${agent.left.length} 处没来得及看（${some(agent.left)}），请你核对。`;
     }
     box.append(el('p', text, 'helper'));
