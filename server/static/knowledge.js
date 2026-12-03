@@ -1,6 +1,7 @@
 /* 知识点库 (#materials/knowledge): the course's points grouped by chapter, the recognition drafts of
    its uploads, and the dialog where the teacher renames, merges, deletes and adds points before
-   confirming them into the library. uploads.js shows each upload's recognition status through
+   confirming them into the library, and the dialog of suspected duplicates the 知识点查重 Agent finds
+   after each confirmation. uploads.js shows each upload's recognition status through
    window.courseKnowledge; the lesson editor (course-manager.js) reads the library from it too. */
 (() => {
   const scope = window.workspaceScope;
@@ -11,22 +12,26 @@
   const pendingText = d => d.status === 'queued' ? '排队等待识别…' : `正在识别知识点${d.progress ? '（' + d.progress + '）' : ''}…`;
   // Same rule as classes.name_key: full- / half-width forms, spaces and case do not make a new point.
   const nameKey = name => name.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
-  let library = {courseId: null, points: [], drafts: []}, loadVersion = 0, poll = null, editingPoint = null;
+  const empty = () => ({courseId: null, points: [], drafts: [], duplicates: {}});
+  let library = empty(), loadVersion = 0, poll = null, editingPoint = null;
+  // The duplicate check a confirmation started (watched until it finishes), and whether its pairs wait to be shown.
+  let watching = null, offer = false;
 
   async function load(courseId = scope.courseId()) {
     if (courseId == null) return {points: [], drafts: []};
     const version = ++loadVersion;
     const d = await api(`/api/courses/${courseId}/knowledge`);
     if (version === loadVersion && courseId === scope.courseId()) {
-      library = {courseId, points: d.points, drafts: d.drafts};
+      library = {courseId, points: d.points, drafts: d.drafts, duplicates: d.duplicates || {}};
       schedule();
+      if (watching != null && !library.duplicates.checking) { watching = null; checked(); }
     }
     return d;
   }
-  // While an upload is being recognized, check again every few seconds.
+  // While an upload is being recognized or new points are checked for duplicates, look again every few seconds.
   function schedule() {
     clearTimeout(poll); poll = null;
-    if (library.drafts.some(pending)) poll = setTimeout(() => refresh().catch(() => {}), 4000);
+    if (library.drafts.some(pending) || library.duplicates.checking) poll = setTimeout(() => refresh().catch(() => {}), 4000);
   }
   async function refresh() {
     await load();
@@ -185,8 +190,9 @@
     const uploadId = review_.uploadId;
     try {
       const d = await api(`/api/knowledge/drafts/${uploadId}/confirm`, json('POST', {items, version: review_.version}));
+      if (d.check != null) watching = d.check;
       dialog.close();
-      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。`);
+      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。${d.check != null ? '正在检查新知识点与库中有没有意思重复的，查完会提示。' : ''}`);
       window.ui?.toast(`已加入知识点库：新增 ${d.created} 个，合并 ${d.reused} 个`);
       await refresh();
       // The points just confirmed do not have to be ticked again.
@@ -243,8 +249,28 @@
         await refresh();
       } catch (e) { say(e.message, true); }
     }));
+    const remove = el('button', '删除…', 'secondary delete-entry'); remove.type = 'button';
+    remove.setAttribute('aria-label', `删除知识点「${p.name}」`);
+    remove.onclick = () => removePoint(p);
+    actions.append(remove);
     row.append(main, actions);
     return row;
+  }
+  // Only a point nothing uses can go (deletion.py); a used one says what uses it and to archive it instead.
+  async function removePoint(p) {
+    try {
+      const preview = await api(`/api/knowledge/${p.id}/delete-preview`);
+      if (!preview.deletable) { say(preview.reason, true); return; }
+      const done = await window.confirmDeletion({title: `删除知识点「${preview.name}」`, lines: [
+        `知识点「${preview.name}」${preview.materials ? `和它收录的 ${preview.materials} 段资料` : ''}`,
+        preview.materials ? '上传的资料文件保留；再次确认那份资料的识别结果时，不会再加回这个知识点' : ''],
+        action: () => window.postDelete(`/api/knowledge/${p.id}/delete`)});
+      if (!done) return;
+      if (editingPoint === p.id) editingPoint = null;
+      say(`已删除知识点「${preview.name}」。`);
+      window.ui?.toast(`已删除「${preview.name}」`);
+      await refresh();
+    } catch (e) { say(e.message, true); }
   }
   function drawLibrary() {
     const course = scope.course();
@@ -265,7 +291,7 @@
     $('knowledge-archived').replaceChildren(...archived.map(pointRow));
     $('knowledge-chapters').replaceChildren(...[...new Set(library.points.map(p => p.chapter).filter(Boolean))].map(c => { const o = el('option'); o.value = c; return o; }));
     const waiting = library.drafts.filter(d => d.status !== 'confirmed');
-    $('knowledge-drafts').replaceChildren(...waiting.map(d => {
+    $('knowledge-drafts').replaceChildren(...duplicateRows(), ...waiting.map(d => {
       const row = el('div', undefined, 'knowledge-draft');
       const text = pending(d) ? `「${d.title}」${pendingText(d)}` : d.status === 'ready' ? `「${d.title}」识别出 ${d.count} 个知识点，待确认` : `「${d.title}」识别未完成：${d.error}`;
       row.append(el('span', text));
@@ -291,15 +317,144 @@
     finally { submit.disabled = false; }
   };
 
+  // Suspected duplicates (course/duplicates.py). Pairs the agent flagged come ticked; the program's own
+  // guesses by name (agent off) come unticked. Merging keeps the name the teacher picks, the existing
+  // point's by default; an unticked pair is recorded as two different points and not offered again.
+  const repeats = $('duplicates-dialog');
+  let pairs_ = null;
+  function duplicateRows() {
+    const d = library.duplicates, rows = [];
+    const row = (text, badge, ...actions) => { const r = el('div', undefined, 'knowledge-draft'); r.append(el('span', text, badge), ...actions); return r; };
+    if (d.checking) rows.push(row('正在检查新加入的知识点与库中有没有意思重复的…', 'knowledge-badge running'));
+    if (d.pending) rows.push(row(`有 ${d.pending} 组疑似重复的知识点`, '', button('处理', () => openPairs(), 'primary')));
+    if (d.failed && !d.checking) rows.push(row(`有一批新知识点没有查完重：${d.failed.error}`, '', button('重新检查', () => retryCheck(d.failed.id))));
+    return rows;
+  }
+  // A check this page started has finished: say what it found and show the pairs.
+  function checked() {
+    const d = library.duplicates;
+    if (d.pending) { offer = true; window.ui?.toast(`发现 ${d.pending} 组疑似重复的知识点`); offerPairs(); }
+    else if (d.failed) window.ui?.toast('知识点查重没有完成，可在「知识点库」重新检查');
+    else window.ui?.toast('知识点查重完成：没有发现意思重复的知识点');
+  }
+  // Not on top of another open dialog (the next draft under review, say): wait until it closes.
+  function offerPairs() {
+    if (!offer || document.querySelector('dialog[open]')) return;
+    offer = false; openPairs();
+  }
+  document.addEventListener('close', () => setTimeout(offerPairs), true);
+  async function retryCheck(id) {
+    try {
+      await api(`/api/knowledge/checks/${id}/retry`, {method: 'POST'});
+      watching = id; say('正在重新检查新知识点有没有重复…');
+      await refresh();
+    } catch (e) { say(e.message, true); }
+  }
+  function pointCard(p, label, cls) {
+    const box = el('div', undefined, 'duplicate-point');
+    const head = el('div', undefined, 'duplicate-point-head'); head.append(el('strong', p.name), el('span', label, 'knowledge-badge ' + cls));
+    box.append(head);
+    if (p.chapter) box.append(el('p', p.chapter, 'knowledge-point-meta'));
+    if (p.summary) box.append(el('p', p.summary, 'helper'));
+    if (p.sources.length) box.append(el('p', '资料：' + p.sources.map(s => s.section || s.source_title).join('、'), 'knowledge-point-meta'));
+    return box;
+  }
+  function drawPairs() {
+    const {items} = pairs_;
+    $('duplicates-pairs').replaceChildren(...items.map(item => {
+      const row = el('li', undefined, 'duplicate-pair');
+      const tick = el('input'); tick.type = 'checkbox'; tick.checked = item.checked;
+      tick.setAttribute('aria-label', `合并「${item.point.name}」和「${item.other.name}」`);
+      const both = el('div', undefined, 'duplicate-points');
+      both.append(pointCard(item.point, '新加入', 'agent'), el('span', '≈', 'duplicate-sign'),
+        pointCard(item.other, item.other_new ? '同批新加入' : '库中已有', item.other_new ? 'agent' : 'done'));
+      const keep = el('div', undefined, 'duplicate-keep'); keep.append(el('span', '合并后名称'));
+      const radios = [['other', item.other], ['point', item.point]].map(([value, p]) => {
+        const label = el('label'), radio = el('input'); radio.type = 'radio'; radio.name = `duplicate-keep-${item.id}`;
+        radio.value = value; radio.checked = item.keep === value; radio.disabled = !item.checked;
+        radio.onchange = () => { item.keep = value; };
+        label.append(radio, el('span', p.name)); keep.append(label);
+        return radio;
+      });
+      tick.onchange = () => {
+        item.checked = tick.checked; row.classList.toggle('is-off', !tick.checked);
+        for (const radio of radios) radio.disabled = !tick.checked;
+        pairsSummary();
+      };
+      row.classList.toggle('is-off', !item.checked);
+      const body = el('div', undefined, 'duplicate-pair-body');
+      body.append(both, el('p', (item.suggested ? '理由：' : '') + item.reason, 'duplicate-reason'), keep);
+      row.append(tick, body);
+      return row;
+    }));
+    pairsSummary();
+  }
+  function pairsSummary() {
+    const {items} = pairs_, n = items.filter(i => i.checked).length;
+    $('duplicates-summary').textContent = !n ? (items.length > 1 ? `不合并，${items.length} 组都记为不是重复` : '不合并，记为不是重复') : n === items.length ? `合并全部 ${n} 组` : `合并 ${n} 组，其余 ${items.length - n} 组记为不是重复`;
+  }
+  // What the latest check did, and its steps.
+  function drawCheck(check) {
+    const box = $('duplicates-agent'), agent = check?.agent;
+    box.replaceChildren(); box.hidden = !agent;
+    if (!agent) return;
+    if (agent.status === 'skipped') box.append(el('p', agent.note, 'helper'));
+    else if (agent.note) box.append(el('p', '知识点查重 Agent：' + agent.note, 'helper'));
+    const trace = window.agentTrace?.render(agent.record, {title: '知识点查重 Agent 处理过程'});
+    if (trace) box.append(trace);
+  }
+  async function openPairs() {
+    const courseId = scope.courseId();
+    if (courseId == null) return;
+    try {
+      const d = await api(`/api/courses/${courseId}/knowledge/duplicates`);
+      if (courseId !== scope.courseId()) return;
+      if (!d.pairs.length) { say('没有待处理的疑似重复。'); await refresh(); return; }
+      pairs_ = {courseId, items: d.pairs.map(p => ({...p, checked: p.suggested, keep: 'other'}))};
+      const flagged = d.pairs.filter(p => p.suggested).length, guessed = d.pairs.length - flagged;
+      $('duplicates-meta').textContent = [
+        flagged ? `知识点查重 Agent 标出 ${flagged} 组意思相同、名称不同的知识点，默认勾选。` : '',
+        guessed ? `${flagged ? '另有' : '共'} ${guessed} 组只是名称相近、没有经过 Agent 判断，默认不勾选。` : '',
+        '请逐组核对。'].join('');
+      drawCheck(d.check);
+      $('duplicates-status').textContent = '';
+      drawPairs();
+      if (!repeats.open) repeats.showModal();
+    } catch (e) { say(e.message, true); }
+  }
+  async function decide(all) {
+    if (!pairs_) return;
+    const buttons = ['duplicates-submit', 'duplicates-dismiss', 'duplicates-later'].map(id => $(id));
+    if (buttons[0].disabled) return;
+    const decisions = pairs_.items.map(i => ({id: i.id, action: !all && i.checked ? 'merge' : 'dismiss', keep: i.keep}));
+    for (const b of buttons) b.disabled = true;
+    $('duplicates-status').textContent = '正在处理…';
+    try {
+      const d = await api(`/api/courses/${pairs_.courseId}/knowledge/duplicates`, json('POST', {decisions}));
+      repeats.close();
+      const text = [d.merged ? `合并了 ${d.merged} 组` : '', d.dismissed ? `${d.dismissed} 组记为不是重复` : ''].filter(Boolean).join('，') || '没有需要处理的';
+      say(`疑似重复已处理：${text}。`);
+      window.ui?.toast(`疑似重复已处理：${text}`);
+      await refresh();
+    } catch (e) { $('duplicates-status').textContent = e.message; }
+    finally { for (const b of buttons) b.disabled = false; }
+  }
+  $('duplicates-all').onclick = () => { if (pairs_) { for (const i of pairs_.items) i.checked = true; drawPairs(); } };
+  $('duplicates-clear').onclick = () => { if (pairs_) { for (const i of pairs_.items) i.checked = false; drawPairs(); } };
+  $('duplicates-submit').onclick = () => decide(false);
+  $('duplicates-dismiss').onclick = () => decide(true);
+  $('duplicates-later').onclick = () => repeats.close();
+  $('duplicates-close').onclick = () => repeats.close();
+
   window.courseKnowledge = {
-    load, refresh, uploadStatus, recognize, review,
+    load, refresh, uploadStatus, recognize, review, duplicates: openPairs,
     points: () => library.courseId === scope.courseId() ? library.points : [],
   };
   window.addEventListener('knowledge-changed', drawLibrary);
   window.addEventListener('hashchange', () => { if (onTab()) refresh().catch(e => say(e.message, true)); });
   window.addEventListener('scope-changed', event => {
     if (event.detail === 'refresh') return;
-    editingPoint = null; library = {courseId: null, points: [], drafts: []};
+    editingPoint = null; library = empty(); watching = null; offer = false;
     refresh().catch(() => {});
   });
   scope.ready.then(() => refresh()).catch(() => {});

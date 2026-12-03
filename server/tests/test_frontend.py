@@ -84,6 +84,9 @@ class FrontendTests(unittest.TestCase):
     def test_knowledge_review_merges_rows_and_confirms_the_edited_draft(self):
         self.run_case('knowledgeReviewMergesAndConfirms')
 
+    def test_duplicates_open_after_the_check_ticked_as_flagged_and_send_each_decision(self):
+        self.run_case('duplicatesOpenAfterTheCheckAndSendEachDecision')
+
     def test_tour_card_stays_beside_the_lit_area_and_inside_the_window(self):
         self.run_case('tourCardPlacement')
 

@@ -497,13 +497,14 @@
   </form>
 <section class="panel" data-settings="service"><div class="section-heading"><h2>服务检测</h2><button id="check-health" class="secondary" type="button">重新检测</button></div><p id="health-summary" class="helper" role="status">读取配置状态…</p><p class="helper">课程、学生和讲义都保存在这台电脑上；生成内容时，只把需要的材料发给你配置的模型服务。详见「隐私说明」。</p></section>
 <section class="panel agents-panel" data-settings="agents" aria-labelledby="agents-title"><div class="section-heading"><h2 id="agents-title">Agent</h2><button id="check-agents" class="secondary" type="button" disabled>检测工具调用</button></div>
- <p class="helper">阅卷、学情补充、出题核对和知识点补漏里判断难的部分交给 Agent：由模型决定调用哪些程序工具，比如重新识读、检索资料、复算。结果仍是草稿，由你确认；Agent 不会修改学生画像。</p>
+ <p class="helper">阅卷、学情补充、出题核对、知识点补漏和查重里判断难的部分交给 Agent：由模型决定调用哪些程序工具，比如重新识读、检索资料、复算。结果仍是草稿，由你确认；Agent 不会修改学生画像。</p>
  <p id="agents-tools" class="agents-tools helper" role="status" aria-live="polite">正在读取…</p>
  <div class="agents-switches">
   <label class="settings-check"><input type="checkbox" data-agent="grading" disabled>阅卷 Agent</label><p class="helper">逐题复查看不清、拿了部分分或没有参考答案的题。</p>
   <label class="settings-check"><input type="checkbox" data-agent="retrieval" disabled>学情检索 Agent</label><p class="helper">按学生的错因到整门课里找前置知识的例题和讲解，作为学情补充。</p>
   <label class="settings-check"><input type="checkbox" data-agent="quiz" disabled>出题核对 Agent</label><p class="helper">出题后独立求解、复算和查重，答案对不上的题重出或交给你核对。</p>
   <label class="settings-check"><input type="checkbox" data-agent="knowledge" disabled>知识点补漏 Agent</label><p class="helper">识别知识点后，查看没有被任何知识点覆盖的正文页，补上漏掉的知识点或延伸相邻知识点的范围。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="duplicates" disabled>知识点查重 Agent</label><p class="helper">每次确认一批知识点后，找出与知识点库中意思相同、名称不同的知识点，列出来由你决定是否合并。</p>
  </div>
  <p id="agents-status" class="helper" role="status" aria-live="polite"></p>
 </section>
@@ -785,6 +786,16 @@
   <div class="trace-actions"><button type="button" class="secondary" id="knowledge-dialog-add">新增一条</button><button type="button" class="secondary" id="knowledge-dialog-reset">恢复识别结果</button></div>
   <p id="knowledge-dialog-status" class="helper" role="status" aria-live="polite"></p>
  </form><div class="lesson-dialog-footer"><span class="helper" id="knowledge-dialog-summary"></span><button type="submit" form="knowledge-dialog-form" class="primary" id="knowledge-dialog-submit">确认加入知识点库</button></div>
+</dialog>
+<dialog id="duplicates-dialog" class="lesson-settings-dialog duplicates-dialog" aria-labelledby="duplicates-title">
+ <div class="lesson-dialog-header"><h2 id="duplicates-title">疑似重复的知识点</h2><button type="button" class="lesson-dialog-close" id="duplicates-close" aria-label="关闭疑似重复窗口"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
+ <div class="dialog-body"><p class="lesson-dialog-intro" id="duplicates-meta"></p>
+  <div id="duplicates-agent" class="knowledge-agent" hidden></div>
+  <p class="helper">勾选的两条合并成一条：资料、学生记录和用到它的备课都转到保留的那条上，名称用你选的。没有勾选的记为「不是重复」，以后不再提示。</p>
+  <div class="batch-tools"><button type="button" class="secondary" id="duplicates-all">全选</button><button type="button" class="secondary" id="duplicates-clear">全不选</button></div>
+  <ol id="duplicates-pairs" class="duplicate-pairs"></ol>
+  <p id="duplicates-status" class="helper" role="status" aria-live="polite"></p>
+ </div><div class="lesson-dialog-footer"><span id="duplicates-summary"></span><button type="button" class="secondary" id="duplicates-later">稍后处理</button><button type="button" class="secondary" id="duplicates-dismiss">都不是重复</button><button type="button" class="primary" id="duplicates-submit">合并选中的</button></div>
 </dialog>
 <dialog id="batch-dialog" class="lesson-settings-dialog batch-dialog" aria-labelledby="batch-title">
  <div class="lesson-dialog-header"><h2 id="batch-title">为班内学生逐个生成</h2><button type="button" class="lesson-dialog-close" data-close-setting aria-label="关闭批量生成"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>

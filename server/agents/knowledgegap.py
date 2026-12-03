@@ -3,9 +3,11 @@
 Recognition ties every point to a page range. Pages no point covers are usually the material's own
 furniture, a title page, a roadmap or a summary; sometimes they are a whole subsection the model passed
 over, like UDP or TCP connection management in a 150-slide deck. The program finds the runs of
-uncovered pages that carry real text and are not contents, roadmap or summary pages. The agent reads
-them and settles each run: it widens the neighbouring point when the pages go on with it, adds a point
-when they teach something of their own, or leaves them out with a reason.
+uncovered pages that carry real text and are not contents, roadmap or summary pages. The agent is given
+the start of each page's text, and a page that repeats an earlier one (a roadmap slide shown again at
+every section) is marked as such instead; it settles each run: it widens the neighbouring point when
+the pages go on with it, adds a point when they teach something of their own, or leaves them out with a
+reason, several at once.
 
 Every tool works on the draft only. A point it adds or widens is marked in the draft with what it did,
 and the teacher reviews the draft as before; nothing enters the library until it is confirmed. Where
@@ -19,13 +21,15 @@ from agents.loop import Limits, Tool, ToolError, run_agent
 from course.classes import name_key
 from paths import PROMPTS
 
-VERSION = 'knowledge-gap-agent-v1'
-PROMPT = 'agent-knowledge-gap-v1'
-LIMITS = Limits(steps=16, tokens=160000, seconds=480)
+VERSION = 'knowledge-gap-agent-v2'
+PROMPT = 'agent-knowledge-gap-v2'
 MIN_TEXT = 80          # characters a unit needs to count as content
 MAX_GAPS = 15          # runs given to the agent, the ones with the most text
 READ_UNITS = 6         # units one read returns
 READ_CHARS = 1500      # characters of each unit one read returns
+PAGE_CHARS = 500       # characters of each gap page given up front
+INPUT_CHARS = 12000    # characters of page text given up front, over all gaps
+SAME = 0.8             # share of lines two pages hold in common to count as the same page
 TITLE_CHARS = 60
 REASON_LIMIT = 80
 # Pages whose title line says they are an outline, a summary or a list of references hold no point.
@@ -35,6 +39,30 @@ FURNITURE = re.compile(r'目录|本章小结|小结|总结|参考文献|致谢|\
 
 def title_of(text):
     return next((line.strip() for line in text.split('\n') if line.strip()), '')[:TITLE_CHARS]
+
+
+def limits(gap_count):
+    """Steps grow with the gaps: a step can settle several, but adding or widening a point is one each."""
+    return Limits(steps=max(16, gap_count + 8), tokens=160000, seconds=480)
+
+
+def _lines(text):
+    return {re.sub(r'\d+', '#', line.strip().lower()) for line in text.split('\n') if line.strip()}
+
+
+def repeats(units, pages):
+    """{n: m} for each of pages whose lines are nearly those of an earlier unit m: a roadmap slide shown
+    again at every section, a figure repeated in an appendix. Numbers do not count (slide footers)."""
+    lines = [_lines(text) for _, text in units]
+    found = {}
+    for n in pages:
+        mine = lines[n - 1]
+        if len(mine) < 3:
+            continue
+        m = next((m for m in range(1, n) if lines[m - 1] and len(mine & lines[m - 1]) / len(mine | lines[m - 1]) >= SAME), None)
+        if m is not None:
+            found[n] = m
+    return found
 
 
 def gaps(units, items, toc=()):
@@ -188,12 +216,24 @@ class Draft:
         return {'extended': self.brief(item), 'before': old}
 
     def skip(self, arguments):
-        first, last = _span(arguments, len(self.units))
-        reason = _text(arguments, 'reason', '理由', REASON_LIMIT)
-        self.touches_gap(first, last)
-        self.settle(first, last)
-        self.actions.append(dict(kind='skip', units=[first, last], reason=reason))
-        return {'skipped': [first, last], 'left': [self.where(*run) for run in self.unsettled()][:8]}
+        entries = arguments.get('pages')
+        if not isinstance(entries, list) or not entries or not all(isinstance(entry, dict) for entry in entries):
+            raise ToolError('请在 pages 里列出要跳过的范围，每项含 first、last、reason。')
+        checked = []
+        for entry in entries:
+            first, last = _span(entry, len(self.units))
+            self.touches_gap(first, last)
+            checked.append((first, last, _text(entry, 'reason', '理由', REASON_LIMIT)))
+        for first, last, reason in checked:
+            self.settle(first, last)
+            self.actions.append(dict(kind='skip', units=[first, last], reason=reason))
+        return {'skipped': [[first, last] for first, last, _ in checked],
+                'left': [self.where(*run) for run in self.unsettled()][:8]}
+
+    def skipped(self, arguments):
+        entries = [entry for entry in arguments.get('pages') or [] if isinstance(entry, dict)]
+        return '跳过' + '；'.join(f'{self.where(entry.get("first", 0), entry.get("last", entry.get("first", 0)))}：'
+                                f'{entry.get("reason", "")}' for entry in entries)
 
     def finish(self, arguments):
         note = _text(arguments, 'note', '说明', 200, required=False)
@@ -228,14 +268,42 @@ class Draft:
                   'required': ['name', 'first', 'last']}, self.extend,
                  summary=lambda a, r: f'「{a.get("name")}」延伸到{self.where(*r["extended"]["units"])}'),
             Tool('skip_pages', '跳过空缺页', '这些页不讲新的知识点（标题页、导览、小结、习题列表、参考资料，或已有知识点在别处的再次出现）时，'
-                 '说明理由并跳过。',
-                 {'type': 'object', 'properties': {**span, 'reason': {'type': 'string', 'description': f'不超过 {REASON_LIMIT} 字的理由'}},
-                  'required': ['first', 'last', 'reason']}, self.skip,
-                 summary=lambda a, r: f'跳过{where(a)}：{a.get("reason", "")}'),
+                 '说明理由并跳过。一次可以跳过多处，每处一项。',
+                 {'type': 'object', 'properties': {'pages': {'type': 'array', 'minItems': 1, 'items': {
+                     'type': 'object', 'properties': {**span, 'reason': {'type': 'string', 'description': f'不超过 {REASON_LIMIT} 字的理由'}},
+                     'required': ['first', 'last', 'reason']}}}, 'required': ['pages']}, self.skip,
+                 summary=lambda a, r: self.skipped(a)),
             Tool('finish', '完成补漏', '所有空缺都处理完后调用，结束补漏。',
                  {'type': 'object', 'properties': {'note': {'type': 'string', 'description': '可选：给教师的一句说明'}}},
                  self.finish, final=True, summary=lambda a, r: a.get('note') or '补漏完成'),
         ]
+
+
+def gap_input(units, draft, runs):
+    """What the agent is told about each gap: its neighbours and, per content page, the title and the
+    start of the text, or the earlier page it repeats. Text stops at INPUT_CHARS; read_pages reads on."""
+    pages = [n for run in runs for n in range(run['units'][0], run['units'][1] + 1) if len(units[n - 1][1].strip()) >= MIN_TEXT]
+    same, budget, out = repeats(units, pages), INPUT_CHARS, []
+    for run in runs:
+        first, last = run['units']
+        before, after = draft.neighbours(first, last)
+        shown = []
+        for n in range(first, last + 1):
+            text = units[n - 1][1].strip()
+            if len(text) < MIN_TEXT:
+                continue
+            page = {'n': n, 'title': title_of(text)}
+            if n in same:
+                owner = draft.owner(same[n])
+                page.update(same_as=same[n], same_as_point=owner['name'] if owner else None)
+            elif budget > 0:
+                cut = text[:min(PAGE_CHARS, budget)]
+                page['text'] = cut + ('…（后文略）' if len(cut) < len(text) else '')
+                budget -= len(cut)
+            shown.append(page)
+        out.append(dict(units=[first, last], before=before and draft.brief(before), after=after and draft.brief(after),
+                        pages=shown))
+    return out
 
 
 def check(units, items, toc, title, *, call_model, gate, model, ready, clock=time.monotonic):
@@ -251,18 +319,11 @@ def check(units, items, toc, title, *, call_model, gate, model, ready, clock=tim
         return items, dict(base, status='skipped', note=reason)
     shown = sorted(sorted(runs, key=lambda run: -run['chars'])[:MAX_GAPS], key=lambda run: run['units'][0])
     draft = Draft(units, items, shown)
-    gaps_in = []
-    for run in shown:
-        first, last = run['units']
-        before, after = draft.neighbours(first, last)
-        gaps_in.append(dict(units=[first, last], before=before and draft.brief(before), after=after and draft.brief(after),
-                            titles=[{'n': n, 'title': title_of(units[n - 1][1])} for n in range(first, last + 1)
-                                    if len(units[n - 1][1].strip()) >= MIN_TEXT]))
     user = json.dumps(dict(material=title, unit=draft.unit, units_total=len(units), points_total=len(items),
-                           gaps=gaps_in), ensure_ascii=False)
+                           gaps=gap_input(units, draft, shown)), ensure_ascii=False)
     system = (PROMPTS / f'{PROMPT}.md').read_text(encoding='utf-8').strip()
     outcome = run_agent(call_model=call_model, gate=gate, model=model, system=system, user=user,
-                        tools=draft.tools(), version=VERSION, limits=LIMITS, clock=clock)
+                        tools=draft.tools(), version=VERSION, limits=limits(len(shown)), clock=clock)
     left = draft.unsettled()
     note = outcome.note
     if len(runs) > len(shown):

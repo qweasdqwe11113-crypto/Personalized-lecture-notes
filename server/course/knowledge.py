@@ -489,7 +489,7 @@ def confirm(conn, upload_id, data, record):
     position = conn.execute('SELECT COALESCE(max(position),0) AS p FROM knowledge_points WHERE course_id=%s',
                             (course_id,)).fetchone()['p']
     prefix = 'p' if units and units[0]['label'].endswith('页') else 's'
-    created = reused = 0
+    created, reused, new_ids = 0, 0, []
     for item in items:
         kid, item['name'] = names.get(name_key(item['name']), (None, item['name']))
         if kid is None:
@@ -499,6 +499,7 @@ def confirm(conn, upload_id, data, record):
                                (item['name'], course_id, item['chapter'], position, item['summary'])).fetchone()['id']
             names[name_key(item['name'])] = (kid, item['name'])
             created += 1
+            new_ids.append(kid)
         else:
             conn.execute('''UPDATE knowledge_points SET archived=false,
                 chapter=CASE WHEN chapter='' THEN %s ELSE chapter END,
@@ -523,7 +524,7 @@ def confirm(conn, upload_id, data, record):
     conn.execute('''UPDATE knowledge_drafts SET status='confirmed',items=%s,course_id=%s,class_id=%s,
         confirmed_at=now(),updated_at=now() WHERE upload_id=%s''',
                  (Jsonb(numbered(items)), course_id, class_id, upload_id))
-    return {'created': created, 'reused': reused, 'items': items}
+    return {'created': created, 'reused': reused, 'items': items, 'created_ids': new_ids}
 
 
 def library(conn, course_id, topics):
@@ -564,7 +565,10 @@ def rename_in_lessons(conn, kid, name):
             revision=revision+1 WHERE key=%s''', (json.dumps(names, ensure_ascii=False), row['key']))
 
 
-def register_knowledge(app, db, root, queue, topics):
+def register_knowledge(app, db, root, queue, topics, checks=None):
+    """checks() -> the duplicate-check queue (course/duplicates.py); each confirmation that creates points
+    queues a check of them against the rest of the library."""
+    from course.duplicates import start_check, summary as duplicate_summary   # it builds on this module
     @app.errorhandler(KnowledgeError)
     def knowledge_error(exc):
         return jsonify(error=str(exc)), exc.status
@@ -580,9 +584,10 @@ def register_knowledge(app, db, root, queue, topics):
             course_or_404(conn, course_id)
             points = library(conn, course_id, catalog)
             found = drafts(conn, course_id)
+            repeats = duplicate_summary(conn, course_id)
         for draft in found:
             draft['title'] = (read_upload(root, draft['upload_id']) or {}).get('title') or '已删除的资料'
-        return jsonify(points=points, drafts=found)
+        return jsonify(points=points, drafts=found, duplicates=repeats)
 
     @app.post('/api/courses/<int:course_id>/knowledge')
     def add_point(course_id):
@@ -683,4 +688,8 @@ def register_knowledge(app, db, root, queue, topics):
             raise KnowledgeError('资料不存在。', 404)
         with db() as conn:
             result = confirm(conn, upload_id, data, record)
-        return jsonify(result)
+            new_ids = result.pop('created_ids')
+            check = start_check(conn, record['course_id'], upload_id, new_ids) if checks and new_ids else None
+        if check is not None:
+            checks().submit(check)
+        return jsonify({**result, 'check': check})

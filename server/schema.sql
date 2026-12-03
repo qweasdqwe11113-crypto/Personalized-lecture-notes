@@ -396,6 +396,40 @@ ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS progress text NOT NULL DEF
 ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS segments jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS agent jsonb;
 
+-- After each confirmation the 知识点查重 Agent looks for new points that mean the same as another point
+--   of the library under a different name (same names are already filed together by confirm). A check
+--   covers the points that confirmation created (point_ids); agent keeps its steps.
+CREATE TABLE IF NOT EXISTS knowledge_checks (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ course_id integer NOT NULL REFERENCES courses(id),
+ upload_id text NOT NULL DEFAULT '',
+ point_ids integer[] NOT NULL,
+ status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
+ agent jsonb,
+ error text NOT NULL DEFAULT '',
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- One suspected pair: point_id is from the check's batch, other_id the point it may repeat. suggested:
+--   the agent judged them the same (ticked in the dialog); otherwise only the names are close. The
+--   teacher merges a pair (point_id goes into other_id) or dismisses it; a dismissed pair of names is
+--   not offered again. Ids are not foreign keys: a merge deletes a point while pairs still name it.
+CREATE TABLE IF NOT EXISTS knowledge_duplicates (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ check_id bigint NOT NULL REFERENCES knowledge_checks(id),
+ course_id integer NOT NULL REFERENCES courses(id),
+ point_id integer NOT NULL,
+ other_id integer NOT NULL,
+ point_name text NOT NULL,
+ other_name text NOT NULL,
+ reason text NOT NULL DEFAULT '',
+ suggested boolean NOT NULL DEFAULT true,
+ status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','merged','dismissed')),
+ decided_at timestamptz,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS knowledge_duplicates_course ON knowledge_duplicates(course_id, status);
+
 -- A lesson design waiting for the teacher's confirmation is a finished run that is not a lecture
 -- yet. Every other finished run still has to point at its lecture, as before.
 ALTER TABLE generation_runs DROP CONSTRAINT IF EXISTS generation_runs_check;

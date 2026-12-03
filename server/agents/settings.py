@@ -13,7 +13,7 @@ from threading import Lock
 from flask import jsonify, request
 
 KINDS = {'grading': '阅卷 Agent', 'retrieval': '学情检索 Agent', 'quiz': '出题核对 Agent',
-         'knowledge': '知识点补漏 Agent'}
+         'knowledge': '知识点补漏 Agent', 'duplicates': '知识点查重 Agent'}
 SETTING = 'agents'
 REMEMBERED = 4     # tool answers kept, for the models tried most recently
 

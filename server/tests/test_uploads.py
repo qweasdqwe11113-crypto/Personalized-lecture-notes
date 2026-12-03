@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from flask import Flask
-from retrieval.uploads import ImportError, clean_text, extract, public_target, register_uploads, slide_texts
+from retrieval.uploads import ImportError, clean_text, extract, page_list, public_target, register_uploads, slide_texts
 from retrieval.vision import ImageJobs
 
 
@@ -80,6 +80,28 @@ class UploadTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.json)
         content = self.client.get('/api/uploads/' + response.json['upload']['id']).json['upload']['content']
         self.assertEqual(content, '第一章 有理数\n点A 与点B 的距离')
+
+    def test_pdf_glyph_numbers_are_dropped_and_their_pages_named(self):
+        # A font with no character map: pypdf gives /cid036/cid073… for "Chapter", pdfminer (cid:36).
+        garbled = '/cid036/cid073/cid066/cid081/cid085/cid070/cid083/cid001/cid63156/cid027'
+        texts = ['Chapter 3\nTransport Layer', garbled + '\nwhen connection begins,\nincrease rate exponentially',
+                 'TCP slow start (cid:12)', garbled + '\n' + garbled.replace('/cid0', '/cid1')]
+        pages = [type('Page', (), {'extract_text': lambda self, text=text: text})() for text in texts]
+        reader = type('Reader', (), {'is_encrypted': False, 'pages': pages})()
+        with patch('pypdf.PdfReader', return_value=reader), patch('retrieval.uploads.prepare_images', return_value=[]):
+            warnings = []
+            self.assertEqual(extract(b'%PDF-1.7', '课件.pdf', warnings).split('\n'),
+                             ['Chapter 3', 'Transport Layer', 'when connection begins,', 'increase rate exponentially',
+                              'TCP slow start', ''])
+            self.assertEqual(len(warnings), 1)
+            self.assertTrue(warnings[0].startswith('第 2、4 页（共 2/4 页）的文字在 PDF 里是没有字符对照的字体编码'))
+            response = self.client.post('/api/uploads', data={'file': (BytesIO(b'%PDF-1.7'), '课件.pdf')})
+            self.assertTrue(self.app.extensions['upload_images'].wait_idle(10))
+        self.assertEqual(response.status_code, 201, response.json)
+        self.assertIn(warnings[0], response.json['upload']['warnings'])
+        listed = self.client.get('/api/uploads').json['uploads'][0]
+        self.assertIn(warnings[0], listed['warnings'])
+        self.assertEqual((page_list([2, 3, 4, 7, 9, 10]), page_list(list(range(1, 40, 2)), shown=3)), ('2—4、7、9—10', '1、3、5等'))
 
     def test_long_pdf_is_accepted(self):
         class Page:

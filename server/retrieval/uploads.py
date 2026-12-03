@@ -41,6 +41,10 @@ COMPAT = {code: unicodedata.normalize('NFKC', chr(code)) for code in [*range(0x2
 # Wingdings bullets come out as a letter glued to the line ("nIntroduction", "§For a…"). A
 # document is treated as using them only when the pattern recurs, so prose is left alone.
 BULLETS = (re.compile(r'^n(?=[A-Z0-9])', re.M), re.compile(r'^§(?=\S)', re.M))
+# A font embedded without a character map (common in PDFs converted by LibreOffice) gives pypdf glyph
+# numbers, /cid036/cid073…, instead of letters; pdfminer writes (cid:36). They are not text and read as
+# noise to the model, so they go; pages that lose much of their text this way are named in a warning.
+GLYPHS = re.compile(r'/cid\d+|\(cid:\d+\)')
 
 
 class ImportError(ValueError):
@@ -93,11 +97,12 @@ def clean_text(text, pdf=False):
     return clean_pages([text])[0] if pdf else text.replace('\r\n', '\n').replace('\r', '\n').translate(CONTROLS)
 
 
-def clean_pages(pages):
+def clean_pages(pages, unreadable=None):
     """Clean each PDF page with rules decided once for the whole document.
 
     Deciding per document keeps page texts consistent with the stored full text, which is the
     pages joined by newlines; knowledge recognition files page ranges of the same text.
+    unreadable: a list that receives the numbers of pages that were mostly glyph numbers.
     """
     pages = [clean_text(page) for page in pages]
     whole = '\n'.join(pages)
@@ -106,7 +111,13 @@ def clean_pages(pages):
         table |= FOUNDER | FOUNDER_SYMBOLS
     bullets = [pattern for pattern in BULLETS if len(pattern.findall(whole)) >= 5]
     result = []
-    for page in pages:
+    for n, page in enumerate(pages, 1):
+        codes = sum(map(len, GLYPHS.findall(page)))
+        if codes:
+            if unreadable is not None and codes >= max(40, len(page) // 5):
+                unreadable.append(n)
+            page = '\n'.join(line.strip() for line in GLYPHS.sub(' ', page).split('\n') if line.strip())
+            page = re.sub(r' {2,}', ' ', page)
         page = page.translate(table)
         for pattern in bullets:
             page = pattern.sub('• ', page)
@@ -114,8 +125,25 @@ def clean_pages(pages):
     return result
 
 
-def pdf_pages(reader):
-    return clean_pages([page.extract_text() or '' for page in reader.pages])
+def pdf_pages(reader, unreadable=None):
+    return clean_pages([page.extract_text() or '' for page in reader.pages], unreadable)
+
+
+def page_list(numbers, shown=8):
+    """[2, 3, 4, 7, 9, 10] -> '2—4、7、9—10'; past `shown` runs it ends with 等."""
+    runs = []
+    for n in numbers:
+        if runs and runs[-1][1] == n - 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    text = '、'.join(f'{a}' if a == b else f'{a}—{b}' for a, b in runs[:shown])
+    return text + ('等' if len(runs) > shown else '')
+
+
+def unreadable_warning(pages, total):
+    return (f'第 {page_list(pages)} 页（共 {len(pages)}/{total} 页）的文字在 PDF 里是没有字符对照的字体编码，读不出来，已经去掉；'
+            '这些页的内容可能识别不全。若有原始的 PPTX 或 DOCX，建议改为上传原文件。')
 
 
 def _shape_lines(shapes):
@@ -155,7 +183,8 @@ def _unpacked_size(raw):
             raise ImportError('文档解压后过大，请拆分文件。')
 
 
-def extract(raw, filename):
+def extract(raw, filename, warnings=None):
+    """The document's text. warnings: a list that receives what the teacher should know about it."""
     ext = Path(filename).suffix.lower()
     if ext in {'.ppt', '.doc'}:
         raise ImportError(f'不支持旧版 {ext[1:].upper()} 格式，请在 Office 或 WPS 中另存为 {ext[1:].upper()}X 后上传。')
@@ -183,7 +212,11 @@ def extract(raw, filename):
         reader = PdfReader(BytesIO(raw))
         if reader.is_encrypted:
             raise ImportError('请先解密 PDF，再上传。')
-        return '\n'.join(pdf_pages(reader))
+        unreadable = []
+        pages = pdf_pages(reader, unreadable)
+        if unreadable and warnings is not None:
+            warnings.append(unreadable_warning(unreadable, len(pages)))
+        return '\n'.join(pages)
     except ImportError:
         raise
     except Exception as exc:
@@ -359,6 +392,7 @@ def register_uploads(app, root, check_scope=None):
 
     @app.post('/api/uploads')
     def create_upload():
+        warnings = []
         try:
             if request.mimetype == 'multipart/form-data':
                 course_id, class_id = scope_ids(request.form)
@@ -369,7 +403,7 @@ def register_uploads(app, root, check_scope=None):
                 raw = file.read(MAX_BYTES + 1)
                 if not raw or len(raw) > MAX_BYTES:
                     raise ImportError(f'文件不能为空，且不能超过 {MAX_BYTES >> 20} MB。')
-                content = '' if Path(filename).suffix.lower() in assets.EXTENSIONS else extract(raw, filename)
+                content = '' if Path(filename).suffix.lower() in assets.EXTENSIONS else extract(raw, filename, warnings)
                 title = request.form.get('title', '').strip() or Path(filename).stem
                 kind, source_url = 'file', ''
             else:
@@ -391,7 +425,7 @@ def register_uploads(app, root, check_scope=None):
                 elif mime.startswith('text/'):
                     content, title = decode_text(raw, charset), filename
                 elif Path(filename).suffix.lower() in {'.pdf', '.docx', '.pptx'}:
-                    content, title = extract(raw, filename), Path(filename).stem
+                    content, title = extract(raw, filename, warnings), Path(filename).stem
                 else:
                     raise ImportError('网址内容不支持，请使用网页、文本、PDF、DOCX 或 PPTX 的直接链接。')
                 custom_title = data.get('title', '')
@@ -399,7 +433,6 @@ def register_uploads(app, root, check_scope=None):
                     raise ImportError('资料名称格式不正确。')
                 title = custom_title.strip() or title
                 kind = 'url'
-            warnings = []
             content = content.strip()
             # A document with text is saved now and its pictures are pulled out in the background; one
             # without text (scanned pages, pictures only) is read here, since its pictures are all it has.
