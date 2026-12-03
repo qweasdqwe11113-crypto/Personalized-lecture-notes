@@ -1,12 +1,16 @@
 """Course knowledge library and recognition contracts; the model and the upload store are fixtures."""
+from io import BytesIO
 import json
 from threading import Lock
 from unittest.mock import patch
 
 from test_profiles import ProfileDatabaseFixture, module
+from agents import knowledgegap
 from course.classes import ensure_course_structure, library_ids
 from course import knowledge
-from course.knowledge import KnowledgeQueue, blocks, parse_points, strip_furniture, structure
+from course.knowledge import (KnowledgeError, KnowledgeQueue, PROMPT_CHARS, blocks, confirmed_items, merge_points,
+                              parse_points, plan_segments, strip_furniture, structure)
+from llm.qwen import ModelResult
 
 NOTES = '\n'.join([
     '第二章 随机变量与分布', '',
@@ -16,6 +20,30 @@ NOTES = '\n'.join([
 ])
 UPLOAD = {'id': 'a' * 32, 'title': '第二章讲义', 'filename': 'chapter2.md', 'source_url': '', 'content': NOTES,
           'kind': 'file', 'raw': NOTES.encode()}
+
+
+def slide_text(n):
+    """About 110 characters no other slide repeats, so none of it is taken for page furniture."""
+    return f'第{n}页讲解：' + ''.join(chr(0x4E00 + n * 131 + i) for i in range(100))
+
+
+def deck(count):
+    """A PPTX of count slides: slide n is titled 「主题k 第n页」 for k = (n-1)//5 and has notes."""
+    from pptx import Presentation
+    presentation = Presentation()
+    for n in range(1, count + 1):
+        slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+        slide.shapes.title.text = f'主题{(n - 1) // 5} 第{n}页 {chr(0x9000 + n)}'   # not the same on every slide
+        slide.placeholders[1].text = slide_text(n)
+        slide.notes_slide.notes_text_frame.text = f'讲第{n}页时提问{chr(0x9100 + n)}'
+    buffer = BytesIO()
+    presentation.save(buffer)
+    return buffer.getvalue()
+
+
+def call(name, arguments, ident=None):
+    return {'id': ident or f'call-{name}', 'type': 'function',
+            'function': {'name': name, 'arguments': json.dumps(arguments, ensure_ascii=False)}}
 
 
 class RuleTests(ProfileDatabaseFixture):
@@ -61,9 +89,68 @@ class RuleTests(ProfileDatabaseFixture):
             parse_points('不是 JSON', 5)
         with self.assertRaises(module.ModelError):
             parse_points('{"points": [{"name": "x"}]}', 5)
+        # One segment's points are clamped to its own units, and a segment may hold none.
+        _, items = parse_points(json.dumps({'points': [{'name': '跨段', 'units': [3, 40]}]}), 30, 21)
+        self.assertEqual(items[0]['units'], [21, 30])
+        self.assertEqual(parse_points('{"points": []}', 30, 21, allow_empty=True), ('', []))
+
+    def test_there_is_no_limit_on_the_number_of_points(self):
+        reply = {'points': [{'name': f'知识点{n}', 'units': [n, n]} for n in range(1, 91)]}
+        _, items = parse_points(json.dumps(reply, ensure_ascii=False), 100)
+        self.assertEqual(len(items), 90)
+        self.assertEqual(len(confirmed_items({'items': items}, 100)), 90)
+        self.assertEqual(knowledge.rule_items('第一章', [{'title': f'节{n}', 'number': f'1.{n}', 'units': [n, n]}
+                                                          for n in range(1, 81)])[-1]['name'], '节80')
+        with self.assertRaises(KnowledgeError):
+            confirmed_items({'items': []}, 100)
+
+    def test_long_material_is_read_in_segments_cut_at_headings_or_with_overlap(self):
+        units = [(f'第 {n} 页', '内' * 500) for n in range(1, 101)]
+        self.assertEqual(plan_segments(units[:40]), [(1, 40)])
+        # No headings: about the same size each, two units shared, and a short tail joins the last segment.
+        self.assertEqual(plan_segments(units), [(1, 34), (33, 66), (65, 100)])
+        # Section headings near the size limit end a segment, with no overlap.
+        sections = [{'number': '3.2', 'title': 'b', 'units': [30, 61]}, {'number': '3.3', 'title': 'c', 'units': [62, 100]},
+                    {'number': '3.1', 'title': 'a', 'units': [1, 29]}]
+        self.assertEqual(plan_segments(units, sections), [(1, 29), (30, 61), (62, 100)])
+        # Dense pages: each segment stays within one call's characters, and every unit is read.
+        dense = [(f'第 {n} 页', '密' * 3000) for n in range(1, 51)]
+        plan = plan_segments(dense)
+        self.assertTrue(all(sum(len(t) for _, t in dense[a - 1:b]) <= PROMPT_CHARS for a, b in plan))
+        self.assertEqual(set().union(*(range(a, b + 1) for a, b in plan)), set(range(1, 51)))
+        self.assertEqual((plan[0][0], plan[-1][1]), (1, 50))
+
+    def test_segments_merge_points_by_name_and_a_far_repeat_keeps_the_first_range(self):
+        items = []
+        merge_points(items, [dict(name='停等协议', units=[30, 34], summary='', section=''),
+                             dict(name='流水线协议', units=[35, 36], summary='s', section='')])
+        merge_points(items, [dict(name='流水线协议', units=[35, 40], summary='', section='3.4'),
+                             dict(name='停等协议（stop-and-wait）', units=[41, 42], summary='', section=''),
+                             dict(name='停等协议', units=[90, 92], summary='复习', section='')])
+        self.assertEqual([(i['name'], i['units']) for i in items],
+                         [('停等协议', [30, 34]), ('流水线协议', [35, 40]), ('停等协议（stop-and-wait）', [41, 42])])
+        self.assertEqual((items[1]['summary'], items[1]['section']), ('s', '3.4'))
+
+    def test_gaps_are_uncovered_runs_with_text_and_not_outline_pages(self):
+        text = '正文' * 50
+        units = [(f'第 {n} 页', text) for n in range(1, 21)]
+        units[4] = ('第 5 页', 'Chapter 3: roadmap\n' + text)
+        units[6] = ('第 7 页', '图 3.1')
+        units[15] = ('第 16 页', '本章小结\n' + text)
+        items = [dict(name='a', units=[1, 3]), dict(name='b', units=[9, 12])]
+        runs = knowledgegap.gaps(units, items, toc=[14])
+        # 4 alone (5 is a roadmap); 6—8 runs through the nearly empty 7; 14 is contents and 16 a summary.
+        self.assertEqual([r['units'] for r in runs], [[4, 4], [6, 8], [13, 13], [15, 15], [17, 20]])
+        # Switched off (or no tool calls): the draft stays as it is and says which pages no point covers.
+        same, record = knowledgegap.check(units, items, [14], '讲义', call_model=None, gate=Lock(), model='m',
+                                          ready=lambda: (False, '知识点补漏 Agent已在设置里关闭。'))
+        self.assertIs(same, items)
+        self.assertEqual((record['status'], record['gaps'][0], record['actions']), ('skipped', [4, 4], []))
+        clean = knowledgegap.check(units[:3], items[:1], [], '讲义', call_model=None, gate=Lock(), model='m', ready=None)[1]
+        self.assertEqual(clean['status'], 'clean')
 
 
-class LibraryTests(ProfileDatabaseFixture):
+class RecognitionFixture(ProfileDatabaseFixture):
     def setUp(self):
         super().setUp()
         with self.fixture_db() as conn:
@@ -103,6 +190,8 @@ class LibraryTests(ProfileDatabaseFixture):
         self.assertTrue(self.queue.wait_idle(10))
         return self.json('get', f"/api/knowledge/drafts/{self.upload['id']}")
 
+
+class LibraryTests(RecognitionFixture):
     def test_backfill_files_lesson_points_under_their_course(self):
         with self.fixture_db() as conn:
             rows = conn.execute('SELECT id,course_id,chapter FROM knowledge_points ORDER BY id').fetchall()
@@ -126,7 +215,9 @@ class LibraryTests(ProfileDatabaseFixture):
             shelf = [r['name'] for r in conn.execute('SELECT name FROM knowledge_points WHERE id=ANY(%s) ORDER BY position,id',
                                                      (library_ids(conn, self.course),))]
         self.assertEqual(sent['library'], shelf)
-        self.assertEqual(self.calls[0].prompt_version, 'knowledge-recognition-v2')
+        self.assertEqual(self.calls[0].prompt_version, 'knowledge-recognition-v3')
+        self.assertNotIn('segment', sent)
+        self.assertNotIn('6—25', body['messages'][0]['content'])
         self.assertIn('逐字使用 library 中的名称', body['messages'][0]['content'])
         self.assertTrue(all(u['label'].endswith('段') for u in detail['units']))
         # The teacher renames one point, adds one whose name the library already has, and keeps the other.
@@ -250,3 +341,94 @@ class LibraryTests(ProfileDatabaseFixture):
         with self.fixture_db() as conn:
             self.assertEqual(library_ids(conn, self.course)[3:5], [p for p in [
                 conn.execute("SELECT id FROM knowledge_points WHERE name=%s", (n,)).fetchone()['id'] for n in ('泊松分布', '联合分布')]])
+
+
+class SegmentedRecognitionTests(RecognitionFixture):
+    """A 50-slide deck: two segments, a hole the model leaves on slides 21—25, and the 补漏 Agent."""
+
+    def setUp(self):
+        super().setUp()
+        raw = deck(50)
+        self.upload.update(filename='deck.pptx', raw=raw, content='\n'.join(knowledge.slide_texts(raw)))
+        self.agent_replies = [
+            [call('read_pages', {'first': 21, 'last': 25}, 'r1'), call('list_points', {'first': 21, 'last': 25}, 'r2')],
+            [call('extend_point', {'name': '知识点3', 'first': 21, 'last': 21}, 'a1'),
+             call('add_point', {'name': '重叠', 'first': 19, 'last': 22, 'summary': '跨到别的知识点'}, 'a2'),
+             call('add_point', {'name': '知识点4', 'first': 22, 'last': 24, 'summary': '主题四'}, 'a3'),
+             call('finish', {}, 'a4')],
+            [call('skip_pages', {'first': 25, 'last': 25, 'reason': '本页只是小结'}, 'a5'), call('finish', {'note': '补上了主题四'}, 'a6')],
+        ]
+        self.ready = (True, '')
+        self.queue.gap_check = lambda units, items, toc, title: knowledgegap.check(
+            units, items, toc, title, call_model=self.model, gate=Lock(), model='fixture-model', ready=lambda: self.ready)
+
+    def model(self, prepared, on_attempt):
+        on_attempt()
+        self.calls.append(prepared)
+        body = json.loads(prepared.body)
+        if 'tools' in body:
+            return ModelResult('', {'total_tokens': 100}, tool_calls=self.agent_replies.pop(0))
+        sent = json.loads(body['messages'][1]['content'])
+        first, last = sent['segment']['units']
+        # One point per topic of five slides, as far as this segment sees it; topic 4 (slides 21—25) is missed.
+        points = [{'name': f'知识点{k}', 'units': [max(first, 5 * k + 1), min(last, 5 * k + 5)], 'summary': f'主题{k}'}
+                  for k in range(10) if k != 4 and 5 * k + 1 <= last and 5 * k + 5 >= first]
+        return ModelResult(json.dumps({'chapter': '第三章 运输层', 'points': points}, ensure_ascii=False))
+
+    def test_a_deck_is_read_in_parts_and_the_agent_fills_the_hole(self):
+        detail = self.recognize()
+        draft = detail['draft']
+        self.assertEqual(len(detail['units']), 50)
+        self.assertTrue(detail['units'][0]['label'] == '第 1 页' and '主题0 第1页' in detail['units'][0]['preview'])
+        self.assertEqual([(s['units'], s['status']) for s in draft['segments']], [([1, 25], 'model'), ([24, 50], 'model')])
+        recognition = [json.loads(json.loads(c.body)['messages'][1]['content']) for c in self.calls if 'tools' not in json.loads(c.body)]
+        self.assertEqual(recognition[1]['segment'], {'index': 2, 'of': 2, 'units': [24, 50], 'total_units': 50})
+        self.assertEqual([p['name'] for p in recognition[1]['earlier']], [f'知识点{k}' for k in (0, 1, 2, 3)])
+        self.assertEqual([u['n'] for u in recognition[1]['units']][:2], [24, 25])
+        self.assertIn('备注：讲第24页时提问' + chr(0x9100 + 24), recognition[1]['units'][0]['text'])
+        # The two segments' 知识点9 is one point; the agent widened 知识点3 and added 知识点4 between the others.
+        self.assertEqual([(i['name'], i['units'], i['source']) for i in draft['items']][2:6],
+                         [('知识点2', [11, 15], 'model'), ('知识点3', [16, 21], 'model'), ('知识点4', [22, 24], 'agent'),
+                          ('知识点5', [26, 30], 'model')])
+        self.assertEqual(len(draft['items']), 10)
+        self.assertIn('延伸到第 16—21 页', draft['items'][3]['note'])
+        agent = draft['agent']
+        self.assertEqual((agent['status'], agent['gaps'], agent['left']), ('finished', [[21, 25]], []))
+        self.assertEqual([a['kind'] for a in agent['actions']], ['extend', 'add', 'skip'])
+        self.assertEqual(agent['actions'][2]['reason'], '本页只是小结')
+        self.assertIn('补上了主题四', agent['note'])
+        errors = [step.get('error') for step in agent['record']['trace']]
+        self.assertEqual(errors.count('refused'), 2)   # the overlapping add, and the first finish with slide 25 open
+        first_agent = json.loads(next(c.body for c in self.calls if 'tools' in json.loads(c.body)))
+        self.assertEqual(json.loads(first_agent['messages'][1]['content'])['gaps'][0]['units'], [21, 25])
+        self.assertEqual(draft['progress'], '')
+        # The draft list and the confirm step take every point, the agent's too.
+        listed = self.json('get', f'/api/courses/{self.course}/knowledge')['drafts'][0]
+        self.assertEqual((listed['count'], listed['progress']), (10, ''))
+        result = self.json('post', f"/api/knowledge/drafts/{self.upload['id']}/confirm",
+                           {'items': draft['items'], 'version': draft['version']})
+        self.assertEqual(result['created'], 10)
+
+    def test_with_the_agent_off_the_draft_lists_the_uncovered_pages(self):
+        self.ready = (False, '知识点补漏 Agent已在设置里关闭。')
+        draft = self.recognize()['draft']
+        self.assertNotIn('知识点4', [i['name'] for i in draft['items']])
+        self.assertEqual((draft['agent']['status'], draft['agent']['gaps']), ('skipped', [[21, 25]]))
+        self.assertFalse(any('tools' in json.loads(c.body) for c in self.calls))
+
+    def test_a_failed_segment_falls_back_to_headings_and_says_where(self):
+        replies = iter([module.ModelError('timeout', '模型服务超时')])
+        model = self.model
+
+        def flaky(prepared, on_attempt):
+            sent = json.loads(json.loads(prepared.body)['messages'][1]['content'])
+            if 'tools' not in json.loads(prepared.body) and sent['segment']['index'] == 2:
+                raise next(replies)
+            return model(prepared, on_attempt)
+        self.queue.call_model = flaky
+        self.ready = (False, '关闭')
+        draft = self.recognize()['draft']
+        self.assertEqual(draft['method'], 'rules+model')
+        self.assertEqual([s['status'] for s in draft['segments']], ['model', 'rules'])
+        self.assertIn('第 2 部分（第 24—50 页）模型识别未完成', draft['notice'])
+        self.assertEqual(draft['items'][-1]['name'], '知识点3')

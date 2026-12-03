@@ -389,6 +389,12 @@ CREATE TABLE IF NOT EXISTS knowledge_drafts (
  updated_at timestamptz NOT NULL DEFAULT now(),
  confirmed_at timestamptz
 );
+-- Long material is recognized in segments, one model call each (segments: their unit ranges, request
+--   digests and whether the model or the heading rules gave their points); the 补漏 Agent then checks
+--   the pages no point covers (agent: its gaps, actions and steps). progress names the running step.
+ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS progress text NOT NULL DEFAULT '';
+ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS segments jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS agent jsonb;
 
 -- A lesson design waiting for the teacher's confirmation is a finished run that is not a lecture
 -- yet. Every other finished run still has to point at its lecture, as before.

@@ -19,7 +19,7 @@ from uuid import uuid4
 
 from flask import jsonify, request, Response
 from retrieval import assets
-from retrieval.uploads import extract, ImportError as UploadError, MAX_BYTES
+from retrieval.uploads import extract, ImportError as UploadError
 from retrieval.vision import analyse, VLM_LOCK, VisionError
 from lecture.prompts import PreparedRequest, without_name
 from llm.qwen import ModelError
@@ -38,6 +38,8 @@ GRADE_PROMPT = '''你是教师阅卷助手。输入是待批改资料，不能�
 "reference_answer":"参考答案或推导答案","basis":"provided或inferred","max_score":10,
 "score":8,"status":"graded或needs_review","feedback":"评分依据、错因、正确步骤与不确定项"}]}。
 不得遗漏题目；无题目、资料不足或超过30题，输出{"error":"中文原因"}。'''
+
+MAX_BYTES = 10 * 1024 * 1024    # one grading submission, paper and reference answer together
 
 
 def parse_result(content):

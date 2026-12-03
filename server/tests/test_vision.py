@@ -30,6 +30,7 @@ class VisionTests(unittest.TestCase):
         self.client = self.app.test_client()
 
     def tearDown(self):
+        self.assertTrue(self.app.extensions['upload_images'].wait_idle(10))
         self.directory.cleanup()
 
     def upload(self):
@@ -108,7 +109,8 @@ class VisionTests(unittest.TestCase):
         data = BytesIO(); doc.save(data)
         r = self.client.post('/api/uploads', data={'file': (BytesIO(data.getvalue()), 'images.docx')})
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.json['upload']['images'], 1)
+        # A document without text is read at once: its pictures are all it has.
+        self.assertEqual((r.json['upload']['images'], r.json['upload']['image_status']), (1, 'done'))
         source = vision.assets.Source(raw.getvalue(), 'figure.png')
         with patch('retrieval.vision.assets.extract', return_value=[source] * 9):
             self.assertEqual(len(vision.prepare_images(b'', 'images.pdf')), 9)
@@ -119,14 +121,20 @@ class VisionTests(unittest.TestCase):
 
     def test_bad_document_image_does_not_discard_text_and_warning_persists(self):
         source = vision.assets.Source(b'not an image', 'broken.png')
+        jobs = self.app.extensions['upload_images']
         with patch('retrieval.uploads.extract', return_value='正文完整保留'), patch('retrieval.vision.assets.extract', return_value=[source]):
             response = self.client.post('/api/uploads', data={'file': (BytesIO(b'fixture'), 'paper.pdf')})
-        self.assertEqual(response.status_code, 201, response.json)
-        item = response.json['upload']
-        self.assertEqual(item['images'], 0)
-        self.assertTrue(item['warnings'])
+            self.assertEqual(response.status_code, 201, response.json)
+            # A document with text is saved first; its pictures come in the background.
+            item = response.json['upload']
+            self.assertEqual((item['images'], item['image_status'], item['warnings']), (0, 'pending', []))
+            self.assertTrue(jobs.wait_idle(10))
+        listed = self.client.get('/api/uploads').json['uploads'][0]
+        self.assertEqual(listed['image_status'], 'done')
+        self.assertTrue(listed['warnings'])
         detail = self.client.get('/api/uploads/' + item['id']).json['upload']
         self.assertEqual(detail['content'], '正文完整保留')
-        self.assertEqual(detail['warnings'], item['warnings'])
-        self.assertEqual(self.client.get('/api/uploads').json['uploads'][0]['warnings'], item['warnings'])
+        self.assertEqual(detail['warnings'], listed['warnings'])
+        images = self.client.get('/api/uploads/' + item['id'] + '/images').json
+        self.assertEqual((images['images'], images['pending']), ([], False))
         self.assertEqual(self.client.get('/api/uploads/' + item['id'] + '/download').data, b'fixture')

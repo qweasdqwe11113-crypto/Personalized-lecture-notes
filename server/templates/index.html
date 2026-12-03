@@ -342,7 +342,7 @@
     <div class="upload-tabs" role="tablist" aria-label="资料上传模式"><button id="upload-file-tab" role="tab" aria-selected="true" aria-controls="upload-file-pane" type="button">本地上传</button><button id="upload-url-tab" role="tab" aria-selected="false" aria-controls="upload-url-pane" tabindex="-1" type="button">网址上传</button></div>
     <form id="upload-file-pane" role="tabpanel" aria-labelledby="upload-file-tab">
      <label for="upload-file-title">资料名称 <span>选填，默认使用文件名</span></label><input id="upload-file-title" maxlength="120" placeholder="例如：一元一次方程教学参考">
-     <label class="upload-dropzone" id="upload-dropzone" for="upload-file"><span class="upload-symbol" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#upload"></use></svg></span><strong>点击选择文件，或拖拽到这里</strong><span>支持 TXT、MD、PDF、DOCX 和图片，单个文件不超过 10 MB</span><input id="upload-file" type="file" accept=".txt,.md,.pdf,.docx,.png,.jpg,.jpeg,.webp,.bmp,.gif,.tif,.tiff" required></label>
+     <label class="upload-dropzone" id="upload-dropzone" for="upload-file"><span class="upload-symbol" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#upload"></use></svg></span><strong>点击选择文件，或拖拽到这里</strong><span>支持 TXT、MD、PDF、DOCX、PPTX 和图片，单个文件不超过 50 MB</span><input id="upload-file" type="file" accept=".txt,.md,.pdf,.docx,.pptx,.png,.jpg,.jpeg,.webp,.bmp,.gif,.tif,.tiff" required></label>
      <p id="upload-file-selection" class="helper" role="status">尚未选择文件</p>
      <button id="upload-file-submit" type="submit" class="primary"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#upload"></use></svg>上传并解析资料</button>
     </form>
@@ -497,12 +497,13 @@
   </form>
 <section class="panel" data-settings="service"><div class="section-heading"><h2>服务检测</h2><button id="check-health" class="secondary" type="button">重新检测</button></div><p id="health-summary" class="helper" role="status">读取配置状态…</p><p class="helper">课程、学生和讲义都保存在这台电脑上；生成内容时，只把需要的材料发给你配置的模型服务。详见「隐私说明」。</p></section>
 <section class="panel agents-panel" data-settings="agents" aria-labelledby="agents-title"><div class="section-heading"><h2 id="agents-title">Agent</h2><button id="check-agents" class="secondary" type="button" disabled>检测工具调用</button></div>
- <p class="helper">阅卷、学情补充和出题核对里判断难的部分交给 Agent：由模型决定调用哪些程序工具，比如重新识读、检索资料、复算。结果仍是草稿，由你确认；Agent 不会修改学生画像。</p>
+ <p class="helper">阅卷、学情补充、出题核对和知识点补漏里判断难的部分交给 Agent：由模型决定调用哪些程序工具，比如重新识读、检索资料、复算。结果仍是草稿，由你确认；Agent 不会修改学生画像。</p>
  <p id="agents-tools" class="agents-tools helper" role="status" aria-live="polite">正在读取…</p>
  <div class="agents-switches">
   <label class="settings-check"><input type="checkbox" data-agent="grading" disabled>阅卷 Agent</label><p class="helper">逐题复查看不清、拿了部分分或没有参考答案的题。</p>
   <label class="settings-check"><input type="checkbox" data-agent="retrieval" disabled>学情检索 Agent</label><p class="helper">按学生的错因到整门课里找前置知识的例题和讲解，作为学情补充。</p>
   <label class="settings-check"><input type="checkbox" data-agent="quiz" disabled>出题核对 Agent</label><p class="helper">出题后独立求解、复算和查重，答案对不上的题重出或交给你核对。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="knowledge" disabled>知识点补漏 Agent</label><p class="helper">识别知识点后，查看没有被任何知识点覆盖的正文页，补上漏掉的知识点或延伸相邻知识点的范围。</p>
  </div>
  <p id="agents-status" class="helper" role="status" aria-live="polite"></p>
 </section>
@@ -777,6 +778,7 @@
  <div class="lesson-dialog-header"><h2 id="knowledge-dialog-title">确认知识点</h2><button type="button" class="lesson-dialog-close" id="knowledge-dialog-close" aria-label="关闭知识点确认窗口"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
  <form id="knowledge-dialog-form" class="dialog-body editor-form"><p class="lesson-dialog-intro" id="knowledge-dialog-meta"></p>
   <p class="check-warning" id="knowledge-dialog-notice" hidden></p>
+  <div id="knowledge-dialog-agent" class="knowledge-agent" hidden></div>
   <label for="knowledge-dialog-chapter">章节</label><input id="knowledge-dialog-chapter" maxlength="100" list="knowledge-chapters">
   <p class="helper">逐条核对名称和资料范围（鼠标停在范围上可预览起始页）。「并入上一条」合并范围，「删除」不加入；与知识点库同名的会合并到已有知识点，并补充这段资料。</p>
   <ol id="knowledge-dialog-items" class="knowledge-items"></ol>

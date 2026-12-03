@@ -18,11 +18,12 @@ from zipfile import ZipFile
 
 from flask import jsonify, request, send_file
 from retrieval import assets
-from retrieval.vision import VisionError, prepare_images, store_images, register_vision
+from retrieval.vision import DOCUMENTS, ImageJobs, VisionError, prepare_images, store_images, register_vision
 
-MAX_BYTES = 10 * 1024 * 1024
-MAX_TEXT = 200000
-EXTENSIONS = {'.txt', '.md', '.pdf', '.docx'}
+MAX_BYTES = 50 * 1024 * 1024         # one uploaded or imported file
+MAX_TEXT = 1_000_000                 # characters of text one upload keeps
+MAX_UNZIPPED = 300 * 1024 * 1024     # a DOCX or PPTX unpacked, against archive bombs
+EXTENSIONS = {'.txt', '.md', '.pdf', '.docx', '.pptx'}
 # PDF extractors emit control characters for figure labels and unmapped glyphs; they carry no
 # text, and PostgreSQL rejects NUL. Tab and newline stay.
 CONTROLS = dict.fromkeys([*range(0, 9), 11, 12, *range(14, 32), 127])
@@ -117,19 +118,59 @@ def pdf_pages(reader):
     return clean_pages([page.extract_text() or '' for page in reader.pages])
 
 
+def _shape_lines(shapes):
+    """Text of slide shapes in their order on the slide: text boxes, tables row by row, groups opened."""
+    lines = []
+    for shape in shapes:
+        if getattr(shape, 'shapes', None) is not None and not getattr(shape, 'has_text_frame', False):
+            lines += _shape_lines(shape.shapes)
+        elif getattr(shape, 'has_text_frame', False) and shape.has_text_frame:
+            lines += shape.text_frame.text.replace('\v', '\n').split('\n')
+        elif getattr(shape, 'has_table', False) and shape.has_table:
+            lines += [' | '.join(cell.text.replace('\v', ' ').replace('\n', ' ') for cell in row.cells)
+                      for row in shape.table.rows]
+    return lines
+
+
+def slide_texts(raw):
+    """Each slide's text, its title first, then the speaker notes as 「备注：…」. Knowledge recognition
+    reads the slides as pages, like the pages of a PDF."""
+    from pptx import Presentation
+    slides = []
+    for slide in Presentation(BytesIO(raw)).slides:
+        title = slide.shapes.title
+        lines = _shape_lines([title] if title is not None else []) + _shape_lines(
+            shape for shape in slide.shapes if title is None or shape.shape_id != title.shape_id)
+        if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None:
+            notes = ' '.join(slide.notes_slide.notes_text_frame.text.split())
+            if notes:
+                lines.append('备注：' + notes)
+        slides.append(clean_text('\n'.join(line.strip() for line in lines if line.strip())))
+    return slides
+
+
+def _unpacked_size(raw):
+    with ZipFile(BytesIO(raw)) as archive:
+        if sum(info.file_size for info in archive.infolist()) > MAX_UNZIPPED:
+            raise ImportError('文档解压后过大，请拆分文件。')
+
+
 def extract(raw, filename):
     ext = Path(filename).suffix.lower()
+    if ext in {'.ppt', '.doc'}:
+        raise ImportError(f'不支持旧版 {ext[1:].upper()} 格式，请在 Office 或 WPS 中另存为 {ext[1:].upper()}X 后上传。')
     if ext not in EXTENSIONS:
-        raise ImportError('支持 TXT、Markdown、PDF 和 DOCX 文件。')
+        raise ImportError('支持 TXT、Markdown、PDF、DOCX 和 PPTX 文件。')
     if ext in {'.txt', '.md'}:
         return decode_text(raw)
     try:
+        if ext == '.pptx':
+            _unpacked_size(raw)
+            return '\n'.join(slide_texts(raw))
         if ext == '.docx':
             from docx import Document
             from docx.table import Table
-            with ZipFile(BytesIO(raw)) as archive:
-                if sum(info.file_size for info in archive.infolist()) > 40 * 1024 * 1024:
-                    raise ImportError('文档解压后过大，请拆分文件。')
+            _unpacked_size(raw)
             doc = Document(BytesIO(raw))
             lines = []
             for block in doc.iter_inner_content():
@@ -142,8 +183,6 @@ def extract(raw, filename):
         reader = PdfReader(BytesIO(raw))
         if reader.is_encrypted:
             raise ImportError('请先解密 PDF，再上传。')
-        if len(reader.pages) > 200:
-            raise ImportError('PDF 最多支持 200 页，请拆分后上传。')
         return '\n'.join(pdf_pages(reader))
     except ImportError:
         raise
@@ -200,7 +239,7 @@ def fetch_public(url):
                 raise ImportError(f'网页返回 HTTP {response.status}，请使用可直接访问的网址。')
             raw = response.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
-                raise ImportError('网页或文件超过 10 MB，请使用更小的资料。')
+                raise ImportError(f'网页或文件超过 {MAX_BYTES >> 20} MB，请使用更小的资料。')
             mime = response.headers.get_content_type()
             charset = response.headers.get_content_charset()
             return raw, mime, charset, url
@@ -231,6 +270,7 @@ def register_uploads(app, root, check_scope=None):
     """check_scope(course_id, class_id) raises ImportError when the pair is not a real course/class."""
     register_vision(app, root)
     store = Path(root) / '.runtime' / 'uploads.sqlite3'
+    jobs = app.extensions['upload_images'] = ImageJobs(root)
 
     def connect():
         store.parent.mkdir(parents=True, exist_ok=True)
@@ -246,11 +286,21 @@ def register_uploads(app, root, check_scope=None):
         for column in ('course_id', 'class_id'):
             if column not in columns:
                 conn.execute(f'ALTER TABLE uploads ADD COLUMN {column} INTEGER')
+        # pending while a document's pictures are pulled out in the background; NULL (older uploads) is done.
+        if 'image_status' not in columns:
+            conn.execute('ALTER TABLE uploads ADD COLUMN image_status TEXT')
         conn.commit()
         return conn
 
     def summary(row):
-        return {key: row[key] for key in ('id', 'title', 'filename', 'kind', 'source_url', 'created_at', 'course_id', 'class_id')}
+        return {**{key: row[key] for key in ('id', 'title', 'filename', 'kind', 'source_url', 'created_at', 'course_id', 'class_id')},
+                'image_status': row['image_status'] or 'done'}
+
+    if store.exists():
+        with closing(connect()) as conn:
+            waiting = [row['id'] for row in conn.execute("SELECT id FROM uploads WHERE image_status='pending'")]
+        for upload_id in waiting:
+            jobs.submit(upload_id)
 
     def scope_ids(values):
         """Optional course/class pair from a form or JSON body; a class implies its course."""
@@ -286,7 +336,7 @@ def register_uploads(app, root, check_scope=None):
         if None in params:
             return jsonify(error='请选择课程或班级。'), 400
         with closing(connect()) as conn:
-            rows = conn.execute(f'SELECT id,title,filename,kind,source_url,created_at,course_id,class_id,length(content) AS characters FROM uploads WHERE {where} ORDER BY created_at DESC LIMIT 100', params).fetchall()
+            rows = conn.execute(f'SELECT id,title,filename,kind,source_url,created_at,course_id,class_id,image_status,length(content) AS characters FROM uploads WHERE {where} ORDER BY created_at DESC LIMIT 100', params).fetchall()
             notices = {r['upload_id']: json.loads(r['warnings']) for r in conn.execute('SELECT * FROM upload_notices')}
         return jsonify(uploads=[{**summary(row), 'characters': row['characters'], 'warnings': notices.get(row['id'], [])} for row in rows])
 
@@ -318,7 +368,7 @@ def register_uploads(app, root, check_scope=None):
                 filename = file.filename.replace('\\', '/').rsplit('/', 1)[-1][:180]
                 raw = file.read(MAX_BYTES + 1)
                 if not raw or len(raw) > MAX_BYTES:
-                    raise ImportError('文件不能为空，且不能超过 10 MB。')
+                    raise ImportError(f'文件不能为空，且不能超过 {MAX_BYTES >> 20} MB。')
                 content = '' if Path(filename).suffix.lower() in assets.EXTENSIONS else extract(raw, filename)
                 title = request.form.get('title', '').strip() or Path(filename).stem
                 kind, source_url = 'file', ''
@@ -340,35 +390,41 @@ def register_uploads(app, root, check_scope=None):
                     filename = 'webpage.html'
                 elif mime.startswith('text/'):
                     content, title = decode_text(raw, charset), filename
-                elif Path(filename).suffix.lower() in {'.pdf', '.docx'}:
+                elif Path(filename).suffix.lower() in {'.pdf', '.docx', '.pptx'}:
                     content, title = extract(raw, filename), Path(filename).stem
                 else:
-                    raise ImportError('网址内容不支持，请使用网页、文本、PDF 或 DOCX 的直接链接。')
+                    raise ImportError('网址内容不支持，请使用网页、文本、PDF、DOCX 或 PPTX 的直接链接。')
                 custom_title = data.get('title', '')
                 if not isinstance(custom_title, str):
                     raise ImportError('资料名称格式不正确。')
                 title = custom_title.strip() or title
                 kind = 'url'
             warnings = []
-            images = prepare_images(raw, filename, warnings=warnings)
             content = content.strip()
+            # A document with text is saved now and its pictures are pulled out in the background; one
+            # without text (scanned pages, pictures only) is read here, since its pictures are all it has.
+            later = bool(content) and Path(filename).suffix.lower() in DOCUMENTS
+            images = [] if later else prepare_images(raw, filename, warnings=warnings)
             if not content and not images:
                 raise ImportError('未提取到有效文字。扫描版 PDF 请先进行文字识别。')
             # PDF and DOCX text is already cleaned; NUL left here means a binary or UTF-16 file.
             if '\x00' in content:
                 raise ImportError('文件含有二进制内容，无法按文本读取。文本文件请另存为 UTF-8 后重试。')
             if len(content) > MAX_TEXT:
-                raise ImportError('资料正文超过 20 万字符，请拆分后上传。')
+                raise ImportError(f'资料正文超过 {MAX_TEXT // 10000} 万字符，请拆分后上传。')
             if len(title) > 120:
                 raise ImportError('资料名称最多 120 字。')
             record = dict(id=uuid.uuid4().hex, title=title, filename=filename, kind=kind,
                           source_url=source_url, content=content, raw=raw,
-                          created_at=datetime.now(timezone.utc).isoformat(), course_id=course_id, class_id=class_id)
+                          created_at=datetime.now(timezone.utc).isoformat(), course_id=course_id, class_id=class_id,
+                          image_status='pending' if later else 'done')
             with closing(connect()) as conn, conn:
-                conn.execute('''INSERT INTO uploads (id,title,filename,kind,source_url,content,raw,created_at,course_id,class_id)
-                    VALUES (:id,:title,:filename,:kind,:source_url,:content,:raw,:created_at,:course_id,:class_id)''', record)
+                conn.execute('''INSERT INTO uploads (id,title,filename,kind,source_url,content,raw,created_at,course_id,class_id,image_status)
+                    VALUES (:id,:title,:filename,:kind,:source_url,:content,:raw,:created_at,:course_id,:class_id,:image_status)''', record)
                 store_images(conn, record['id'], images)
                 conn.execute('INSERT INTO upload_notices VALUES (?,?)', (record['id'], json.dumps(warnings, ensure_ascii=False)))
+            if later:
+                jobs.submit(record['id'])
             return jsonify(upload={**summary(record), 'characters': len(content), 'images': len(images), 'warnings': warnings}), 201
         except (ImportError, VisionError) as exc:
             return jsonify(error=str(exc)), 400

@@ -34,6 +34,7 @@ from course.quick_start import register_quick_start
 from workspace import read_setting, register_workspace, write_setting
 from agents import retrieval as learner_agent
 from agents import quizcheck
+from agents import knowledgegap
 from agents.settings import SETTING as AGENT_SETTING, AgentSettings, register_agent_settings
 from course.classes import class_context_states, class_members, evidence_samples, library_ids, register_classes, student_class
 from lecture.comparisons import comparison_options, compare_lectures
@@ -68,7 +69,7 @@ mimetypes.add_type('text/javascript', '.mjs')
 app = Flask(__name__)
 # AGENTS is created below; a language-model test in 设置 also tells it whether the model calls tools.
 register_model_settings(app, DATA / '.env', on_tool_probe=lambda channel, found: AGENTS.record(channel, found))
-app.config['MAX_CONTENT_LENGTH'] = 11 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = 51 * 1024 * 1024   # a 50 MB upload and its form fields
 register_uploads(app, DATA, lambda course_id, class_id: upload_scope(course_id, class_id))
 DSN = os.environ.get('DATABASE_URL', 'postgresql:///lecture_demo_prototype')
 MODEL = os.environ.get('QWEN_MODEL', 'qwen3.8-27b')
@@ -621,8 +622,14 @@ def quiz_check_on():
 QUIZZES = QuizQueue(lambda: db(), lambda prepared, attempted: call_qwen(prepared, attempted), GENERATION_LOCK,
                     check=check_quiz)
 register_quizzes(app, lambda: db(), lambda: QUIZZES, topic_catalog, get_context, lambda: MODEL, answer_check=quiz_check_on)
+def check_knowledge_gaps(units, items, toc, title):
+    """The 知识点补漏 Agent's look at the pages a recognized draft leaves out (agents/knowledgegap.py)."""
+    return knowledgegap.check(units, items, toc, title, call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
+                              gate=GENERATION_LOCK, model=MODEL, ready=lambda: AGENTS.ready('knowledge'))
+
+
 KNOWLEDGE = KnowledgeQueue(lambda: db(), DATA, lambda prepared, attempted: call_qwen(prepared, attempted),
-                           GENERATION_LOCK, lambda: MODEL)
+                           GENERATION_LOCK, lambda: MODEL, gap_check=check_knowledge_gaps)
 register_knowledge(app, lambda: db(), DATA, lambda: KNOWLEDGE, topic_catalog)
 # The fixed experiment compares the built-in probability lesson, which the release does not carry.
 recover_evaluation = (lambda: None) if release() else register_evaluation(

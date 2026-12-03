@@ -82,7 +82,8 @@
       } catch (e) { if (version === previewVersion) status(e.message, true); }
     };
     const where = item.class_id ? `${className(item.class_id)}专用 · ` : '';
-    info.append(preview, el('p', `${where}${item.kind === 'url' ? '网址导入' : '本地上传'} · ${Number(item.characters).toLocaleString()} 字符 · ${new Date(item.created_at).toLocaleString('zh-CN')}`));
+    const pictures = item.image_status === 'pending' ? ' · 插图提取中…' : item.image_status === 'failed' ? ' · 插图提取失败' : '';
+    info.append(preview, el('p', `${where}${item.kind === 'url' ? '网址导入' : '本地上传'} · ${Number(item.characters).toLocaleString()} 字符${pictures} · ${new Date(item.created_at).toLocaleString('zh-CN')}`));
     for (const warning of item.warnings || []) info.append(el('p', warning, 'check-warning'));
     // Knowledge-point recognition status of course and class uploads (knowledge.js).
     const knowledge = scope && window.courseKnowledge?.uploadStatus(item);
@@ -116,7 +117,10 @@
     };
     return button;
   }
+  // While a document's pictures are still being pulled out, look again every few seconds.
+  let picturesPoll = null;
   async function refreshUploads() {
+    clearTimeout(picturesPoll); picturesPoll = null;
     const m = mode(), version = ++listVersion;
     if (!m || !place(m)) return;
     try {
@@ -127,6 +131,7 @@
       $('upload-library-title').textContent = m === 'class' ? `班级资料 · ${data.uploads.length} 份` : m === 'course' ? `课程资料 · ${data.uploads.length} 份` : '课程资料';
       if (!data.uploads.length) { const empty = el('div', undefined, 'upload-library-empty'); const mark = el('span'); const glyph = window.ui?.icon('inbox'); if (glyph) mark.append(glyph); empty.append(mark, el('strong', m === 'class' ? '本班还没有专用资料' : '还没有上传资料'), el('p', m === 'class' ? '上传本班试卷、专用讲义等，收录后只用于本班。' : '从本地文件或网址开始，添加第一份教学资料。')); rows.push(empty); }
       for (const item of data.uploads) rows.push(uploadRow(item, standardActions(item)));
+      if (data.uploads.some(item => item.image_status === 'pending')) picturesPoll = setTimeout(() => { if (version === listVersion) refreshUploads(); }, 4000);
       (window.ui?.morph || ((box, nodes) => box.replaceChildren(...nodes)))(list, rows);
       if (m === 'course') await refreshUnassigned(version);
       else $('upload-unassigned-box').hidden = true;
@@ -205,7 +210,8 @@
     status('正在读取和解析资料，请稍候…');
     try {
       const data = await api('/api/uploads', options);
-      const saved = `「${data.upload.title}」已保存，提取 ${data.upload.characters.toLocaleString()} 个字符、${data.upload.images || 0} 张图片。`;
+      const pictures = data.upload.image_status === 'pending' ? '插图在后台提取' : `${data.upload.images || 0} 张图片`;
+      const saved = `「${data.upload.title}」已保存，提取 ${data.upload.characters.toLocaleString()} 个字符，${pictures}。`;
       const warned = data.upload.warnings?.length ? ' 提醒：' + data.upload.warnings.join(' ') : '';
       // Course and class uploads with text are recognized right away; the teacher confirms later.
       if (data.upload.characters && data.upload.course_id != null && window.courseKnowledge) {
@@ -219,7 +225,8 @@
   panes[0].onsubmit = event => {
     event.preventDefault(); const file = selectedFile();
     if (!file) { status('请选择要上传的资料文件。', true); return; }
-    if (!/\.(txt|md|pdf|docx|png|jpe?g|webp|bmp|gif|tiff?)$/i.test(file.name) || file.size > 10 * 1024 * 1024 || file.size === 0) { status('请选择非空文档或图片，大小不超过 10 MB。', true); return; }
+    if (/\.(ppt|doc)$/i.test(file.name)) { status('不支持旧版 PPT / DOC 格式，请在 Office 或 WPS 中另存为 PPTX / DOCX 后上传。', true); return; }
+    if (!/\.(txt|md|pdf|docx|pptx|png|jpe?g|webp|bmp|gif|tiff?)$/i.test(file.name) || file.size > 50 * 1024 * 1024 || file.size === 0) { status('请选择非空文档或图片，大小不超过 50 MB。', true); return; }
     const body = new FormData(); body.append('file', file); body.append('title', $('upload-file-title').value.trim());
     for (const [key, value] of Object.entries(target())) body.append(key, String(value));
     submit({method:'POST', body});
