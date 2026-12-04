@@ -618,7 +618,7 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   const point = (id, chapter, upload) => ({id, chapter, name: '点' + id, summary: '', archived: false,
     sources: upload ? [{source_url: `upload:${upload}#p1-2`, source_title: '第二章.pdf'}] : []});
   const points = [1, 2, 3].map(id => point(id, '第一章')).concat(
-    Array.from({length: 22}, (_, i) => point(10 + i, '第二章', i < 2 ? 'u1' : '')));
+    Array.from({length: 62}, (_, i) => point(10 + i, '第二章', i < 2 ? 'u1' : '')));
   const posts = [], submitted = [];
   let topics = {};
   const e = environment(async (url, options) => {
@@ -655,17 +655,17 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   assert.equal(e.$('use-course-task').disabled, true, 'nothing chosen yet');
 
   tick(chapter(0));
-  assert.equal(e.$('course-knowledge-count').textContent, '已选 3 / 20');
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 3 / 60');
   assert.deepEqual([e.$('course-chapter').value, e.$('course-task-title').value, e.$('course-goal').value],
     ['第一章', '点1、点2与点3', '理解并掌握点1、点2与点3']);
   tick(single(0, 1), false);
-  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 20');
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 60');
   assert.deepEqual([chapter(0).checked, chapter(0).indeterminate, e.$('course-goal').value], [false, true, '理解并掌握点1与点3']);
   tick(single(0, 1));
   assert.equal(chapter(0).checked, true);
   // Over the limit nothing is dropped: the page says so and waits.
   e.$('course-knowledge-all').onclick();
-  assert.equal(e.$('course-knowledge-count').textContent, '已选 25 / 20');
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 65 / 60');
   assert.match(e.$('course-generate-note').textContent, /请再取消 5 个/);
   assert.deepEqual([e.$('use-course-task').disabled, e.$('save-course-task').disabled], [true, true]);
   e.$('course-knowledge-none').onclick();
@@ -674,7 +674,7 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   // An upload brings in its own points; a goal the teacher wrote is left alone.
   e.$('course-goal').value = '自己写的目标'; form('course-goal');
   e.$('course-knowledge-source').value = 'u1'; e.$('course-knowledge-source').onchange();
-  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 20');
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 60');
   assert.equal(chapter(1).indeterminate, true);
   assert.equal(e.$('course-goal').value, '自己写的目标');
   assert.match(e.$('course-manager-status').textContent, /第二章\.pdf/);

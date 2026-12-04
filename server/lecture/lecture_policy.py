@@ -6,9 +6,19 @@ import json
 import re
 
 from course.profiles import CLASS_STRATEGIES, STRATEGIES
+from lecture.prompts import retrieved
 
 MATERIAL_BUDGET = 16000
 CONTEXT_BUDGET = 56000
+# Both budgets were set for lessons of up to 20 points. Past 20 they grow in proportion: each point beyond
+# adds 800 characters of material, so it keeps its best passage, and 2800 of input, which also hold its
+# state and teaching plan (about 750 characters a point in a whole-class lesson).
+BUDGET_POINTS = 20
+
+
+def scaled(budget, points):
+    """A budget for a lesson of that many knowledge points."""
+    return budget * max(points, BUDGET_POINTS) // BUDGET_POINTS
 
 
 class LectureInputError(ValueError):
@@ -16,7 +26,7 @@ class LectureInputError(ValueError):
 
 
 def plan_for(context, overrides=None):
-    if overrides is not None and (not isinstance(overrides, dict) or len(overrides) > 20):
+    if overrides is not None and not isinstance(overrides, dict):
         raise LectureInputError('讲解安排格式无效，请重新读取当前课程。')
     states = context.get('states', []) if context.get('personalization_mode') != 'none' else []
     defaults = CLASS_STRATEGIES if context.get('personalization_mode') == 'class' else STRATEGIES
@@ -79,8 +89,13 @@ def _excerpts(material, query, quota):
 
 
 def _counted(ctx):
-    """The context as the budget counts it. The 学情检索 Agent's request bodies (agents/retrieval.py frozen) are the
-    record of its own model calls, kept for replay; the lecture model never reads them."""
+    """The context as the budget counts it: what the lecture model reads. The record of a retrieval (hybrid,
+    anchored) stays out of the model input (prompts.retrieved): its kept chunks are already in materials, and
+    with every chunk of a cut lesson listed again it ran to twice the material. The 学情检索 Agent's request
+    bodies (agents/retrieval.py frozen) are the record of its own model calls, kept for replay; the lecture
+    model never reads them either."""
+    if retrieved(ctx):
+        return {k: v for k, v in ctx.items() if k != 'retrieval'}
     agent = (ctx.get('retrieval') or {}).get('learner_agent')
     if not isinstance(agent, dict) or not agent.get('requests'):
         return ctx
@@ -95,18 +110,20 @@ def budget_context(context, goal):
     previous = ctx.get('input_budget', {})
     original_material_ids = previous.get('original_material_ids', [m['id'] for m in materials])
     original_characters = previous.get('original_material_characters', sum(len(m['content']) for m in materials))
-    if sum(len(m['content']) for m in materials) > MATERIAL_BUDGET:
+    points = len(ctx['topic'].get('knowledge_ids') or [])
+    material_budget, context_budget = scaled(MATERIAL_BUDGET, points), scaled(CONTEXT_BUDGET, points)
+    if sum(len(m['content']) for m in materials) > material_budget:
         # Round-robin knowledge points before relevance ranking to preserve coverage.
         groups = {}
         for material in materials:
             groups.setdefault(material['knowledge_id'], []).append(material)
-        selected = []
-        while groups and len(selected) < 24:
+        selected, room = [], max(24, len(groups))
+        while groups and len(selected) < room:
             for kid in list(groups):
                 selected.append(groups[kid].pop(0))
                 if not groups[kid]: del groups[kid]
-                if len(selected) == 24: break
-        quota = max(200, (MATERIAL_BUDGET - len(selected)*6)//max(1,len(selected)))
+                if len(selected) == room: break
+        quota = max(200, (material_budget - len(selected)*6)//max(1,len(selected)))
         query = goal + ' ' + ' '.join(s['name'] for s in ctx.get('states',[]) if s['state']=='needs_support')
         ctx['materials'] = [_excerpts(m, query, quota) for m in selected]
         notes.append('材料超过字符预算，按知识点轮流保留并按目标选取原文片段；范围和原文指纹随输入保存。')
@@ -126,13 +143,13 @@ def budget_context(context, goal):
         original_material_ids=original_material_ids,
         original_material_characters=original_characters,
         omitted_material_ids=[i for i in original_material_ids if i not in {m['id'] for m in ctx['materials']}],
-        limit=CONTEXT_BUDGET, notes=list(dict.fromkeys(notes)), context_characters=0,
+        limit=context_budget, notes=list(dict.fromkeys(notes)), context_characters=0,
         note='这是字符预算，不是精确token计数；仍受实际模型上下文限制。')
     for _ in range(3):
         size = len(json.dumps(dict(goal=goal, context=_counted(ctx)), ensure_ascii=False, default=str))
         ctx['input_budget']['context_characters'] = size
-    if size > CONTEXT_BUDGET:
-        raise LectureInputError(f'本次输入约{size}字符，超过{CONTEXT_BUDGET}字符预算，请减少材料、教案或图片解析后重试。')
+    if size > context_budget:
+        raise LectureInputError(f'本次输入约{size}字符，超过{context_budget}字符预算，请减少知识点、材料、教案或图片解析后重试。')
     return ctx
 
 
