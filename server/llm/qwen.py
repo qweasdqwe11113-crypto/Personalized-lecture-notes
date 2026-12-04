@@ -154,7 +154,7 @@ def _read_stream(response):
             try:
                 chunk = json.loads(data)
             except json.JSONDecodeError:
-                raise ModelError('invalid_json', '模型服务没有返回有效 JSON。', partial=partial()) from None
+                raise ModelError('invalid_json', '模型服务返回的内容无法读取，请稍后重试；一直这样请检查服务地址。', partial=partial()) from None
             if not isinstance(chunk, dict):
                 continue
             if chunk.get('error'):
@@ -243,7 +243,7 @@ def _exchange(req):
     except TimeoutError:
         raise ModelError('timeout', '模型请求超时，请稍后重试。') from None
     except (json.JSONDecodeError, UnicodeDecodeError):
-        raise ModelError('invalid_json', '模型服务没有返回有效 JSON。') from None
+        raise ModelError('invalid_json', '模型服务返回的内容无法读取，请稍后重试；一直这样请检查服务地址。') from None
     except OSError:
         raise ModelError('connection_error', '模型连接中断，请稍后重试。', retryable=True) from None
 

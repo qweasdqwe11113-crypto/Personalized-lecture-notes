@@ -31,7 +31,7 @@
     const labels = {subtitle: '学生说明', profile: '学习特点'};
     $('profile-comparison-student-changes').textContent = data.profile_changes.length
       ? data.profile_changes.map(f => labels[f]).join('、') + '已改变。'
-      : historical ? '已留存的学生说明与学习特点没有变化；缺失字段不作判断。' : '当时未使用画像，不能与当前画像判定相同或不同。';
+      : historical ? '学生说明与学习特点没有变化（当时没有保存的项不作比较）。' : '当时未使用画像，不能与当前画像判定相同或不同。';
   }
   function evidenceCard(evidence) {
     const card = el('details', undefined, 'history-card');

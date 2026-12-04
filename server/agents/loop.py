@@ -30,8 +30,21 @@ NUDGE = '请调用一个工具继续；完成时调用 {final}。不要只回复
 LAST_STEP = '只剩最后一步：请现在调用 {final} 结束，不要再调用别的工具。'
 
 
+# The trace is read by the teacher, so a call that did not run says so in plain words there; the message
+# the model gets back (written for the model, naming fields and tools) stays out of the page.
+NOT_RUN = {'ended': '已经结束，这一步没有执行。', 'not_offered': '步数用完了，这一步没有执行。',
+           'unknown_tool': '调用了不存在的工具，没有执行。', 'invalid_arguments': '参数格式不对，没有执行。',
+           'refused': '没有通过程序检查，没有执行。', 'tool_failed': '程序出错，这一步没有执行。'}
+
+
 class ToolError(ValueError):
-    """A tool refused its arguments; the message goes back to the model, which may try again."""
+    """A tool refused its arguments; the message goes back to the model, which may try again.
+    shown: what the trace on the page says instead, when the teacher should know why; else NOT_RUN['refused'].
+    The message itself is kept in the trace entry as `detail`, which the page does not show."""
+
+    def __init__(self, message, shown=''):
+        super().__init__(message)
+        self.shown = shown
 
 
 @dataclass(frozen=True)
@@ -82,6 +95,14 @@ def _clip(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + '…'
 
 
+def _duration(seconds):
+    return f'{int(seconds // 60)} 分钟' if seconds >= 60 and seconds % 60 == 0 else f'{int(seconds)} 秒'
+
+
+def _amount(n):
+    return f'{n / 10000:g} 万' if n >= 10000 else str(n)
+
+
 def _dump(value):
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
 
@@ -115,9 +136,9 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
     while step < last:
         step += 1
         if clock() - started > limits.seconds:
-            return stop('limit', f'用时超过 {int(limits.seconds)} 秒')
+            return stop('limit', f'用时超过 {_duration(limits.seconds)}')
         if outcome.usage.get('total_tokens', 0) >= limits.tokens:
-            return stop('limit', f'tokens 超过 {limits.tokens}')
+            return stop('limit', f'用量超过 {_amount(limits.tokens)} tokens')
         offered = tools
         if step >= limits.steps > 1 and messages[-1]['role'] == 'tool':
             # Without this a model that keeps searching never learns it is out of steps; and told alone it
@@ -161,16 +182,17 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
             tool = by_name.get(name)
             if ended:
                 result = {'error': '已经结束，这个调用没有执行。'}
+                entry['summary'] = NOT_RUN['ended']
             elif tool is not None and tool not in offered:
                 # The model called a tool it saw earlier but was not offered now: not run, and one more step
                 # (once per run) to call a finishing tool instead.
                 result = {'error': LAST_STEP.format(final=finals)}
-                entry.update(label=tool.label, error='not_offered')
+                entry.update(label=tool.label, error='not_offered', summary=NOT_RUN['not_offered'])
                 if last == limits.steps:
                     last += 1
             elif tool is None:
                 result = {'error': f'没有名为 {name} 的工具。'}
-                entry.update(label=name, error='unknown_tool')
+                entry.update(label=name, error='unknown_tool', summary=NOT_RUN['unknown_tool'])
             else:
                 entry['label'] = tool.label
                 try:
@@ -179,23 +201,26 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
                         raise ValueError
                 except ValueError:
                     arguments, result = None, {'error': '参数不是有效的 JSON 对象，请重新调用。'}
-                    entry['error'] = 'invalid_arguments'
+                    entry.update(error='invalid_arguments', summary=NOT_RUN['invalid_arguments'])
                 if arguments is not None:
                     entry['arguments'] = _clip(_dump(arguments), ARGUMENT_LIMIT)
                     same = (name, json.dumps(arguments, sort_keys=True, ensure_ascii=False))
                     if same == last_call and not tool.final:
-                        outcome.trace.append({**entry, 'summary': '与上一步完全相同，已停止。', 'error': 'stalled'})
-                        return stop('stalled', f'连续两次相同的 {tool.label}')
+                        outcome.trace.append({**entry, 'summary': '和上一步完全相同，已停止。', 'error': 'stalled'})
+                        return stop('stalled', f'连续两次「{tool.label}」完全相同')
                     last_call = same
                     try:
                         result = tool.run(arguments)
                         if tool.final:
                             outcome.result, outcome.final_tool, ended = result, name, True
                     except ToolError as exc:
-                        result, entry['error'] = {'error': str(exc)}, 'refused'
+                        result = {'error': str(exc)}
+                        entry.update(error='refused', detail=_clip(str(exc), SUMMARY_LIMIT),
+                                     summary=_clip(exc.shown, SUMMARY_LIMIT) or NOT_RUN['refused'])
                     except Exception:
                         log.exception('Agent tool %s failed', name)
-                        result, entry['error'] = {'error': '工具执行失败，请换一种做法或结束。'}, 'tool_failed'
+                        result = {'error': '工具执行失败，请换一种做法或结束。'}
+                        entry.update(error='tool_failed', summary=NOT_RUN['tool_failed'])
                     if 'error' not in entry:
                         entry['summary'] = _clip(tool.summary(arguments, result) if tool.summary else _dump(result),
                                                  SUMMARY_LIMIT)
@@ -207,4 +232,4 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
             messages.append({'role': 'tool', 'tool_call_id': call['id'], 'content': scrub(text) if scrub else text})
         if ended:
             return stop('finished')
-    return stop('limit', f'达到 {limits.steps} 步上限')
+    return stop('limit', f'用完了 {limits.steps} 步')

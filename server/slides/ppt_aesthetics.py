@@ -134,7 +134,7 @@ def review_image(path, model=None):
     except (KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, AestheticError):
             raise
-        raise AestheticError('审查模型没有返回有效 JSON 结果，请重试。') from None
+        raise AestheticError('审查模型返回的内容格式不对，请重试。') from None
     return {**result, 'image_sha256': hashlib.sha256(raw).hexdigest(),
             'response_model': response.get('model', model), 'model': model,
             'prompt_version': PROMPT_VERSION}

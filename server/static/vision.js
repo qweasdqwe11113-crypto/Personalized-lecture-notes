@@ -65,7 +65,7 @@ function drawVisualEvidence(evidence) {
     const details = el('details');
     details.append(el('summary', `[${item.citation_id}] ${item.label} · ${item.model}`));
     const img = el('img'); img.src = '/api/vision/images/' + item.image_id; img.alt = item.label; img.loading = 'lazy';
-    details.append(img, el('p', item.content, 'visual-text'), el('p', 'SHA-256: ' + item.normalized_sha256, 'helper'));
+    details.append(img, el('p', item.content, 'visual-text'));
     section.append(details);
   }
   $('lecture').append(section);

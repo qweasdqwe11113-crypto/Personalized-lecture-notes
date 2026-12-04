@@ -50,6 +50,13 @@ $('retry-interrupted').onclick = async () => {
     if (typeof window.refreshWorkspaceJobs === 'function') window.refreshWorkspaceJobs().catch(() => {});
   }
 };
+const lessonTypes = {new: '新授', practice: '巩固', correction: '纠错', review: '复习'};
+const lessonDetails = {brief: '简明提纲', standard: '常规讲解', detailed: '详细讲解'};
+function teachingText(o) {
+  if (!o) return '历史输入未设置';
+  return [`${o.duration} 分钟`, lessonTypes[o.lesson_type] || o.lesson_type, lessonDetails[o.detail] || o.detail,
+    `例题 ${o.examples} 道`, `练习 ${o.exercises} 道`, o.target_characters ? `约 ${o.target_characters} 字` : ''].filter(Boolean).join('，');
+}
 function traceError(message) {
   $('trace-dialog-error').textContent = message || '';
   $('trace-dialog-error').hidden = !message;
@@ -71,22 +78,25 @@ function drawTrace(run) {
     ? `已尝试调用模型 · ${new Date(run.attempted_at).toLocaleString('zh-CN')}`
     : '输入已准备，尚未记录模型调用尝试。配置或资料检查失败时，输入仍可核查。';
   $('trace-metadata').replaceChildren();
+  // Prompt versions, fingerprints and error codes are for development; the release client leaves them out.
+  const dev = document.body.dataset.release !== 'true';
+  const usage = run.usage?.total_tokens ? `${run.usage.total_tokens} tokens` : '未记录';
   for (const [label, value] of [
-    ['提示模板版本', run.prompt_version], ['输入结构版本', run.input_version],
+    ...(dev ? [['提示模板版本', run.prompt_version], ['输入结构版本', run.input_version]] : []),
     ['请求模型', payload.model || '未记录'], ['服务返回模型', run.response_metadata.response_model || '未记录'],
     ['记录时间', new Date(run.created_at).toLocaleString('zh-CN')],
     ['结束时间', run.finished_at ? new Date(run.finished_at).toLocaleString('zh-CN') : '尚未确认'],
     ['耗时', run.elapsed_seconds === null ? '未记录' : `${Number(run.elapsed_seconds).toFixed(2)} 秒`],
-    ['输入 SHA-256', run.request_sha256], ['模型用量', JSON.stringify(run.usage)],
-    ...(run.response_metadata.stages ? [['分阶段调用记录', (run.response_metadata.generation_mode === 'designed-v1'
+    ...(dev ? [['输入 SHA-256', run.request_sha256]] : []), ['模型用量', usage],
+    ...(run.response_metadata.stages ? [['分阶段调用记录', (!dev ? '' : run.response_metadata.generation_mode === 'designed-v1'
         ? '下面显示的冻结请求是课堂设计阶段；各环节请求由它、冻结上下文和课堂设计推导。'
         : '下面显示的冻结请求是大纲阶段；各章节请求由它、冻结上下文和大纲推导。')
       + (run.response_metadata.stages.length ? '' : '\n没有完成的模型调用。')
       + run.response_metadata.stages.map(s => `\n${({outline: '大纲', design: '课堂设计', 'design-patch': '课堂设计（局部修正）'})[s.stage] || s.stage} · 第 ${s.attempt} 次 · ${s.characters} 汉字 · ${s.seconds} 秒`
         + (s.total_tokens ? ` · ${s.total_tokens} tokens` : '')
         + (s.problems.length ? ' · 未通过：' + s.problems.slice(0, 3).join('；') + (s.problems.length > 3 ? `；另有 ${s.problems.length - 3} 条` : '') : '')
-        + ' · 请求 SHA-256 ' + s.request_sha256.slice(0, 12)).join('')]] : []),
-    ['失败分类', run.error_code ? `${run.error_stage} / ${run.error_code}` : '无已记录失败']
+        + (dev ? ' · 请求 SHA-256 ' + s.request_sha256.slice(0, 12) : '')).join('').replace(/^\n/, '')]] : []),
+    ...(dev ? [['失败分类', run.error_code ? `${run.error_stage} / ${run.error_code}` : '无已记录失败']] : [])
   ]) $('trace-metadata').append(el('dt', label), el('dd', value));
   const context = run.context;
   $('trace-context-summary').textContent = [
@@ -95,10 +105,10 @@ function drawTrace(run) {
     `学习特点：${context.student.profile}`,
     `备注：${context.teaching_options?.requirements || '无'}`,
     ...(context.learner_note ? [`历史学生观察：${context.learner_note}`] : []),
-    `授课设置：${context.teaching_options ? JSON.stringify(context.teaching_options,null,2) : '历史输入未设置'}`,
+    `授课设置：${teachingText(context.teaching_options)}`,
     ...(edit ? [`章节调整：${edit.base_revision?'R'+edit.base_revision:'原稿'} / ${edit.title}；要求：${edit.instruction||edit.action}`] : []),
     `副本教案：${context.topic.lesson_plan || '未填写教案正文。'}`,
-    '知识状态：' + context.states.map(s => `${s.name} / ${s.label} / 记录版本 ${s.revision ?? '未记录'}`).join('；'),
+    '知识状态：' + context.states.map(s => `${s.name}：${s.label}`).join('；'),
     '课程材料：' + context.materials.map(m => `M${m.id} ${m.title}`).join('；')
   ].join('\n\n');
   $('trace-system').textContent = messages.find(m => m.role === 'system')?.content || '记录中缺少系统消息。';

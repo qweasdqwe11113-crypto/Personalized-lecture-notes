@@ -3,11 +3,12 @@
 Recognition ties every point to a page range. Pages no point covers are usually the material's own
 furniture, a title page, a roadmap or a summary; sometimes they are a whole subsection the model passed
 over, like UDP or TCP connection management in a 150-slide deck. The program finds the runs of
-uncovered pages that carry real text and are not contents, roadmap or summary pages. The agent is given
-the start of each page's text, and a page that repeats an earlier one (a roadmap slide shown again at
-every section) is marked as such instead; it settles each run: it widens the neighbouring point when
-the pages go on with it, adds a point when they teach something of their own, or leaves them out with a
-reason, several at once.
+uncovered pages that carry real text and are not contents, roadmap or summary pages. A run made only of
+pages that repeat an earlier one (a roadmap slide shown again at every section) it leaves out itself,
+naming the page they repeat. The agent is given the start of each page's text of the other runs, a
+repeated page among them marked as such instead; it settles each run: it widens the neighbouring point
+when the pages go on with it, adds a point when they teach something of their own, or leaves them out
+with a reason, several at once.
 
 Every tool works on the draft only. A point it adds or widens is marked in the draft with what it did,
 and the teacher reviews the draft as before; nothing enters the library until it is confirmed. Where
@@ -21,8 +22,8 @@ from agents.loop import Limits, Tool, ToolError, run_agent
 from course.classes import name_key
 from paths import PROMPTS
 
-VERSION = 'knowledge-gap-agent-v2'
-PROMPT = 'agent-knowledge-gap-v2'
+VERSION = 'knowledge-gap-agent-v3'
+PROMPT = 'agent-knowledge-gap-v3'
 MIN_TEXT = 80          # characters a unit needs to count as content
 MAX_GAPS = 15          # runs given to the agent, the ones with the most text
 READ_UNITS = 6         # units one read returns
@@ -42,8 +43,9 @@ def title_of(text):
 
 
 def limits(gap_count):
-    """Steps grow with the gaps: a step can settle several, but adding or widening a point is one each."""
-    return Limits(steps=max(16, gap_count + 8), tokens=160000, seconds=480)
+    """Room for a read and an answer per gap, though a step can settle several: a model that takes them one
+    at a time still finishes. Tokens and time are the real bound on what a run costs."""
+    return Limits(steps=max(16, 2 * gap_count + 4), tokens=160000, seconds=480)
 
 
 def _lines(text):
@@ -63,6 +65,23 @@ def repeats(units, pages):
         if m is not None:
             found[n] = m
     return found
+
+
+def settle_repeats(units, runs):
+    """(runs left, skip actions): a run whose every content page repeats an earlier unit is left out here,
+    with the page it repeats as the reason, so the model neither reads it nor spends a step on it."""
+    unit = '页' if units and units[0][0].endswith('页') else '段'
+    content = lambda run: [n for n in range(run['units'][0], run['units'][1] + 1) if len(units[n - 1][1].strip()) >= MIN_TEXT]
+    same = repeats(units, [n for run in runs for n in content(run)])
+    left, actions = [], []
+    for run in runs:
+        pages = content(run)
+        if pages and all(n in same for n in pages):
+            earlier = '、'.join(str(m) for m in sorted({same[n] for n in pages}))
+            actions.append(dict(kind='skip', units=list(run['units']), reason=f'和第 {earlier} {unit}的内容相同', auto=True))
+        else:
+            left.append(run)
+    return left, actions
 
 
 def gaps(units, items, toc=()):
@@ -149,7 +168,8 @@ class Draft:
             other = self.owner(n, but)
             if other is not None:
                 raise ToolError(f'{self.where(n, n)}已属于知识点「{other["name"]}」（{self.where(*other["units"])}）；'
-                                '范围只能落在没有知识点的页上。')
+                                '范围只能落在没有知识点的页上。',
+                                shown=f'{self.where(n, n)}已经属于「{other["name"]}」，没有执行。')
 
     def touches_gap(self, first, last):
         if not any(run['units'][0] <= last and first <= run['units'][1] for run in self.runs):
@@ -181,7 +201,8 @@ class Draft:
         same = next((item for item in self.items if name_key(item['name']) == name_key(name)), None)
         if same is not None:
             raise ToolError(f'已有同名知识点「{same["name"]}」（{self.where(*same["units"])}）。同一个知识点请用 '
-                            'extend_point 延伸它的范围；隔着别的知识点时，用 skip_pages 说明这几页是它的再次出现。')
+                            'extend_point 延伸它的范围；隔着别的知识点时，用 skip_pages 说明这几页是它的再次出现。',
+                            shown=f'已经有「{same["name"]}」，没有重复新增。')
         self.touches_gap(first, last)
         self.free(first, last)
         before, after = self.neighbours(first, last)
@@ -232,7 +253,7 @@ class Draft:
 
     def skipped(self, arguments):
         entries = [entry for entry in arguments.get('pages') or [] if isinstance(entry, dict)]
-        return '跳过' + '；'.join(f'{self.where(entry.get("first", 0), entry.get("last", entry.get("first", 0)))}：'
+        return '；'.join(f'{self.where(entry.get("first", 0), entry.get("last", entry.get("first", 0)))}：'
                                 f'{entry.get("reason", "")}' for entry in entries)
 
     def finish(self, arguments):
@@ -240,8 +261,9 @@ class Draft:
         left = self.unsettled()
         if left and not self.warned:
             self.warned = True
-            raise ToolError('还有空缺没有处理：' + '、'.join(self.where(*run) for run in left[:8]) +
-                            '。请逐个处理；确实无法判断时，再次调用 finish 并在 note 里说明。')
+            pages = '、'.join(self.where(*run) for run in left[:8]) + ('等' if len(left) > 8 else '')
+            raise ToolError(f'还有空缺没有处理：{pages}。请逐个处理；确实无法判断时，再次调用 finish 并在 note 里说明。',
+                            shown=f'还有{pages}没有看，先不结束。')
         return {'note': note, 'left': left}
 
     def tools(self):
@@ -249,7 +271,7 @@ class Draft:
                 'last': {'type': 'integer', 'description': '结束单元编号 n（含）'}}
         where = lambda a: self.where(a.get('first', 0), a.get('last', a.get('first', 0)))
         return [
-            Tool('read_pages', '读取空缺页', f'读取资料第 first—last 个单元的正文（一次最多 {READ_UNITS} 个）。'
+            Tool('read_pages', '查看正文', f'读取资料第 first—last 个单元的正文（一次最多 {READ_UNITS} 个）。'
                  'point 是已经覆盖该单元的知识点名称，没有则为 null。',
                  {'type': 'object', 'properties': span, 'required': ['first', 'last']}, self.read,
                  summary=lambda a, r: f'读了{where(a)}'),
@@ -267,13 +289,13 @@ class Draft:
                  {'type': 'object', 'properties': {'name': {'type': 'string', 'description': '已有知识点的名称（逐字）'}, **span},
                   'required': ['name', 'first', 'last']}, self.extend,
                  summary=lambda a, r: f'「{a.get("name")}」延伸到{self.where(*r["extended"]["units"])}'),
-            Tool('skip_pages', '跳过空缺页', '这些页不讲新的知识点（标题页、导览、小结、习题列表、参考资料，或已有知识点在别处的再次出现）时，'
+            Tool('skip_pages', '跳过', '这些页不讲新的知识点（标题页、导览、小结、习题列表、参考资料，或已有知识点在别处的再次出现）时，'
                  '说明理由并跳过。一次可以跳过多处，每处一项。',
                  {'type': 'object', 'properties': {'pages': {'type': 'array', 'minItems': 1, 'items': {
                      'type': 'object', 'properties': {**span, 'reason': {'type': 'string', 'description': f'不超过 {REASON_LIMIT} 字的理由'}},
                      'required': ['first', 'last', 'reason']}}}, 'required': ['pages']}, self.skip,
                  summary=lambda a, r: self.skipped(a)),
-            Tool('finish', '完成补漏', '所有空缺都处理完后调用，结束补漏。',
+            Tool('finish', '结束补漏', '所有空缺都处理完后调用，结束补漏。',
                  {'type': 'object', 'properties': {'note': {'type': 'string', 'description': '可选：给教师的一句说明'}}},
                  self.finish, final=True, summary=lambda a, r: a.get('note') or '补漏完成'),
         ]
@@ -314,9 +336,12 @@ def check(units, items, toc, title, *, call_model, gate, model, ready, clock=tim
     base = dict(version=VERSION, gaps=[run['units'] for run in runs], actions=[])
     if not runs:
         return items, dict(base, status='clean', note='没有未被知识点覆盖的正文页。')
+    runs, base['actions'] = settle_repeats(units, runs)
+    if not runs:
+        return items, dict(base, status='finished', note='', left=[])
     on, reason = ready()
     if not on:
-        return items, dict(base, status='skipped', note=reason)
+        return items, dict(base, status='skipped', note=reason, left=[run['units'] for run in runs])
     shown = sorted(sorted(runs, key=lambda run: -run['chars'])[:MAX_GAPS], key=lambda run: run['units'][0])
     draft = Draft(units, items, shown)
     user = json.dumps(dict(material=title, unit=draft.unit, units_total=len(units), points_total=len(items),
@@ -330,5 +355,5 @@ def check(units, items, toc, title, *, call_model, gate, model, ready, clock=tim
         note = '；'.join(filter(None, [note, f'另有 {len(runs) - len(shown)} 处较短的空缺没有交给 Agent']))
     if outcome.finished and outcome.result.get('note'):
         note = '；'.join(filter(None, [outcome.result['note'], note]))
-    return draft.items, dict(base, status=outcome.status, note=note, actions=draft.actions,
+    return draft.items, dict(base, status=outcome.status, note=note, actions=base['actions'] + draft.actions,
                              left=left, record=outcome.record())

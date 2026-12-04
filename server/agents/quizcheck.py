@@ -90,9 +90,9 @@ def parse_blind(content):
     try:
         data = json.loads(text)
     except (json.JSONDecodeError, TypeError):
-        raise ModelError('invalid_blind', '独立解答没有返回有效 JSON。', 'output')
+        raise ModelError('invalid_blind', '独立解答的格式不对。', 'output')
     if not isinstance(data, dict):
-        raise ModelError('invalid_blind', '独立解答没有返回 JSON 对象。', 'output')
+        raise ModelError('invalid_blind', '独立解答的格式不对。', 'output')
     final = data.get('final')
     if final is None and data.get('choice'):
         final = []   # a single choice answered by its letter alone
@@ -261,7 +261,7 @@ def tools_for(q, solve, rewrites_left, first=None, dependents=()):
         blind = solve(focus.strip())
         solved.append(blind)
         if 'error' in blind:
-            raise ToolError('独立解答没有完成：' + blind['error'])
+            raise ToolError('独立解答没有完成：' + blind['error'], shown='独立解答没有完成：' + blind['error'])
         state, detail = compare(q, blind)
         return dict(blind, compared={'agree': '与参考答案一致', 'differ': '与参考答案不一致'}.get(state, '无法比较'),
                     detail=detail)

@@ -164,7 +164,7 @@ def analyse(image, prompt=PROMPT, max_tokens=2048):
                 or any([parsed.username, parsed.password, parsed.query, parsed.fragment])):
             raise ValueError
     except ValueError:
-        raise VisionError('请先配置独立的 VLM_BASE_URL 和 VLM_MODEL。') from None
+        raise VisionError('请先在「设置 → 视觉模型」填写服务地址和模型名称。') from None
     raw = bytes(image['raw'])
     if hashlib.sha256(raw).hexdigest() != image['normalized_sha256']:
         raise VisionError('图片指纹不匹配，请重新上传资料。')
@@ -197,7 +197,7 @@ def analyse(image, prompt=PROMPT, max_tokens=2048):
     except urllib.error.HTTPError as exc:
         code = exc.code
         exc.close()
-        raise VisionError(f'图片识别服务返回 HTTP {code}，请检查 VLM 配置。') from None
+        raise VisionError(f'视觉模型服务返回 HTTP {code}，请检查「设置 → 视觉模型」。') from None
     except (urllib.error.URLError, OSError):
         raise VisionError('无法连接图片识别服务或请求超时，请检查本机 Ollama。') from None
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):

@@ -235,7 +235,7 @@ def execute_feedback(db, call_model, job_id, run_id, context, prepared):
             after, edits = read_answer(output.content, deck, ask['edits'], ask['segment'])
         except ModelError as again:
             again.partial = output
-            raise
+            raise lesson_beats.for_teacher(again)
     with db() as conn:
         row = conn.execute('''UPDATE generation_runs SET status='succeeded',finished_at=now(),elapsed_seconds=%s,
             content=%s,usage=%s,response_metadata=%s,lecture_id=%s WHERE id=%s AND status='running' RETURNING id''',

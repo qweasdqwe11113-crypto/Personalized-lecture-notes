@@ -221,7 +221,7 @@ def replace_slide(content, deck, page, context):
         if not isinstance(value, dict) or 'slides' in value:
             raise ValueError
     except (ValueError, TypeError, AttributeError):
-        raise ModelError('invalid_ppt', '模型未返回有效的单页 JSON，原课件未修改。', 'output') from None
+        raise ModelError('invalid_ppt', '模型返回的内容格式不对，原课件未修改，请重试。', 'output') from None
     candidate = copy.deepcopy(deck)
     candidate['slides'][page-1] = value
     checked = parse_deck(json.dumps(candidate, ensure_ascii=False), context)
@@ -368,7 +368,7 @@ def execute_presentation(db, call_model, job_id, run_id, context, prepared):
     except ModelError as exc:
         if exc.code != 'invalid_ppt' or context['ppt_export'].get('auto_repair') != REPAIR_POLICY:
             exc.partial = output
-            raise
+            raise lesson_beats.for_teacher(exc)
         # One second attempt that names the concrete problem; a second failure stays a failure.
         retry = retry_request(prepared, output.content, str(exc))
         first_usage = output.usage
@@ -378,7 +378,7 @@ def execute_presentation(db, call_model, job_id, run_id, context, prepared):
             deck, payload = build(output.content)
         except ModelError as again:
             again.partial = output
-            raise
+            raise lesson_beats.for_teacher(again)
     deck, payload, aesthetic = refine_presentation(run_id, deck, payload, context, prepared, call_model,
                                                   only_pages=[edit['page']] if edit else None)
     with db() as conn:

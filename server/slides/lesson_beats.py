@@ -42,6 +42,30 @@ def delimited(text):
                    for index, part in enumerate(parts))
 
 
+# The problems are written for the model, which reads them back in the one retry, and name its fields;
+# for_teacher(exc) puts the failure that ends a run in the page's words.
+SLIDE_WORDS = {'cover': '封面', 'intro': '导入', 'concept': '新授', 'example': '例题', 'practice': '练习', 'question': '提问',
+               'summary': '小结', 'talk': '讲稿', 'items': '练习题', 'steps': '解答步骤', 'homework': '课后作业'}
+
+
+def plain(message):
+    """「讲稿（talk）」 → 「讲稿」, 「类型 kind」 → 「类型」, cover → 封面."""
+    for old, new in (('模型未返回有效 JSON', '模型返回的内容格式不对'), ('输出不是 JSON 对象', '模型返回的内容格式不对'),
+                     ('缺少教学段列表 beats', '缺少教学段'), ('缺少页面列表 slides', '缺少页面')):
+        message = message.replace(old, new)
+    message = re.sub(r'（[a-z_]+）', '', message)
+    message = re.sub(r'(类型|来源|小结) (kind|sources|summary)(?![A-Za-z_]) ?', r'\1', message)
+    message = re.sub(r'(?<![A-Za-z_])[a-z]+(?![A-Za-z_])', lambda m: SLIDE_WORDS.get(m.group(), m.group()), message)
+    return re.sub(r'(?<=[段页]) (?=小结)', '', message)
+
+
+def for_teacher(exc):
+    """A courseware failure no retry follows, reworded for the page; the same ModelError is returned."""
+    if exc.code == 'invalid_ppt':
+        exc.args = (plain(str(exc)),)
+    return exc
+
+
 def invalid(message):
     raise ModelError('invalid_ppt', '课件输出未通过检查：' + message + '。请按原输入重试。', 'output')
 
@@ -202,7 +226,7 @@ def replace(content, deck, number, context):
         if not isinstance(value, dict) or 'beats' in value:
             raise ValueError
     except (ValueError, ModelError):
-        raise ModelError('invalid_ppt', '模型未返回有效的单段 JSON，原课件未修改。', 'output') from None
+        raise ModelError('invalid_ppt', '模型返回的内容格式不对，原课件未修改，请重试。', 'output') from None
     candidate = copy.deepcopy(deck)
     candidate['beats'][number - 1] = value
     checked = parse(json.dumps(candidate, ensure_ascii=False), context)

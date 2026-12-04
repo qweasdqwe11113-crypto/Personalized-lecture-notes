@@ -235,7 +235,7 @@ def settle_design(call_model, prepared, context, on_attempt, record):
     if not hard2 and (hard or len(D.worth_retry(soft2)) <= len(D.worth_retry(soft))):
         return again, soft2, second
     if hard:
-        raise ModelError('invalid_design', f'课堂设计重试一次后仍未通过检查：{(hard2 or hard)[0]}。未保存，请重试。',
+        raise ModelError('invalid_design', f'课堂设计重试一次后仍未通过检查：{D.for_teacher((hard2 or hard)[0])}。未保存，请重试。',
                          'output', ModelResult(second.content))
     return design, soft, first
 
@@ -385,7 +385,7 @@ def generate(call_model, gate, prepared, context, goal, on_attempt, publish=None
             if not hard2 and (hard or _distance(text2, soft2, budget) <= _distance(text, soft, budget)):
                 text, hard, soft = text2, hard2, soft2
         if hard:
-            raise ModelError('invalid_section', f'环节「{segment["title"]}」重写一次后仍未通过检查：{hard[0]}。未保存为完整讲义，请重试。',
+            raise ModelError('invalid_section', f'环节「{segment["title"]}」重写一次后仍未通过检查：{D.for_teacher(hard[0])}。未保存为完整讲义，请重试。',
                              'output', ModelResult(text))
         publish(segment['id'], D.segment_block(design, segment, text), 'done')
         return text
@@ -463,7 +463,7 @@ def register_designs(app, db, queue, model):
 
     def view(run, design, reminders):
         context = run['context']
-        return dict(id=run['id'], design=design, reminders=reminders, preview=D.document(design, {}, context),
+        return dict(id=run['id'], design=design, reminders=[D.for_teacher(r) for r in reminders], preview=D.document(design, {}, context),
                     follow_up=follow_up(run),
                     duration=(context.get('teaching_options') or {}).get('duration'),
                     labels=D.labels(design), kinds=D.KINDS, goal=run['goal'], topic=run['topic'],
@@ -471,7 +471,7 @@ def register_designs(app, db, queue, model):
 
     @app.errorhandler(DesignRequestError)
     def design_error(exc):
-        return jsonify(error=str(exc), problems=exc.problems), exc.status
+        return jsonify(error=str(exc), problems=[D.for_teacher(p) for p in exc.problems or []]), exc.status
 
     @app.get('/api/lesson-designs/pending')
     def waiting_designs():

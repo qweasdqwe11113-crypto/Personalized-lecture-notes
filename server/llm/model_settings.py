@@ -129,7 +129,7 @@ def _post(channel, endpoint, payload, timeout):
     except (urllib.error.URLError, OSError):
         raise SettingsError('无法连接服务或请求超时，请确认服务已启动并检查网络。') from None
     except (ValueError, UnicodeError):
-        raise SettingsError('服务未返回有效 JSON，请检查接口地址。') from None
+        raise SettingsError('服务返回的内容不是模型接口的格式，请检查服务地址。') from None
 
 
 TOOL_PROBE = {'type': 'function', 'function': {

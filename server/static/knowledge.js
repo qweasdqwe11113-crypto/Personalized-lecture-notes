@@ -136,16 +136,28 @@
     if (!agent) return;
     const count = kind => agent.actions.filter(a => a.kind === kind).length;
     const where = ([a, b]) => rangeText(units, a, b);
+    const some = (runs, shown = 6) => runs.slice(0, shown).map(where).join('、') + (runs.length > shown ? ' 等' : '');
     let text;
-    if (agent.status === 'clean') text = '知识点补漏：所有正文页都已被知识点覆盖。';
-    else if (agent.status === 'skipped') text = `知识点补漏没有运行：${agent.note}有 ${agent.gaps.length} 处正文没有被知识点覆盖（${agent.gaps.slice(0, 6).map(where).join('、')}${agent.gaps.length > 6 ? ' 等' : ''}），请核对。`;
+    if (agent.status === 'clean') text = '每页正文都有对应的知识点，不用补漏。';
+    else if (agent.status === 'skipped') {
+      const open = agent.left || agent.gaps;   // an older record has no left: every gap is open
+      text = `${agent.note}有 ${open.length} 处正文没有对应的知识点（${some(open)}），请你核对。`;
+    }
     else {
-      text = `知识点补漏 Agent 查看了 ${agent.gaps.length} 处没有被知识点覆盖的正文：新增 ${count('add')} 条，延伸 ${count('extend')} 条，跳过 ${count('skip')} 处。`;
-      if (agent.left?.length) text += ` 还有 ${agent.left.length} 处没有处理（${agent.left.slice(0, 6).map(where).join('、')}），请核对。`;
+      const done = [count('add') && `新增 ${count('add')} 个知识点`, count('extend') && `${count('extend')} 处并入前后的知识点`,
+                    count('skip') && `${count('skip')} 处不用补`].filter(Boolean);
+      text = `有 ${agent.gaps.length} 处正文没有对应的知识点${done.length ? '：' + done.join('，') + '。' : '，没有改动。'}`;
+      if (agent.left?.length) text += `还有 ${agent.left.length} 处没来得及看（${some(agent.left)}），请你核对。`;
     }
     box.append(el('p', text, 'helper'));
+    // Why each place needs nothing, folded like the steps below it.
     const skipped = agent.actions.filter(a => a.kind === 'skip');
-    if (skipped.length) box.append(el('p', '跳过：' + skipped.map(a => `${where(a.units)}（${a.reason}）`).join('；'), 'helper'));
+    if (skipped.length) {
+      const fold = el('details', undefined, 'agent-trace'), head = el('summary'), list = el('ul', undefined, 'agent-trace-steps');
+      head.append(el('span', `不用补的 ${skipped.length} 处`));
+      for (const a of skipped) { const li = el('li', undefined, 'agent-trace-step'); li.append(el('strong', where(a.units)), el('span', a.reason)); list.append(li); }
+      fold.append(head, list); box.append(fold);
+    }
     const trace = window.agentTrace?.render(agent.record, {title: '知识点补漏 Agent 处理过程'});
     if (trace) box.append(trace);
   }
@@ -192,7 +204,7 @@
       const d = await api(`/api/knowledge/drafts/${uploadId}/confirm`, json('POST', {items, version: review_.version}));
       if (d.check != null) watching = d.check;
       dialog.close();
-      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。${d.check != null ? '正在检查新知识点与库中有没有意思重复的，查完会提示。' : ''}`);
+      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。${d.check != null ? '正在后台查重，查完会提示。' : ''}`);
       window.ui?.toast(`已加入知识点库：新增 ${d.created} 个，合并 ${d.reused} 个`);
       await refresh();
       // The points just confirmed do not have to be ticked again.
@@ -325,7 +337,7 @@
   function duplicateRows() {
     const d = library.duplicates, rows = [];
     const row = (text, badge, ...actions) => { const r = el('div', undefined, 'knowledge-draft'); r.append(el('span', text, badge), ...actions); return r; };
-    if (d.checking) rows.push(row('正在检查新加入的知识点与库中有没有意思重复的…', 'knowledge-badge running'));
+    if (d.checking) rows.push(row('正在为新知识点查重…', 'knowledge-badge running'));
     if (d.pending) rows.push(row(`有 ${d.pending} 组疑似重复的知识点`, '', button('处理', () => openPairs(), 'primary')));
     if (d.failed && !d.checking) rows.push(row(`有一批新知识点没有查完重：${d.failed.error}`, '', button('重新检查', () => retryCheck(d.failed.id))));
     return rows;
@@ -335,7 +347,7 @@
     const d = library.duplicates;
     if (d.pending) { offer = true; window.ui?.toast(`发现 ${d.pending} 组疑似重复的知识点`); offerPairs(); }
     else if (d.failed) window.ui?.toast('知识点查重没有完成，可在「知识点库」重新检查');
-    else window.ui?.toast('知识点查重完成：没有发现意思重复的知识点');
+    else window.ui?.toast('知识点查重完成，没有发现重复');
   }
   // Not on top of another open dialog (the next draft under review, say): wait until it closes.
   function offerPairs() {
@@ -346,7 +358,7 @@
   async function retryCheck(id) {
     try {
       await api(`/api/knowledge/checks/${id}/retry`, {method: 'POST'});
-      watching = id; say('正在重新检查新知识点有没有重复…');
+      watching = id; say('已重新开始查重…');
       await refresh();
     } catch (e) { say(e.message, true); }
   }
