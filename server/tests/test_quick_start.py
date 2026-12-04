@@ -12,6 +12,7 @@ from test_profiles import ProfileDatabaseFixture
 from test_retrieval import seed_university
 import test_hybrid_retrieval as hybrid_case   # only its COURSE rows; its tests are not collected again here
 import app as module
+from lecture import lecture_policy
 from llm import embed
 from lecture import prompts
 from lecture import quality
@@ -140,6 +141,12 @@ class AnchoredModeTests(CourseFixture):
         with patch.object(module, 'MATERIAL_BUDGET', 300), self.assertRaises(retrieval.RetrievalError) as refused:
             self.context(mode='none', keep_chunks=[])
         self.assertEqual(refused.exception.code, 'empty_selection')
+
+    def test_the_material_budget_grows_with_the_lessons_points(self):
+        # Past BUDGET_POINTS points each point adds its share; here every one of the 3 points does.
+        with patch.object(module, 'MATERIAL_BUDGET', 300), patch.object(lecture_policy, 'BUDGET_POINTS', 1):
+            found = self.context(mode='none')['retrieval']
+        self.assertEqual(found['base']['budget'], 300 * len(LESSON))
 
     def test_teacher_changes_touch_only_the_passages(self):
         self.more_material_outside()

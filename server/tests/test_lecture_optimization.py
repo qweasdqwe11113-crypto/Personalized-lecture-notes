@@ -15,7 +15,7 @@ from lecture.prompts import prepare_request
 from lecture.quality import check_output
 from lecture.teaching import DEFAULTS, length_range
 from lecture.jobs import JobQueue
-from lecture.lecture_policy import budget_context, finalize_context, LectureInputError
+from lecture.lecture_policy import MATERIAL_BUDGET, budget_context, finalize_context, LectureInputError, scaled
 
 
 class LectureOptimizationTests(ProfileDatabaseFixture):
@@ -162,6 +162,27 @@ class LecturePolicyTests(unittest.TestCase):
             self.assertEqual(new['content'],'\n…\n'.join(old['content'][a:b] for a,b in new['selection']['ranges']))
         self.assertEqual(result,budget_context(ctx,'条件概率与贝叶斯'))
         with self.assertRaises(LectureInputError):budget_context({**ctx,'topic':{'lesson_plan':'字'*8001}},'目标')
+
+    def test_past_twenty_points_the_budget_grows_and_every_point_keeps_material(self):
+        self.assertEqual([scaled(MATERIAL_BUDGET, n) for n in (1, 20, 30, 60)], [16000, 16000, 24000, 48000])
+        points = list(range(1, 41))
+        ctx = {'student': {}, 'topic': {'knowledge_ids': points}, 'states': [], 'materials': [
+            dict(id=k, knowledge_id=k, content=f'第{k}个知识点的资料。' * 300) for k in points]}
+        result = budget_context(ctx, '整章复习')
+        # 40 points: twice the budgets, so 32000 characters of material and more than 24 materials.
+        self.assertEqual({m['knowledge_id'] for m in result['materials']}, set(points))
+        self.assertLessEqual(result['input_budget']['material_characters'], 32000)
+        self.assertGreater(result['input_budget']['material_characters'], 16000)
+        self.assertEqual(result['input_budget']['limit'], 2 * 56000)
+
+    def test_the_budget_counts_what_the_model_reads(self):
+        # A retrieval's record (every chunk of a cut lesson again, with its ranks) is not model input.
+        record = {'mode': 'anchored', 'items': [{'content': '片段' * 400}] * 100}
+        ctx = {'student': {}, 'topic': {'knowledge_ids': [1]}, 'states': [], 'materials': [], 'retrieval': record}
+        self.assertLess(budget_context(ctx, '目标')['input_budget']['context_characters'], 1000)
+        # The exact lookup's record is.
+        with self.assertRaises(LectureInputError):
+            budget_context({**ctx, 'retrieval': {**record, 'mode': 'sql'}}, '目标')
 
     def test_v2_length_depends_on_duration_and_teacher_can_override(self):
         short = {**DEFAULTS, 'duration':5, 'length_policy':'duration-v2'}

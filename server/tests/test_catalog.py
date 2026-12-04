@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 from test_profiles import ProfileDatabaseFixture, module
+from course.catalog import MAX_POINTS
 from lecture.prompts import prepare_request
 from lecture.quality import check_output
 
@@ -130,11 +131,17 @@ class CatalogTests(ProfileDatabaseFixture):
             initial = conn.execute('SELECT count(*) AS n FROM knowledge_points').fetchone()['n']
         for data in [None, [], self.payload(stage=''), self.payload(knowledge_names=['重复', '重复']),
                      self.payload(student_ids=[True]), self.payload(student_ids=[999]),
-                     self.payload(knowledge_names=['x'] * 21), self.payload(goal='字' * 401)]:
+                     self.payload(knowledge_names=[f'点{n}' for n in range(MAX_POINTS + 1)]), self.payload(goal='字' * 401)]:
             self.assertEqual(self.client.post('/api/course-tasks', json=data).status_code, 400)
         with self.fixture_db() as conn:
             self.assertEqual(conn.execute('SELECT count(*) AS n FROM course_tasks').fetchone()['n'], 0)
             self.assertEqual(conn.execute('SELECT count(*) AS n FROM knowledge_points').fetchone()['n'], initial)
+
+    def test_a_lesson_holds_up_to_sixty_points(self):
+        # A whole chapter (about 40 recognized points) fits in one lesson.
+        self.assertEqual(MAX_POINTS, 60)
+        saved = self.create(knowledge_names=[f'知识点{n}' for n in range(1, MAX_POINTS + 1)])
+        self.assertEqual(len(saved['task']['knowledge_ids']), MAX_POINTS)
 
     def test_materials_are_scoped_to_point_idempotent_and_need_no_embedding(self):
         saved = self.create()

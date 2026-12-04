@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from flask import jsonify, request
 from psycopg.types.json import Jsonb
 
-from course.catalog import CatalogError, save_task
+from course.catalog import MAX_POINTS, CatalogError, save_task
 from course.classes import LIBRARY
 from llm.embed import EmbeddingError
 from lecture.prompts import without_name
@@ -128,10 +128,10 @@ def register_quick_start(app, db, get_embedder, embedder_ready):
         if not isinstance(title, str) or len(title.strip()) > 120:
             raise CatalogError('标题请控制在 120 字以内。')
         ids, suggested = data.get('knowledge_ids'), data.get('suggested_ids', [])
-        if (not isinstance(ids, list) or not 1 <= len(ids) <= 20 or any(type(k) is not int for k in ids)
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= MAX_POINTS or any(type(k) is not int for k in ids)
                 or len(set(ids)) != len(ids)):
-            raise CatalogError('请确认 1—20 个知识点。')
-        if not isinstance(suggested, list) or len(suggested) > 20 or any(type(k) is not int for k in suggested):
+            raise CatalogError(f'请确认 1—{MAX_POINTS} 个知识点。')
+        if not isinstance(suggested, list) or len(suggested) > MAX_POINTS or any(type(k) is not int for k in suggested):
             raise CatalogError('建议的知识点记录无效，请重新查找。')
         with db() as conn:
             course_id, class_id = scope(conn, data)

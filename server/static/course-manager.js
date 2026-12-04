@@ -3,7 +3,7 @@
    #workbench whenever no lecture is open or being written (then for the lesson chosen on the left).
    Chapter, name and goal follow the ticked points until the teacher writes their own. */
 (() => {
-  const LIMIT = 20;   // the most knowledge points one lesson holds (catalog.save_task)
+  const LIMIT = 60;   // the most knowledge points one lesson holds (catalog.MAX_POINTS)
   let catalog = {}, pointNames = new Map(), editing = null, saving = false, catalogLoaded = false, referenceVersion = 0;
   // Knowledge picker: ticked point ids, the lesson's own names, and the course library (knowledge.js).
   let picked = [], own = new Map(), shelf = [], shelfVersion = 0, pickerInputs = [], chapterBoxes = [];

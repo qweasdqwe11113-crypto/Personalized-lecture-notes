@@ -9,6 +9,10 @@ from edition import release
 from course.classes import library_ids, library_names, name_key
 from retrieval.uploads import read_upload
 
+# The most knowledge points one lesson holds. Past 20 the lecture's budgets grow with the points
+# (lecture_policy.scaled), so each point keeps its best passage.
+MAX_POINTS = 60
+
 
 class CatalogError(ValueError):
     def __init__(self, message, status=400):
@@ -84,14 +88,14 @@ def save_task(conn, data, key=None, origin=None):
     # A course lesson ticks points of the course library (knowledge_ids) and may name new ones.
     library = course_id is not None and origin is None
     picked = data.get('knowledge_ids', []) if library else []
-    if (not isinstance(picked, list) or len(picked) > 20 or any(type(k) is not int for k in picked)
+    if (not isinstance(picked, list) or len(picked) > MAX_POINTS or any(type(k) is not int for k in picked)
             or len(set(picked)) != len(picked)):
         raise CatalogError('请从知识点库中选择有效的知识点。')
     minimum = 0 if preparation_copy or picked else 1
     points = data.get('knowledge_names', [] if minimum == 0 or 'knowledge_ids' in data and library else None)
-    if (not isinstance(points, list) or not minimum <= len(points) <= 20
+    if (not isinstance(points, list) or not minimum <= len(points) <= MAX_POINTS
             or any(not isinstance(p, str) or not p.strip() or len(p.strip()) > 80 for p in points)):
-        raise CatalogError(f'请填写 {0 if preparation_copy else 1}—20 个知识点，每个不超过 80 字。')
+        raise CatalogError(f'请填写 {0 if preparation_copy else 1}—{MAX_POINTS} 个知识点，每个不超过 80 字。')
     points = [p.strip() for p in points]
     if len({name_key(p) for p in points}) != len(points):
         raise CatalogError('知识点名称不能重复（全角半角、空格和大小写不同也算同名）。')
@@ -153,8 +157,8 @@ def save_task(conn, data, key=None, origin=None):
             continue
         ids.append(kid)
         names.append(name)
-    if not (0 if preparation_copy else 1) <= len(ids) <= 20:
-        raise CatalogError(f'请选择 {0 if preparation_copy else 1}—20 个知识点。')
+    if not (0 if preparation_copy else 1) <= len(ids) <= MAX_POINTS:
+        raise CatalogError(f'请选择 {0 if preparation_copy else 1}—{MAX_POINTS} 个知识点。')
     if course_id is not None:
         payload['course_id'] = course_id
     payload.update(knowledge_names=names, knowledge_ids=ids, student_ids=students,

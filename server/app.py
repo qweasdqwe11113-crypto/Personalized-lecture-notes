@@ -43,7 +43,7 @@ from lecture.jobs import JobError, JobQueue
 from llm.gate import ModelGate, configured_limit
 from lecture.teaching import teaching_options
 from llm.model_runtime import request_timeout
-from lecture.lecture_policy import MATERIAL_BUDGET, LectureInputError, finalize_context
+from lecture.lecture_policy import MATERIAL_BUDGET, LectureInputError, finalize_context, scaled
 from lecture.sections import execute_section, register_sections
 from slides.presentations import execute_presentation, register_presentations
 from render.packages import register_packages
@@ -253,7 +253,8 @@ def get_context(student_id, topic_key, mode='profile', retrieval_mode='sql', goa
                 retrieval, materials = anchored_search(
                     conn, embedder, plan, lesson_rows=scoped_materials(conn, topic['knowledge_ids'], scope),
                     lesson_ids=topic['knowledge_ids'], scope_ids=scope_ids, class_id=scope, keep=keep_chunks,
-                    vector_note=vector_note, budget=MATERIAL_BUDGET, supplements=supplements)
+                    vector_note=vector_note, budget=scaled(MATERIAL_BUDGET, len(topic['knowledge_ids'])),
+                    supplements=supplements)
                 if learner_record is not None:
                     retrieval['learner_agent'] = learner_record
             else:
