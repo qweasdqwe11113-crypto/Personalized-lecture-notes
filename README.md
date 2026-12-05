@@ -1,43 +1,36 @@
 # Zhiye · Personalized Lecture, Quiz and Grading Assistant for Teachers
 
-知页 generates teacher-facing lecture notes from **course materials**, **student profiles** and **the requirements of the lesson**, then builds matching quizzes, classroom slides and a lesson package from the same lecture, grades student work, and records the results back into the student profile. It runs on one computer, as a desktop app or a local web service.
+知页 generates teacher-facing lecture notes from course materials, student profiles and the lesson's goal, builds matching quizzes and classroom slides, grades student work, and records the results in student profiles. It runs on one computer, as a desktop app or a local web service.
 
-> A prototype. Lectures, questions, slides and scores are model-generated: the program checks structure, length, arithmetic and citation IDs only, so a teacher must review everything before use.
+> A prototype. Everything the model produces must be reviewed by a teacher before use. Real-model testing has been small, and no independent teacher has evaluated the results.
 
 ## Features
 
 | Page | What it does |
 | --- | --- |
-| 首页 Home | See the next step, the lesson preparation workflow and recent lectures |
-| 备课 Lessons | Plan a lesson (knowledge points, audience, goal), then generate its lectures on the same page for a whole class or individual students; run class batches, revise individual sections, compare and export. The 配套练习 (Matching exercises) and 授课课件 (Classroom slides) tabs provide matching quizzes, editable PPTX slides and lesson packages |
-| 出题 Quizzes | Exercises by course, level, difficulty and type; student and teacher versions. Every answer is checked against a blind re-solve, and an agent corrects, rewrites or flags the ones that disagree |
-| 阅卷 Grading | Upload answers (images, PDF, Word), get suggested scores, confirm evidence into student profiles. An agent re-checks doubtful questions and hands the ones it cannot settle to the teacher |
-| 课程 Courses | Course resources (text, Markdown, PDF, Word, PowerPoint and images, up to 50 MB each) and a knowledge library recognized from uploads and confirmed by the teacher. Long material is read in parts, and an agent checks the pages no point covers |
-| 班级 Classes | Rosters with CSV import, class profiles, each student's record and learning evidence |
-| 记录 Records | Lecture, quiz and grading records, including lecture generation history and background jobs |
-| 设置 Settings | Appearance, model configuration, service checks and agent switches |
+| 首页 Home | Next step, lesson workflow and recent lectures |
+| 备课 Lessons | Plan a lesson (up to 60 knowledge points) and generate lectures for a class or individual students, with matching exercises and editable PPTX slides |
+| 出题 Quizzes | Exercises by level, difficulty and type; every answer is checked against a blind re-solve |
+| 阅卷 Grading | Suggested scores for uploaded answers (images, PDF, Word); confirmed results go into student profiles |
+| 课程 Courses | Course materials (text, Markdown, PDF, Word, PowerPoint, images) and a knowledge library recognized from them |
+| 班级 Classes | Rosters, class profiles and learning evidence |
+| 记录 Records | Lecture, quiz and grading history |
+| 设置 Settings | Models, agents, appearance, data backup |
 
-How it behaves:
+The model never changes a student profile or the knowledge library: a teacher confirms every change. Five agents (grading re-check, learner-based retrieval, answer check, knowledge-point gap check, duplicate check) can each be switched off.
 
-- Every model request is saved with its SHA-256 before it is sent, and history does not change when materials or profiles change later.
-- The model never edits a student profile; a teacher confirms every change.
-- The five agents (grading re-check, learner-based retrieval, answer check, knowledge-point gap check, knowledge-point duplicate check) never write a profile or the knowledge library: what they produce is a draft the teacher confirms. Each can be switched off, and without tool calls the steps run as before.
-- Images are read by a separate vision model; the language model receives only the text.
+## Install
 
-## Install the desktop app
+Download the installer from [Releases](../../releases): `.exe` for Windows; `.deb`, `.AppImage` or `.tar.gz` for Linux. Data is kept in `%LOCALAPPDATA%\Zhiye` or `~/.local/share/zhiye` and survives upgrades. Usage: [user guide](docs/user-guide.md) (Chinese).
 
-Download the installer for your system from [Releases](../../releases): `.exe` for Windows; `.deb`, `.AppImage` or `.tar.gz` for Linux. It bundles PostgreSQL and Python, starts with an empty workspace and keeps data in `%LOCALAPPDATA%\Zhiye` or `~/.local/share/zhiye`. The installers are not code-signed and do not update themselves.
+## Run from source
 
-Setting up a model and daily use: [user guide](docs/user-guide.md) (Chinese).
-
-## Quick Start (from source)
-
-Requirements: Python 3.12+, PostgreSQL 13+, and an OpenAI-compatible model service (for example [Alibaba Cloud Model Studio](https://help.aliyun.com/zh/model-studio/first-api-call-to-qwen)). Node.js 22+ for the desktop client and the frontend tests.
+Requirements: Python 3.12+, PostgreSQL 13+, an OpenAI-compatible model service; Node.js 22+ for the desktop client and the frontend tests.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-cp .env.example .env    # then fill in the model keys and DATABASE_URL
+cp .env.example .env    # fill in the model keys and DATABASE_URL
 ./tools/dev.sh          # http://127.0.0.1:5055
 ```
 
@@ -51,48 +44,32 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -X utf8 server\app.py
 ```
 
-- All settings are in `.env`; [.env.example](.env.example) explains each one.
-- The database must be named `lecture_demo_prototype`. It is created on first start if your account may create databases; otherwise run `sudo -u postgres createdb --owner="$USER" lecture_demo_prototype` once.
-- A source checkout starts with demonstration courses and fictional students.
+The database must be named `lecture_demo_prototype`.
 
-## Desktop client development
-
-```bash
-cd desktop
-npm install
-npm run dev     # the client running the code in this repository, with its own data folder
-npm test
-```
-
-To build an installer for the current system: `node scripts/stage.mjs`, `node scripts/smoke.mjs --resources build/resources`, `node scripts/dist.mjs`. To release, push a tag `vX.Y.Z` that matches `desktop/package.json`; [desktop.yml](.github/workflows/desktop.yml) drafts a GitHub Release, which is published by hand.
+Desktop client: `cd desktop && npm install && npm run dev`. Installers are built by [desktop.yml](.github/workflows/desktop.yml) when a tag `vX.Y.Z` is pushed.
 
 ## Tests
 
 ```bash
 .venv/bin/python -m unittest discover -s server/tests
+cd desktop && npm test
 ```
 
-Tests use a temporary schema in the dedicated database and never call a real model. CI ([tests.yml](.github/workflows/tests.yml)) also runs `ruff check server tools`. Test code is left out of the installers.
+Tests never call a real model. CI also runs `ruff check server tools`.
 
 ## Layout
 
 ```text
-server/       Flask API and web page: lecture/ slides/ quiz/ course/ retrieval/ llm/ render/ agents/, prompts/, static/, tests/
+server/       Flask API and web page
 desktop/      Electron client and installers
-tools/        dev.sh, icon builder, ppt-kit/ (slide layout engine)
+tools/        Dev script, icon builder, slide layout engine
 assets/       Slide templates
 docs/         User guide (Chinese)
 ```
 
-What a run writes (uploads, grading records) goes to `.runtime/`, which is not committed.
-
-## Status
-
-The features above are implemented and covered by automated tests. Real-model testing has been small, and no lecture has been scored by an independent teacher, so nothing is claimed about saved preparation time or learning gains. Lectures and quizzes still contain occasional math errors. The three agents were compared on and off only on small synthetic sets.
-
 ## License
 
-The project's own code and documentation, including the slide layout engine in `tools/ppt-kit/`, are released under the [MIT License](LICENSE), as is. Third-party material keeps its own terms:
+[MIT](LICENSE) for the project's own code and documentation. Third-party material keeps its own terms:
 
 | Material | Where | Terms |
 | --- | --- | --- |
