@@ -16,7 +16,7 @@ async function openEditor(){
   const data=await api(`/api/lectures/${lecture.id}/sections?base_revision=${lecture.revision_number||0}`);
   if(token!==session)return;bundle=data;
   $('section-select').replaceChildren(...data.sections.map(s=>{const o=el('option',s.title);o.value=s.index;return o;}));drawBefore();
-  if(!data.sections.length)message('此版本没有二级章节，可在「交给学生前」栏点「编辑正文」手动调整。');
+  if(!data.sections.length)message('此版本没有二级章节，可在右侧复核栏点「编辑正文」手动调整。');
  }catch(e){message(e.message);}finally{lock(false);$('generate-section').disabled=!bundle?.sections.length;}
 }
 function drawProposal(run){

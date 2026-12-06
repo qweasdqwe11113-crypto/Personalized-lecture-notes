@@ -611,7 +611,37 @@ async function reopenedLectureShowsItsNewestVersion() {
   assert.deepEqual(shown, ['R2'], 'a reopened lecture opens at its newest version, the one the lecture list describes');
   assert.equal(e.$('lecture-version').value, '2');
   await e.$('mark-reviewed').onclick();
-  assert.equal(posts[0].base_revision, 2, '标记为已复核 marks the version on the page');
+  assert.equal(posts[0].base_revision, 2, '完成复核 marks the version on the page');
+}
+
+async function reviewItemsTickOneAtATime() {
+  const report = {automatic: [], citation_locations: [], version: 'v',
+    teacher_review: ['goal', 'math', 'examples'].map(code => ({code, label: code}))};
+  const bundle = {original: {revision_number: 0, content: '原稿', status: 'unreviewed'}, issues: [], expected_revision: 0,
+    revisions: [], ticks: {}};
+  const ticks = [];
+  const e = environment(async (url, options) => {
+    if (!options) return bundle;
+    const body = JSON.parse(options.body);
+    if (url.endsWith('/review-ticks')) { ticks.push(body); return {ticks: {0: body.code === '*' ? ['goal', 'math', 'examples'] : ['goal']}}; }
+    throw new Error('unexpected ' + url);
+  });
+  e.context.showResult = () => {};
+  e.context.updateDownloadLabel = () => {};
+  e.load('reviews.js');
+  await e.context.loadLectureReview({id: 5, content: '原稿', quality_report: report, context: {materials: []}});
+  const button = e.$('mark-reviewed');
+  assert.equal(button.disabled, true);
+  assert.equal(button.textContent, '还差 3 项');
+  await e.context.reviewChecks.toggle(['goal'], true);
+  assert.deepEqual(ticks, [{revision: 0, code: 'goal', checked: true}], 'one click ticks one item');
+  assert.deepEqual([...e.context.reviewChecks.ticked()], ['goal']);
+  assert.equal(button.textContent, '还差 2 项');
+  assert.equal(button.disabled, true, 'the version is not reviewed until every item is ticked');
+  await e.context.reviewChecks.toggle(['math', 'examples'], true);
+  assert.deepEqual(ticks[1], {revision: 0, code: '*', checked: true}, '全部勾选 saves in one request');
+  assert.equal(button.textContent, '完成复核');
+  assert.equal(button.disabled, false);
 }
 
 async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
@@ -931,7 +961,7 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
-const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

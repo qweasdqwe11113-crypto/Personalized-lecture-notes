@@ -24,6 +24,9 @@ class FrontendTests(unittest.TestCase):
     def test_a_reopened_lecture_shows_and_marks_its_newest_version(self):
         self.run_case('reopenedLectureShowsItsNewestVersion')
 
+    def test_review_items_tick_one_at_a_time(self):
+        self.run_case('reviewItemsTickOneAtATime')
+
     def test_lesson_page_ticks_whole_chapters_and_saves_when_generating(self):
         self.run_case('lessonPageTicksWholeChaptersAndSavesWhenGenerating')
 

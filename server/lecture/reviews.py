@@ -124,7 +124,7 @@ def save_revision(conn, lecture_id, data, *, preserve_whitespace=False, reason='
     base = version_row(conn, lecture, data.get('base_revision'))
     status = data.get('status', 'draft')
     if status not in ('draft', 'reviewed'):
-        raise ReviewError('请选择保存草稿或标记为已复核。')
+        raise ReviewError('请选择保存草稿或完成复核。')
     if status == 'reviewed' and data.get('content') is None:
         content = base['content']
     else:
@@ -133,7 +133,7 @@ def save_revision(conn, lecture_id, data, *, preserve_whitespace=False, reason='
             content = data['content']
     report = check_output(content, lecture['context'], lecture['goal'])
     if status == 'reviewed' and report['invalid_source_ids']:
-        raise ReviewError(f'正文引用了不存在的材料编号 {"、".join(report["invalid_source_ids"])}，改正后才能标记为已复核。')
+        raise ReviewError(f'正文引用了不存在的材料编号 {"、".join(report["invalid_source_ids"])}，改正后才能完成复核。')
     # Incremental version number is serialized by the lecture row lock.
     number = conn.execute('SELECT COALESCE(max(revision_number),0)+1 AS n FROM lecture_revisions WHERE lecture_id=%s', (lecture_id,)).fetchone()['n']
     row = conn.execute('''INSERT INTO lecture_revisions
@@ -143,8 +143,33 @@ def save_revision(conn, lecture_id, data, *, preserve_whitespace=False, reason='
         (lecture_id, number, base['revision_number'], content, status, '', reason[:1500], 0,
          Jsonb({}), Jsonb(base.get('resolutions') or []), Jsonb(change_report(base['content'], content)),
          Jsonb(report))).fetchone()
-    conn.execute('UPDATE lectures SET review_revision=review_revision+1 WHERE id=%s', (lecture_id,))
+    # The new version starts with the items already ticked on the one it came from.
+    ticks = dict(lecture.get('review_ticks') or {})
+    if ticks.get(str(base['revision_number'])):
+        ticks[str(number)] = ticks[str(base['revision_number'])]
+    conn.execute('UPDATE lectures SET review_revision=review_revision+1, review_ticks=%s WHERE id=%s', (Jsonb(ticks), lecture_id))
     return row
+
+
+def tick_item(conn, lecture_id, data):
+    """Tick or untick one review item of one version. Returns every version's ticks."""
+    if not isinstance(data, dict):
+        raise ReviewError('请求格式必须是 JSON 对象。')
+    code, checked = data.get('code'), data.get('checked')
+    codes = list(REVIEW_ITEMS) if code == '*' else [code]
+    if not all(isinstance(c, str) and c in REVIEW_ITEMS for c in codes) or type(checked) is not bool:
+        raise ReviewError('请选择有效的复核项。')
+    lecture = lecture_row(conn, lecture_id, True)
+    version = version_row(conn, lecture, data.get('revision'))
+    ticks = dict(lecture.get('review_ticks') or {})
+    key = str(version['revision_number'])
+    items = {c for c in ticks.get(key, []) if c in REVIEW_ITEMS}
+    items = items | set(codes) if checked else items - set(codes)
+    ticks[key] = [c for c in REVIEW_ITEMS if c in items]
+    if not ticks[key]:
+        del ticks[key]
+    conn.execute('UPDATE lectures SET review_ticks=%s WHERE id=%s', (Jsonb(ticks), lecture_id))
+    return ticks
 
 
 def review_bundle(conn, lecture_id):
@@ -157,4 +182,4 @@ def review_bundle(conn, lecture_id):
         issue['latest_resolution'] = next((r['note'] for r in latest['resolutions'] if r['issue_id'] == issue['id']), None) if latest else None
     return {'lecture_id':lecture_id, 'expected_revision':lecture['review_revision'],
             'original':version_row(conn, lecture, 0), 'revisions':revisions, 'issues':issues,
-            'review_items':REVIEW_ITEMS, 'pending_issue_ids':[i['id'] for i in issues if i['id'] not in resolved]}
+            'review_items':REVIEW_ITEMS, 'ticks':lecture.get('review_ticks') or {}, 'pending_issue_ids':[i['id'] for i in issues if i['id'] not in resolved]}
