@@ -134,6 +134,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS generation_runs_original_lecture_v2
 
 -- Review event revision changes only on issue/revision writes; original prose stays intact.
 ALTER TABLE lectures ADD COLUMN IF NOT EXISTS review_revision integer NOT NULL DEFAULT 0;
+-- The items a teacher has ticked while reading, per version ("0" is the model draft): a working note,
+-- not a review record, so ticking does not move review_revision.
+ALTER TABLE lectures ADD COLUMN IF NOT EXISTS review_ticks jsonb NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS lecture_issues (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  lecture_id bigint NOT NULL REFERENCES lectures(id),

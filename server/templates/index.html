@@ -163,7 +163,7 @@
   </section>
     </div>
     <section class="paper" id="result-paper">
-     <div id="empty" class="empty composer-head">{{ mark('zy-composer is-intro') }}<div><h2>生成这节课的讲义</h2><p>选好备课和对象，点「生成讲义」。看过没问题就标记为已复核，再导出给学生。</p><ol class="mini-steps" aria-label="步骤"><li class="is-current">设置本节课</li><li>生成讲义</li><li>复核后导出</li></ol></div></div>
+     <div id="empty" class="empty composer-head">{{ mark('zy-composer is-intro') }}<div><h2>生成这节课的讲义</h2><p>选好备课和对象，点「生成讲义」。逐项看过、完成复核，就可以导出了。</p><ol class="mini-steps" aria-label="步骤"><li class="is-current">设置本节课</li><li>生成讲义</li><li>复核后导出</li></ol></div></div>
      <div id="design-need" class="need-card design-need" hidden></div>
      <p id="progress" class="progress-line" role="status" aria-live="polite"></p>
     <ol id="gen-steps" class="gen-steps" aria-label="生成进度" hidden></ol>
@@ -219,11 +219,15 @@
   </div>
   </div>
   </div>
-   <aside class="handoff" id="handoff-panel" aria-label="交给学生前">
-    <div class="handoff-head"><h2>交给学生前</h2><button type="button" class="icon-button" id="close-handoff" aria-label="关闭复核栏"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
-    <p class="handoff-intro">程序只查结构、篇幅和引用标记。下面几项看一眼，没问题就标记为已复核。</p>
+   <aside class="handoff" id="handoff-panel" aria-label="复核" data-stage="todo">
+    <div class="handoff-head">
+     <div class="handoff-title"><span class="handoff-eyebrow" id="handoff-eyebrow">最后一步</span><h2 id="handoff-heading">逐项过目</h2></div>
+     <div class="handoff-ring" id="handoff-ring" role="img" aria-label="已看 0 项"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.9155"></circle><circle class="ring-fill" cx="18" cy="18" r="15.9155"></circle><path class="ring-check" d="M12 18.5l4 4 8-9"></path></svg><span class="handoff-count" id="handoff-count" aria-hidden="true"></span></div>
+     <button type="button" class="icon-button" id="close-handoff" aria-label="关闭复核栏"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button>
+    </div>
+    <p class="handoff-intro" id="handoff-intro">程序已查过结构、篇幅和引用标记。下面几项，看过一项就点一下。</p>
     <ul class="handoff-checks" id="handoff-checks"></ul>
-    <div class="handoff-review"><button id="mark-reviewed" type="button" class="primary" disabled>标记为已复核</button><button id="edit-lecture" type="button" class="secondary" disabled>编辑正文</button></div>
+    <div class="handoff-review"><button id="mark-reviewed" type="button" class="primary" disabled>完成复核</button><button id="tick-all" type="button" class="link-button handoff-tick-all" hidden>全部勾选</button><button id="edit-lecture" type="button" class="secondary" disabled>编辑正文</button></div>
     <div id="review-error" class="error" role="alert" hidden></div>
     <details id="result-plan" class="result-plan" hidden><summary>本份讲义的安排与定位</summary><div id="result-plan-content"></div></details>
     <div id="version-controls" class="version-controls" hidden><label for="lecture-version">阅读版本</label><select id="lecture-version"></select></div>
@@ -434,7 +438,7 @@
   <div id="record-panel-lectures" role="tabpanel" aria-labelledby="record-tab-lectures">
   <div class="records-columns"><section class="panel"><div class="section-heading"><h2>最近生成</h2></div><div id="history" class="history"><p class="helper">暂无已保存讲义</p></div></section><section id="jobs-panel" class="panel" hidden><div class="section-heading"><h2>后台任务</h2><button id="refresh-jobs" class="secondary" type="button">刷新任务</button></div><p class="helper">点任务可查看进度，结束后的结果可在生成历史中查看。</p><div id="jobs-list" class="history"></div></section><section class="panel"><div class="section-heading"><h2>生成历史</h2><div class="trace-actions"><button id="retry-interrupted" type="button" class="secondary" hidden>重试全部中断的任务</button><button id="refresh-runs" type="button" class="secondary">刷新</button></div></div><p class="helper">最近 10 次，含失败的记录。</p><p id="retry-interrupted-note" class="helper" role="status" aria-live="polite" hidden></p><div id="generation-runs" class="history"><div class="skeleton" role="status"><span class="visually-hidden">正在读取…</span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line"></span></div></div></section></div>
   </div><div id="record-panel-quizzes" role="tabpanel" aria-labelledby="record-tab-quizzes" hidden><section class="panel"><div class="section-heading"><h2>出题记录</h2><div class="quiz-actions"><a href="#quizzes" class="secondary">前往出题</a><button id="quiz-refresh-history" type="button" class="secondary">刷新记录</button></div></div><p class="helper">点一条记录回到出题页查看题目和解析。</p><p id="quiz-history-error" class="error" role="alert" hidden></p><div id="quiz-history" class="quiz-history"></div></section></div>
-  {% if not release %}<div id="record-panel-experiments" role="tabpanel" aria-labelledby="record-tab-experiments" hidden><section class="panel"><div class="section-heading"><h2>当前版本固定对照</h2><button id="prepare-experiment" class="secondary" type="button">冻结新一轮12份输入</button></div><p class="helper">大学概率专题、三类虚拟画像，有／无画像各两次。冻结时不调用模型；开始后顺序执行12次真实调用。成功与失败均保留，已有结果不替换。在每份讲义的「交给学生前」栏点「开始审核修订」记录评审；助手草稿不计教师批准。</p><div id="experiment-history" class="history"></div><p id="experiment-status" class="helper" role="status"></p><button id="run-experiment" type="button" class="primary" hidden>开始本轮真实生成</button><div id="experiment-detail"></div></section></div>{% endif %}
+  {% if not release %}<div id="record-panel-experiments" role="tabpanel" aria-labelledby="record-tab-experiments" hidden><section class="panel"><div class="section-heading"><h2>当前版本固定对照</h2><button id="prepare-experiment" class="secondary" type="button">冻结新一轮12份输入</button></div><p class="helper">大学概率专题、三类虚拟画像，有／无画像各两次。冻结时不调用模型；开始后顺序执行12次真实调用。成功与失败均保留，已有结果不替换。在每份讲义右侧的复核栏记录评审；助手草稿不计教师批准。</p><div id="experiment-history" class="history"></div><p id="experiment-status" class="helper" role="status"></p><button id="run-experiment" type="button" class="primary" hidden>开始本轮真实生成</button><div id="experiment-detail"></div></section></div>{% endif %}
   <div id="record-panel-grading" role="tabpanel" aria-labelledby="record-tab-grading" hidden>
    <section class="panel">
     <div class="section-heading"><h2>阅卷记录</h2><div class="quiz-actions"><a href="#grading" class="secondary">前往阅卷</a><button type="button" id="grading-refresh" class="secondary">刷新记录</button></div></div>
@@ -740,7 +744,7 @@
   <details class="package-contents-box"><summary>包里有什么</summary><ul class="package-contents"><li><strong>教师授课手册</strong>：授课概览、学生档案与讲解安排、讲义正文、练习答案解析、材料来源</li><li><strong>学生练习</strong>：不含答案和学生信息，可直接打印</li><li><strong>授课课件</strong>：可编辑 PPTX</li><li><strong>原文件</strong>：手册和讲义的 Markdown 版，便于再编辑</li></ul></details>
   <p id="package-status" class="helper" role="status" aria-live="polite"></p>
   <div class="package-actions"><a id="package-download" class="primary" href="#">下载授课包</a><button id="package-new-quiz" type="button" class="secondary">先为这份讲义出题</button></div>
-  <p class="helper">内容由模型生成，发给学生前请复核。学生档案、教师用书、含答案的学案和题目教师版只给教师看，不要和学生材料一起发。</p>
+  <p class="helper">内容由模型生成，用之前请先复核。学生档案、教师用书、含答案的学案和题目教师版只给教师看，不要和学生材料一起发。</p>
  </div>
 </dialog>
 <link rel="stylesheet" href="/static/packages.css"><script defer src="/static/packages.js"></script>

@@ -3,13 +3,14 @@ const categoryLabels = {math:'数学运算或条件', terminology:'术语', cita
 const supportLabels = {not_applicable:'不适用', unreviewed:'尚未核查', supported:'支持', unsupported:'不支持', unclear:'依据不足或不确定'};
 const statusLabels = {unreviewed:'原稿未复核', draft:'草稿', needs_revision:'待修订', reviewed:'已复核'};
 let reviewLecture = null, lectureReviewData = null, selectedRevision = 0, reviewSession = 0;
-let editorSession = 0, editorBase = 0, editorData = null, saving = false;
+let editorSession = 0, editorBase = 0, editorData = null, saving = false, currentReport = null;
 const stamp = iso => new Date(iso).toLocaleString('zh-CN', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
 const post = body => ({method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
 
 function drawQuality(report, origin, version=null) {
   $('quality-panel').hidden=!report;$('quality-jump').hidden=!report;
-  window.drawHandoff?.(report, version);
+  currentReport=report;
+  window.drawHandoff?.(report);
   if (!report) return;
   const reviewed=version?.status==='reviewed';
   const warnings=report.automatic.filter(c=>c.status==='warning').length;
@@ -19,7 +20,7 @@ function drawQuality(report, origin, version=null) {
   $('quality-jump').textContent=warnings?`程序检查：${warnings} 项需查看（${labels.join('、')}） · 查看详情 ↓`:'程序检查未发现需提醒的问题；数学、来源与教学调整仍需教师复核 · 查看 ↓';
   $('quality-details').open=false;
   $('quality-version').textContent=report.version;
-  $('quality-summary').textContent=`${origin || '当前文本检查'} · 程序提示 ${warnings} 项；`+(reviewed?'这个版本已标记为已复核，程序结果不替代教师判断。':'数学、来源支持与教学调整仍待教师复核。');
+  $('quality-summary').textContent=`${origin || '当前文本检查'} · 程序提示 ${warnings} 项；`+(reviewed?'这个版本已复核，程序结果不替代教师判断。':'数学、来源支持与教学调整仍待教师复核。');
   const checkCard=c=>{
     const box=el('div',undefined,'check-item '+(c.status==='warning'?'check-warning':''));
     box.append(el('strong',(c.status==='pass'?'已检查 · ':'需查看 · ')+c.label),el('p',c.detail,'helper'));return box;
@@ -28,7 +29,7 @@ function drawQuality(report, origin, version=null) {
   if(!warnings)$('quality-warnings').append(el('p','程序暂未发现需提醒的问题。','helper'));
   $('automatic-checks').replaceChildren(...report.automatic.filter(c=>c.status!=='warning').map(checkCard));
   if(!report.automatic.some(c=>c.status!=='warning'))$('automatic-checks').append(el('p','暂无其余程序检查结果。','helper'));
-  $('teacher-checks').replaceChildren(...(reviewed?[el('p','这个版本已标记为已复核。','helper')]:report.teacher_review.map(c=>el('p',c.label,'helper'))));
+  $('teacher-checks').replaceChildren(...(reviewed?[el('p','这个版本已复核。','helper')]:report.teacher_review.map(c=>el('p',c.label,'helper'))));
   $('citation-checks').replaceChildren();
   for (const c of report.citation_locations) {
     const box=el('div',undefined,'history-card');box.append(el('strong',`正文第 ${c.line} 行`),el('p',c.excerpt,'helper'));
@@ -60,11 +61,51 @@ function drawIssues(version){
 }
 function currentReviewVersion(){return selectedRevision===0?lectureReviewData?.original:lectureReviewData?.revisions.find(r=>r.revision_number===selectedRevision);}
 function reviewError(message){$('review-error').textContent=message||'';$('review-error').hidden=!message;}
-// 「标记为已复核」and「编辑正文」act on the version being read.
+// The items the teacher has ticked on the version being read. Ticks written by earlier releases
+// (one per item, on a saved version) count too.
+function tickedItems(){
+  const version=currentReviewVersion();
+  const legacy=Object.keys(version?.checklist||{}).filter(code=>version.checklist[code]);
+  return new Set([...(lectureReviewData?.ticks?.[selectedRevision]||[]),...legacy]);
+}
+const pendingItems=()=>(currentReport?.teacher_review||[]).filter(item=>!tickedItems().has(item.code));
+let tickQueue=Promise.resolve();
+// Rows change at once; the saves go out one after another, and a failed one is undone.
+function toggleItems(codes,checked){
+  const lecture=reviewLecture,revision=selectedRevision,session=reviewSession;
+  if(!lecture||!lectureReviewData)return Promise.resolve();
+  const ticks=lectureReviewData.ticks||(lectureReviewData.ticks={});
+  const before=[...(ticks[revision]||[])];
+  ticks[revision]=checked?[...new Set([...before,...codes])]:before.filter(code=>!codes.includes(code));
+  reviewError('');window.syncHandoff?.();drawActions();
+  const body=codes.length>1&&checked?[{revision,code:'*',checked}]:codes.map(code=>({revision,code,checked}));
+  tickQueue=tickQueue.then(async()=>{
+    try{
+      let saved=null;
+      for(const one of body)saved=(await api(`/api/lectures/${lecture.id}/review-ticks`,post(one))).ticks;
+      if(session===reviewSession&&saved)lectureReviewData.ticks=saved;
+    }catch(err){
+      if(session!==reviewSession)return;
+      ticks[revision]=before;reviewError('没能保存这一项：'+err.message);
+    }
+    if(session===reviewSession){window.syncHandoff?.();drawActions();}
+  });
+  return tickQueue;
+}
+window.reviewChecks={
+  ready:()=>Boolean(lectureReviewData&&currentReviewVersion()),
+  reviewed:()=>currentReviewVersion()?.status==='reviewed',
+  ticked:tickedItems,
+  toggle:toggleItems,
+};
+// 「完成复核」and「编辑正文」act on the version being read. 「完成复核」opens once every item is ticked.
 function drawActions(locked=busy){
-  const version=currentReviewVersion(), done=version?.status==='reviewed';
-  $('mark-reviewed').textContent=done?'已复核':'标记为已复核';
-  $('mark-reviewed').disabled=locked||saving||!version||done;
+  const version=currentReviewVersion(), done=version?.status==='reviewed', left=version&&!done?pendingItems().length:0;
+  const button=$('mark-reviewed');
+  button.textContent=done?'已复核':left?`还差 ${left} 项`:'完成复核';
+  button.disabled=locked||saving||!version||done||left>0;
+  button.classList.toggle('is-ready',Boolean(version)&&!done&&!left&&!locked&&!saving);
+  button.classList.toggle('is-done',Boolean(done));
   $('edit-lecture').disabled=locked||saving||!version;
 }
 function clearLectureReview(){
@@ -82,7 +123,7 @@ function drawVersionControls(){
   // The chip in the bar: which version is being read and its state when it was saved.
   const chip=$('result-status');chip.hidden=false;chip.dataset.status=version?.status||'unreviewed';
   chip.textContent=`${selectedRevision?'R'+selectedRevision:'原稿'} · ${{draft:'草稿',needs_revision:'待修订',reviewed:'已复核'}[version?.status]||'未复核'}`;
-  drawIssues(version);drawActions();
+  drawIssues(version);window.syncHandoff?.();drawActions();
 }
 async function loadLectureReview(result){
   const session=++reviewSession;reviewLecture=result;selectedRevision=0;lectureReviewData=null;reviewError('');
@@ -92,7 +133,7 @@ async function loadLectureReview(result){
     const data=await api(`/api/lectures/${result.id}/review`);
     if(session!==reviewSession)return;
     lectureReviewData=data;
-    // Open at the newest version: the lecture list shows its state, and 标记为已复核 marks what is on the page.
+    // Open at the newest version: the lecture list shows its state, and 完成复核 marks what is on the page.
     if(data.revisions.length)showReviewVersion(data.revisions[0].revision_number);else drawVersionControls();
   }catch(err){if(session===reviewSession)reviewError(err.message+' 请重新打开讲义。');}
 }
@@ -109,14 +150,15 @@ $('lecture-version').onchange=()=>showReviewVersion(Number($('lecture-version').
 
 async function markReviewed(){
   const version=currentReviewVersion();
-  if(!reviewLecture||!version||version.status==='reviewed'||busy||saving)return;
+  if(!reviewLecture||!version||version.status==='reviewed'||busy||saving||pendingItems().length)return;
   const session=reviewSession,lecture=reviewLecture;
   saving=true;drawActions();reviewError('');
   try{
     // No content is sent: the server keeps the text of this version exactly.
     const data=await api(`/api/lectures/${lecture.id}/revisions`,post({expected_revision:lectureReviewData.expected_revision,base_revision:selectedRevision,status:'reviewed',confirmed:true}));
     if(session!==reviewSession)return;
-    lectureReviewData=data;showReviewVersion(data.saved_revision);window.ui?.toast('已标记为已复核');
+    lectureReviewData=data;showReviewVersion(data.saved_revision);
+    window.ui?.celebrate($('mark-reviewed'));window.ui?.toast('复核完成，这一版定下来了');
   }catch(err){
     // Saved somewhere else meanwhile: read the versions again so that the next click can work.
     if(err.status===409){

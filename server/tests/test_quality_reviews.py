@@ -197,6 +197,20 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
         self.assertEqual(r.get_json()['revisions'][0]['status'],'reviewed')
         self.assertEqual(len(r.get_json()['pending_issue_ids']),1)
 
+    def test_items_tick_one_at_a_time_and_follow_an_edit(self):
+        tick=lambda **body:self.client.post(f'/api/lectures/{self.lecture_id}/review-ticks',json={'revision':0,'checked':True,**body})
+        before=self.bundle()['expected_revision']
+        self.assertEqual(tick(code='goal').get_json()['ticks'],{'0':['goal']})
+        self.assertEqual(tick(code='citations').get_json()['ticks'],{'0':['goal','citations']})
+        self.assertEqual(tick(code='goal',checked=False).get_json()['ticks'],{'0':['citations']})
+        self.assertEqual(self.bundle()['ticks'],{'0':['citations']})
+        self.assertEqual(self.bundle()['expected_revision'],before,'ticking is not a review event')
+        self.assertEqual(tick(code='nope').status_code,400)
+        self.assertEqual(tick(code='goal',revision=9).status_code,404)
+        self.post_revision()
+        self.assertEqual(self.bundle()['ticks']['1'],['citations'],'an edited version keeps what was already ticked')
+        self.assertEqual(len(tick(code='*',revision=1).get_json()['ticks']['1']),5)
+
     def test_old_page_conflicts_after_either_issue_or_revision(self):
         old=self.revision()
         self.post_issue()

@@ -136,7 +136,7 @@
     $('generate-form').requestSubmit($('generate'));
   };
 
-  // ---- 交给学生前 and the lesson list as panels on narrower windows ----
+  // ---- The review column and the lesson list as panels on narrower windows ----
   const toggle = $('handoff-toggle');
   function closeHandoff(restore = false) {
     if (!page.classList.contains('handoff-open')) return;

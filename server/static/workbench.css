@@ -218,30 +218,111 @@
   .lesson-editor-title h2 { font-size: var(--fs-18); }
 }
 
-/* ---- 交给学生前 ---- */
+/* ---- Review column: the program's notes, then the items the teacher ticks one by one ---- */
 .handoff {
   display: flex; flex-direction: column; gap: 0; min-block-size: 0; padding: 18px 18px 14px; overflow-y: auto; overscroll-behavior: contain;
   border-inline-start: 1px solid var(--line); background: var(--surface-2);
 }
 .handoff > * { flex: none; }
-.handoff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.handoff-head h2 { margin: 0; font-size: var(--fs-14); font-weight: 700; color: var(--fg-strong); }
+.handoff-head { display: flex; align-items: center; gap: 10px; }
+.handoff-title { display: grid; flex: 1; min-inline-size: 0; }
+.handoff-eyebrow { font-size: var(--fs-12); font-weight: 650; letter-spacing: .04em; color: var(--accent); transition: color var(--d-2); }
+.handoff[data-stage="done"] .handoff-eyebrow, .handoff[data-stage="ready"] .handoff-eyebrow { color: var(--ok); }
+.handoff-head h2 { margin: 0; font-size: var(--fs-16, 16px); font-weight: 700; line-height: 1.4; color: var(--fg-strong); }
+.handoff.stage-changed :is(.handoff-eyebrow, .handoff-head h2, .handoff-intro) { animation: rise-in var(--d-3) var(--ease-out) both; }
+.handoff.stage-changed .handoff-head h2 { animation-delay: 40ms; }
+.handoff.stage-changed .handoff-intro { animation-delay: 80ms; }
 #close-handoff { display: none; }
-.handoff-intro { margin: 3px 0 10px; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }
+.handoff-intro { margin: 6px 0 12px; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }
+
+/* Progress ring: fills as items are ticked, turns green and shows a tick once the version is reviewed. */
+.handoff-ring { --progress: 0; position: relative; display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; }
+.handoff-ring[hidden] { display: none; }
+.handoff-ring svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; rotate: -90deg; fill: none; }
+.handoff-ring circle { stroke-width: 3; }
+.ring-track { stroke: var(--line); }
+.ring-fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--progress) * 100);
+  transition: stroke-dashoffset var(--d-hero) var(--ease-out), stroke var(--d-2); }
+.handoff:is([data-stage="ready"], [data-stage="done"]) .ring-fill { stroke: var(--ok); }
+.ring-check { rotate: 90deg; transform-origin: 18px 18px; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; }
+.handoff-count { font-size: var(--fs-12); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fg-strong); transition: opacity var(--d-1); }
+.handoff-count.bump { animation: count-bump 420ms var(--ease-spring); }
+.handoff[data-stage="done"] .handoff-count { opacity: 0; }
+.handoff[data-stage="done"] .ring-check { stroke-dashoffset: 0; transition: stroke-dashoffset var(--d-3) var(--ease-out) 120ms; }
+.handoff.stage-changed[data-stage="done"] .handoff-ring { animation: ring-pop var(--d-hero) var(--ease-spring); }
+@keyframes count-bump { 0% { transform: scale(1); } 30% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes ring-pop { 0% { transform: scale(.8); } 100% { transform: scale(1); } }
+
 .handoff-checks { margin: 0; padding: 0; list-style: none; }
 .handoff-checks > .helper { padding: 10px 0; border-block-start: 1px solid var(--line); }
-.handoff-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 0; border-block-start: 1px solid var(--line); }
+.handoff-checks.is-entering > li { animation: rise-in var(--d-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.handoff-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; padding: 4px 0; border-block-start: 1px solid var(--line); }
+.handoff-item:first-child { border-block-start: 0; }
+
+/* The program's notes sit in a soft card above the items. */
+.handoff-notice { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; margin-block-end: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); }
+.handoff-notice[data-state="warn"] { border-color: var(--warn-line); background: var(--warn-soft); }
+.handoff-notice + .handoff-item { border-block-start: 0; }
 .handoff-mark { display: grid; place-items: center; inline-size: 16px; block-size: 16px; margin-block-start: 2px; }
 .handoff-mark .icon { inline-size: 16px; block-size: 16px; }
-.handoff-item[data-state="todo"] .handoff-mark { inline-size: 14px; block-size: 14px; margin: 3px 1px 0; border: 1.5px solid var(--gray-400); border-radius: 50%; }
-.handoff-item[data-state="ok"] .handoff-mark { color: var(--ok); }
-.handoff-item[data-state="warn"] .handoff-mark { color: var(--warn); }
-.handoff-text strong { display: block; font-size: var(--fs-13); font-weight: 650; line-height: 1.5; color: var(--fg-strong); }
-.handoff-text p { margin: 2px 0 0; overflow-wrap: anywhere; font-size: var(--fs-12); line-height: 1.6; color: var(--fg-2); }
-.handoff-locate { min-block-size: 22px; padding: 0 4px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-12); white-space: nowrap; cursor: pointer; }
+.handoff-notice[data-state="ok"] .handoff-mark { color: var(--ok); }
+.handoff-notice[data-state="warn"] .handoff-mark { color: var(--warn); }
+
+/* An item to tick: the whole row is the checkbox. */
+.handoff-check {
+  --delay: 0ms;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; inline-size: calc(100% + 16px);
+  margin: 0 -8px; padding: 8px; border: 0; border-radius: var(--r-2); background: transparent; color: inherit;
+  font: inherit; text-align: start; cursor: pointer; transition: background-color var(--d-1);
+}
+.handoff-check:hover:not(:disabled) { background: var(--accent-softer); }
+.handoff-check:disabled { cursor: default; }
+.handoff-check:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
+.handoff-box {
+  position: relative; display: grid; place-items: center; inline-size: 18px; block-size: 18px; margin-block-start: 2px;
+  border: 1.5px solid var(--line-2); border-radius: 50%; background: var(--surface);
+  transition: border-color var(--d-2) var(--delay), background-color var(--d-2) var(--delay), transform var(--d-2) var(--ease-spring);
+}
+.handoff-check:hover:not(:disabled) .handoff-box { border-color: var(--accent); }
+.handoff-check:active:not(:disabled) .handoff-box { transform: scale(.85); }
+.handoff-box svg { inline-size: 12px; block-size: 12px; fill: none; stroke: var(--surface); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.handoff-box path { stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset var(--d-1) var(--ease-in); }
+.handoff-box::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--ok); border-radius: 50%; opacity: 0; pointer-events: none; }
+.handoff-check[aria-checked="true"] .handoff-box { border-color: var(--ok); background: var(--ok); }
+.handoff-check[aria-checked="true"]:hover:not(:disabled) .handoff-box { border-color: var(--ok); }
+.handoff-check[aria-checked="true"] .handoff-box path { stroke-dashoffset: 0; transition: stroke-dashoffset var(--d-3) var(--ease-out) calc(var(--delay) + 90ms); }
+.handoff-check.just-ticked .handoff-box { animation: tick-pop var(--d-hero) var(--ease-spring) var(--delay) both; }
+.handoff-check.just-ticked .handoff-box::after { animation: tick-ripple 560ms var(--ease-out) var(--delay); }
+.handoff-check.just-ticked { animation: tick-glow 900ms var(--ease-out) var(--delay); }
+@keyframes tick-pop { 0% { transform: scale(.55); } 100% { transform: scale(1); } }
+@keyframes tick-ripple { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes tick-glow { 0% { background-color: var(--ok-soft); } 100% { background-color: transparent; } }
+.handoff-text { display: block; min-inline-size: 0; }
+.handoff-text strong { display: block; font-size: var(--fs-13); font-weight: 650; line-height: 1.5; color: var(--fg-strong); transition: color var(--d-2); }
+.handoff-text :is(p, .handoff-line) { display: block; margin: 2px 0 0; overflow-wrap: anywhere; font-size: var(--fs-12); line-height: 1.6; color: var(--fg-2); transition: color var(--d-2); }
+.handoff-check[aria-checked="true"] .handoff-text strong { color: var(--fg-2); }
+.handoff-check[aria-checked="true"] .handoff-text .handoff-line { color: var(--muted); }
+.handoff-todo[data-tone="warn"] .handoff-check[aria-checked="false"] .handoff-box { border-color: var(--warn); }
+.handoff-locate { min-block-size: 22px; margin-block-start: 8px; padding: 0 6px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--accent); font: inherit; font-size: var(--fs-12); white-space: nowrap; cursor: pointer; transition: background-color var(--d-1); }
+.handoff-notice .handoff-locate { margin-block-start: 0; }
 .handoff-locate:hover { background: var(--accent-softer); }
-.handoff .handoff-review { display: grid; gap: 8px; margin: 6px 0 0; }
-.handoff .handoff-review button { inline-size: 100%; margin: 0; }
+
+/* 「完成复核」: waits while items are left, then lights up; once done it settles into a quiet state. */
+.handoff .handoff-review { display: grid; gap: 8px; margin: 10px 0 0; }
+.handoff .handoff-review button:not(.handoff-tick-all) { inline-size: 100%; margin: 0; }
+.handoff-tick-all { justify-self: center; min-block-size: 24px; padding: 0 6px; font-size: var(--fs-12); text-decoration: none; }
+.handoff-tick-all:hover { text-decoration: underline; }
+#mark-reviewed { position: relative; overflow: hidden; isolation: isolate; font-variant-numeric: tabular-nums; }
+#mark-reviewed:disabled:not(.is-done) { background: var(--surface); border-color: var(--line-2); color: var(--muted); opacity: 1; }
+#mark-reviewed.is-ready { animation: ready-glow 1.8s var(--ease-out) 2; }
+#mark-reviewed.is-ready::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / .35) 50%, transparent 70%); background-size: 250% 100%;
+  animation: ready-shine 2.4s var(--ease-move) 300ms infinite;
+}
+#mark-reviewed.is-done { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); opacity: 1; animation: pop var(--d-3) var(--ease-spring); }
+@keyframes ready-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 40% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); } }
+@keyframes ready-shine { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
 .handoff .error { margin: 8px 0 0; font-size: var(--fs-12); }
 .handoff .result-plan { margin: 14px 0 0; padding: 0; background: transparent; font-size: var(--fs-12); }
 .handoff .result-plan summary { color: var(--fg-2); }

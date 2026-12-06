@@ -24,7 +24,7 @@ from lecture import designed
 from lecture.runs import (create_run, fail_run, interrupted_runs, mark_attempt, recent_costs, recent_runs, run_detail, save_candidate,
                   save_success)
 from lecture.quality import assess_scope, check_output
-from lecture.reviews import ReviewError, add_issue, review_bundle, save_revision
+from lecture.reviews import ReviewError, add_issue, review_bundle, save_revision, tick_item
 from course.courses import TOPICS, REFERENCE_EXAMPLES, course_family  # noqa: F401  (the tests read app.TOPICS)
 from course.catalog import load_catalog, register_catalog
 from deletion import register_deletion
@@ -1144,6 +1144,13 @@ def lecture_revision(lecture_id):
         saved = save_revision(conn, lecture_id, request.get_json(silent=True))
         bundle = review_bundle(conn, lecture_id)
     return jsonify(**bundle, saved_revision=saved['revision_number']), 201
+
+
+@app.post('/api/lectures/<int:lecture_id>/review-ticks')
+def lecture_review_ticks(lecture_id):
+    with db() as conn:
+        ticks = tick_item(conn, lecture_id, request.get_json(silent=True))
+    return jsonify(ticks=ticks)
 
 
 @app.errorhandler(psycopg.Error)
