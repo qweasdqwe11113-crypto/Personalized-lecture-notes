@@ -102,14 +102,17 @@ class JobQueue:
         row['confirmation_pending'] = row['status'] in ('queued', 'running') and not owned
         return row
 
-    def recent(self):
+    def recent(self, active_only=False):
+        where = "WHERE j.status IN ('queued', 'running')" if active_only else ''
+        limit = '' if active_only else 'LIMIT 12'
         with self.db() as conn:
             return conn.execute(f'''SELECT j.*,r.lecture_id,r.error_message,r.topic,COALESCE(s.name,c.name||'（全班）') AS name,
                 r.context ? 'section_edit' AS section_rewrite,r.context ? 'ppt_export' AS ppt_generation,
                 COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review,{DESIGN_FOLLOW_UP}
                 FROM generation_jobs j JOIN generation_runs r ON r.id=j.run_id
                 LEFT JOIN students s ON s.id=r.student_id LEFT JOIN classes c ON c.id=r.class_id
-                ORDER BY j.created_at DESC LIMIT 12''').fetchall()
+                {where}
+                ORDER BY j.created_at DESC {limit}''').fetchall()
 
     def _work(self):
         while True:
