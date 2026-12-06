@@ -111,12 +111,43 @@ async function refreshingImagesKeepsLiveSelection() {
   assert.equal(inputs()[0]?.checked, true, 'failed refresh must not silently discard selected evidence');
 }
 
+async function jobsPanelClearsAfterLastTask() {
+  const job = {id: 'job-1', status: 'queued', created_at: '2026-12-07T00:00:00Z'};
+  let jobs = [];
+  let poll;
+  let onHashChange;
+  const e = environment(async url => url === '/api/jobs?active=1' ? {jobs} : {});
+  e.context.location = {hash: '#records/lectures'};
+  e.context.addEventListener = (name, fn) => { if (name === 'hashchange') onHashChange = fn; };
+  e.context.setTimeout = fn => { poll = fn; };
+  e.context.clearTimeout = () => { poll = undefined; };
+  e.load('jobs.js');
+  await flush();
+  assert.equal(e.$('jobs-panel').hidden, true);
+
+  jobs = [job, {...job, id: 'job-2', status: 'running'}];
+  poll();
+  await flush();
+  assert.equal(e.$('jobs-panel').hidden, false);
+  assert.deepEqual(e.$('jobs-list').children.map(row => row.children.length), [2, 1]);
+
+  jobs = [];
+  poll();
+  await flush();
+  assert.equal(e.$('jobs-list').children.length, 0);
+  assert.equal(e.$('jobs-panel').hidden, true);
+
+  e.context.location.hash = '#home';
+  onHashChange();
+  assert.equal(poll, undefined);
+}
+
 async function acceptedJobSurvivesHistoryFailure() {
   let refreshes = 0, observed = false;
   const e = environment(async (url, options) => {
     if (url === '/api/health') return {database_ok: true, endpoint_format_ok: true, model_present: true};
     if (url === '/api/jobs' && options?.method === 'POST') return {id: 'accepted'};
-    if (url === '/api/jobs') { if (++refreshes === 2) throw new Error('history temporarily unavailable'); return {jobs: []}; }
+    if (url === '/api/jobs?active=1') { if (++refreshes === 2) throw new Error('history temporarily unavailable'); return {jobs: []}; }
     if (url === '/api/jobs/accepted') { observed = true; return {status: 'failed', run_id: 1, created_at: new Date().toISOString()}; }
     throw new Error('unexpected request: ' + url);
   });
@@ -138,7 +169,7 @@ async function backgroundCompletionPreservesPage() {
   e.context.api = async (url, options) => {
     if (url === '/api/health') return {database_ok: true, endpoint_format_ok: true, model_present: true};
     if (url === '/api/jobs' && options?.method === 'POST') return {id: 'accepted'};
-    if (url === '/api/jobs') return {jobs: []};
+    if (url === '/api/jobs?active=1') return {jobs: []};
     if (url === '/api/jobs/accepted') return completed.promise;
     if (url === '/api/lectures/5') return lecture;
     if (url === '/api/bootstrap') return {history: []};
@@ -961,7 +992,7 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
-const cases = {agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+const cases = {jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

@@ -956,7 +956,8 @@ def render_figures():
 
 @app.get('/api/jobs')
 def recent_jobs():
-    return jsonify(jobs=TASKS.recent(), capacity=TASKS.capacity, workers=TASKS.workers)
+    jobs = TASKS.recent(active_only=request.args.get('active') == '1')
+    return jsonify(jobs=jobs, capacity=TASKS.capacity, workers=TASKS.workers)
 
 
 @app.get('/api/jobs/<job_id>')

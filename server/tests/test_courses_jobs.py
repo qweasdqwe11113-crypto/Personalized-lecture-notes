@@ -103,12 +103,17 @@ class CourseJobTests(ProfileDatabaseFixture):
             self.assertEqual(self.post().status_code,429)
             self.assertEqual(self.count('generation_runs'),4)
             self.assertEqual([self.tasks.detail(j['id'])['queue_position'] for j in queued],[1,2,3])
+            active = self.client.get('/api/jobs?active=1').get_json()['jobs']
+            expected = {first.get_json()['id']: 'running', **{j['id']: 'queued' for j in queued}}
+            self.assertEqual({j['id']: j['status'] for j in active}, expected)
             with self.fixture_db() as conn:conn.execute("UPDATE students SET profile='提交后改动' WHERE id=11")
             release.set();self.assertTrue(self.tasks.wait_idle(5))
         self.assertEqual(len(calls),4)
         self.assertTrue(all('提交后改动' not in body for body in calls))
         self.assertTrue(all(self.tasks.detail(j['id'])['status']=='succeeded' for j in queued))
         self.assertEqual(self.tasks.detail(first.get_json()['id'])['usage']['total_tokens'],10)
+        self.assertEqual(self.client.get('/api/jobs?active=1').get_json()['jobs'], [])
+        self.assertEqual(len(self.client.get('/api/jobs').get_json()['jobs']), 4)
 
     def test_two_simultaneous_requests_are_accepted_and_model_is_serial(self):
         entered=Event();release=Event();self.gates.append(release);guard=Lock();counts={'active':0,'peak':0,'calls':0}

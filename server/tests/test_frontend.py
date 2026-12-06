@@ -63,6 +63,9 @@ class FrontendTests(unittest.TestCase):
     def test_slow_image_response_cannot_replace_the_current_upload_preview(self):
         self.run_case('imagePreviewOrder')
 
+    def test_background_jobs_panel_clears_after_the_last_task(self):
+        self.run_case('jobsPanelClearsAfterLastTask')
+
     def test_accepted_job_is_watched_even_if_history_refresh_fails(self):
         self.run_case('acceptedJobSurvivesHistoryFailure')
 

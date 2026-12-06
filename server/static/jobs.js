@@ -5,15 +5,45 @@ const designWords={confirmed:'已确认',revised:'已按意见重做'},designWor
 let watchSession=0;
 // A note a submission adds to its own job's progress line, e.g. that the 学情补充 was not found yet.
 const jobNotes={};
+let jobsRequest=0, renderedJobsRequest=0, jobsTimer;
 async function refreshJobs(){
- const data=await api('/api/jobs');
+ const request=++jobsRequest;
+ const data=await api('/api/jobs?active=1');
+ if(request<renderedJobsRequest)return;
+ renderedJobsRequest=request;
  const rows=data.jobs.map(job=>{
-   const b=el('button',`${job.ppt_generation?'授课 PPT · ':job.section_rewrite?'章节调整 · ':job.design_review?'课堂设计 · ':''}${job.status==='succeeded'&&job.ppt_generation?'课件已生成':job.status==='succeeded'&&job.section_rewrite?'章节候选已生成':job.status==='succeeded'&&job.design_review?designWord(job):labels[job.status]} · ${job.name} · ${job.topic}`);
-   b.append(el('span',`${new Date(job.created_at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`,'history-date'));
-   b.type='button';b.onclick=()=>{if(busy)return;watchJob(job.id);};const row=el('div',undefined,'job-row');row.append(b);if(job.status==='queued'){const cancel=el('button','取消排队','secondary');cancel.type='button';cancel.onclick=async()=>{cancel.disabled=true;try{await api('/api/jobs/'+job.id+'/cancel',{method:'POST'});await refreshJobs();}catch(e){error(e.message);cancel.disabled=false;}};row.append(cancel);}return row;
+  const kind=job.ppt_generation?'授课 PPT':job.section_rewrite?'章节调整':job.design_review?'课堂设计':'';
+  const label=job.status==='running'?'进行中':labels[job.status];
+  const b=el('button',[kind,label,job.name,job.topic].filter(Boolean).join(' · '));
+  const date=new Date(job.created_at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  b.append(el('span',date,'history-date'));
+  b.type='button';
+  b.onclick=()=>{if(!busy)watchJob(job.id);};
+  const row=el('div',undefined,'job-row');
+  row.dataset.jobId=job.id;
+  row.append(b);
+  if(job.status==='queued'){
+   const cancel=el('button','取消排队','secondary');
+   cancel.type='button';
+   cancel.onclick=async()=>{
+    cancel.disabled=true;
+    try{await api('/api/jobs/'+job.id+'/cancel',{method:'POST'});}
+    catch(e){error(e.message);cancel.disabled=false;}
+    await refreshJobs().catch(()=>{});
+   };
+   row.append(cancel);
+  }
+  return row;
  });
- if(!rows.length)rows.push(el('p','尚无后台任务。','helper'));
  (window.ui?.morph||((box,nodes)=>box.replaceChildren(...nodes)))($('jobs-list'),rows);
+ $('jobs-panel').hidden=rows.length===0;
+}
+const onLectureRecords=()=>/^#(?:records(?:\/lectures)?|support-modules)$/.test(window.location?.hash||'');
+function watchJobsPanel(){
+ clearTimeout(jobsTimer);
+ if(!onLectureRecords())return;
+ refreshJobs().catch(()=>{});
+ jobsTimer=setTimeout(watchJobsPanel,3000);
 }
 async function checkHealth(){
  try{
@@ -64,7 +94,7 @@ async function watchJob(id){
    }
    await new Promise(resolve=>setTimeout(resolve,1000));
   }
- }catch(e){error(e.message+' 已提交任务可在「记录 → 讲义记录 → 后台任务」查看，不必重复提交。');$('empty').hidden=false;}
+ }catch(e){error(e.message+' 可到「记录 → 讲义记录」查看任务进度或生成历史。');$('empty').hidden=false;}
  finally{if(session===watchSession){window.liveLecture?.stop();$('loading').hidden=true;setBusy(false);if(saved)window.ui?.done($('generate'),'已保存');refreshJobs().catch(()=>{});}}
 }
 $('generate-form').onsubmit=async e=>{
@@ -88,5 +118,8 @@ $('retry-run').onclick=async()=>{
 window.refreshWorkspaceJobs=refreshJobs;window.watchLectureJob=watchJob;
 $('check-health').onclick=checkHealth;
 $('refresh-jobs').onclick=()=>refreshJobs().catch(e=>error(e.message));
-refreshJobs().catch(()=>{});checkHealth();
+window.addEventListener('hashchange',watchJobsPanel);
+if(onLectureRecords())watchJobsPanel();
+else refreshJobs().catch(()=>{});
+checkHealth();
 })();
