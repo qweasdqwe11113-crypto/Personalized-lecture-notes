@@ -101,3 +101,6 @@ class FrontendTests(unittest.TestCase):
 
     def test_course_and_class_choice_is_kept_by_the_server(self):
         self.run_case('scopeChoiceKeptByServer')
+
+    def test_column_lines_keep_their_limits_and_every_page_column_follows_them(self):
+        self.run_case('splittersKeepLimits')

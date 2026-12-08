@@ -1057,7 +1057,64 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
-const cases = {jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+// The lines between columns: limits while dragging and with keys, the kept width, and every line
+// has a column in the page and a CSS width that follows it.
+async function splittersKeepLimits() {
+  const store = new Map();
+  const context = vm.createContext({window: {}, document: {documentElement: {}}, console,
+    localStorage: {getItem: key => store.has(key) ? store.get(key) : null, setItem: (key, value) => store.set(key, String(value)), removeItem: key => store.delete(key)}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../static/splitters.js'), 'utf8'), context);
+  const {SPLITS, dragWidth, keyWidth, fitWidth, readWidth, keepWidth, mounted} = context.window.zhiyeSplitters;
+  assert.equal(mounted.length, 0, 'nothing is placed without a page to measure');
+  const split = name => SPLITS.find(item => item.name === name);
+  const lessons = split('lessons'), handoff = split('handoff');
+  // Dragging: the lesson column grows to the right until the lecture keeps its narrowest width.
+  assert.equal(dragWidth(lessons, 256, 60, 700), 316);
+  assert.equal(dragWidth(lessons, 256, 500, 600), 256 + 600 - lessons.rest, 'the lecture is never squeezed below its minimum');
+  assert.equal(dragWidth(lessons, 256, 5000, 5000), lessons.max);
+  assert.equal(dragWidth(lessons, 256, -500, 700), lessons.min);
+  // The review column is on the right: it grows as the line moves left.
+  assert.equal(dragWidth(handoff, 296, -100, 700), 396);
+  assert.equal(dragWidth(handoff, 296, 100, 700), handoff.min);
+  // Keys move the line itself, a larger step with Shift; Home and End go to the limits.
+  assert.equal(keyWidth(lessons, 256, 'ArrowRight', false, 700), 272);
+  assert.equal(keyWidth(lessons, 256, 'ArrowLeft', true, 700), 200);
+  assert.equal(keyWidth(handoff, 296, 'ArrowLeft', false, 700), 312);
+  assert.equal(keyWidth(handoff, 296, 'ArrowRight', true, 700), handoff.min);
+  assert.equal(keyWidth(lessons, 300, 'Home', false, 700), lessons.min);
+  assert.equal(keyWidth(lessons, 300, 'End', false, 560), 300 + 560 - lessons.rest);
+  assert.equal(keyWidth(lessons, 300, 'Tab', false, 700), null);
+  // A kept width gives way in a narrow window and comes back in a wide one.
+  assert.equal(fitWidth(lessons, 440, 440, 255), 215);
+  assert.equal(fitWidth(lessons, 440, 215, 900), 440);
+  assert.equal(fitWidth(lessons, 440, 440, 100), lessons.min);
+  // Kept in storage per line, read back within the limits; a double click forgets it.
+  keepWidth(lessons, 320);
+  assert.equal(store.get('zhiye-split-lessons'), '320');
+  assert.equal(readWidth(lessons), 320);
+  store.set('zhiye-split-lessons', '9999');
+  assert.equal(readWidth(lessons), lessons.max);
+  store.set('zhiye-split-lessons', 'wide');
+  assert.equal(readWidth(lessons), null);
+  keepWidth(lessons, null);
+  assert.equal(store.has('zhiye-split-lessons'), false);
+  // Every line names a column that is in the page, and the page's CSS follows its width.
+  const page = fs.readFileSync(path.join(__dirname, '../templates/index.html'), 'utf8');
+  assert.match(page, /src="\/static\/splitters\.js"/);
+  assert.match(page, /href="\/static\/splitters\.css"/);
+  const css = fs.readdirSync(path.join(__dirname, '../static')).filter(name => name.endsWith('.css'))
+    .map(name => fs.readFileSync(path.join(__dirname, '../static', name), 'utf8')).join('\n');
+  const tokens = selector => (selector.match(/[#.][\w-]+/g) || []).map(token => token.slice(1));
+  for (const item of SPLITS) {
+    assert.ok(item.min < item.max && item.rest > 0, item.name);
+    for (const token of [...tokens(item.container), ...tokens(item.column), ...tokens(item.neighbor || '')]) {
+      assert.ok(page.includes(`id="${token}"`) || new RegExp(`class="[^"]*\\b${token}\\b`).test(page), `${item.name}: ${token} is in the page`);
+    }
+    assert.ok(css.includes(`var(${item.variable || '--split-' + item.name}`), `${item.name}: a column follows its width`);
+  }
+}
+
+const cases = {splittersKeepLimits, jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

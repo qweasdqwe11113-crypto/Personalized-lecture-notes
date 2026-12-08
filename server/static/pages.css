@@ -36,7 +36,7 @@
 
 /* ---- 出题 and 阅卷 ---- */
 #page-quizzes .quiz-layout, #page-grading .grading-layout {
-  display: grid; flex: 1; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  display: grid; flex: 1; grid-template-columns: var(--split-w, minmax(300px, 360px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   gap: 14px; align-items: stretch; min-block-size: 0;
 }
 .quiz-settings, .grading-entry, .quiz-main, .grading-main { min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
@@ -76,16 +76,16 @@
 #page-records .record-tabs { margin: 0; }
 #page-records [role="tabpanel"]:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-block-size: 0; }
 #page-records [role="tabpanel"] > .panel { flex: 1; min-block-size: 0; margin: 0; overflow: auto; }
-.records-columns { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 14px; min-block-size: 0; }
+.records-columns { display: grid; flex: 1; grid-template-columns: var(--split-records-a, minmax(0, 1fr)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; min-block-size: 0; }
 @media (width > 1180px) {
-  .records-columns:has(> #jobs-panel:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .records-columns:has(> #jobs-panel:not([hidden])) { grid-template-columns: var(--split-records-a, minmax(0, 1fr)) minmax(0, 1fr) var(--split-records-b, minmax(0, 1fr)); }
 }
 .records-columns > .panel:not([hidden]) { display: flex; flex-direction: column; min-block-size: 0; overflow: auto; padding: 16px 16px 18px; }
 #page-records .records-columns .history { flex-shrink: 0; max-block-size: none; overflow: visible; }
 .records-columns .section-heading { margin-block-end: 10px; }
 
 /* ---- 设置 ---- */
-.settings-layout { display: grid; flex: 1; grid-template-columns: 188px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; min-block-size: 0; }
+.settings-layout { display: grid; flex: 1; grid-template-columns: var(--split-settings, 188px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; min-block-size: 0; }
 .settings-nav { display: flex; flex-direction: column; gap: 3px; align-self: start; }
 .settings-nav button {
   display: flex; align-items: center; gap: 10px; min-block-size: 38px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px;
@@ -129,7 +129,7 @@
 
 /* 课程资料: upload on the left, the library scrolling beside it. */
 #course-panel-resources:not([hidden]) .resource-host, #class-panel-resources:not([hidden]) .resource-host { block-size: 100%; }
-.resource-workspace { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; block-size: 100%; min-block-size: 0; }
+.resource-workspace { display: grid; grid-template-columns: var(--split-resources, minmax(300px, 380px)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 14px; block-size: 100%; min-block-size: 0; }
 .resource-workspace > * { min-block-size: 0; margin: 0; overflow: auto; }
 .resource-workspace .upload-grid { display: block; }
 .resource-workspace .upload-panel { margin: 0; }
@@ -139,7 +139,7 @@
 .resource-workspace .upload-tabs { margin-block: 0 10px; }
 .resource-workspace .upload-dropzone { min-block-size: 0; margin-block-start: 10px; padding: 14px; gap: 5px; }
 .resource-workspace #upload-file-selection { margin: 6px 0; }
-#class-panel-profile:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; overflow: hidden; }
+#class-panel-profile:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.7fr) var(--split-class, minmax(250px, 1fr)); grid-template-rows: auto minmax(0, 1fr); gap: 14px; overflow: hidden; }
 #class-panel-profile > .panel { min-block-size: 0; margin: 0; overflow: auto; }
 #class-panel-profile > .panel:first-child { grid-row: 1 / -1; }
 #class-panel-profile .class-point > summary { grid-template-columns: minmax(8rem, 1fr) minmax(7rem, 1.2fr); }
