@@ -102,7 +102,7 @@
      <button type="button" class="secondary icon-button menu-button" id="review-menu-button" popovertarget="review-menu" aria-label="更多操作" title="更多操作"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#ellipsis"></use></svg></button>
      <div id="review-menu" class="menu" popover role="group" aria-label="更多操作"><button id="adjust-section" type="button" class="secondary" title="展开、简化或更换例题，预览后另存版本。" disabled>按章节调整</button><button id="compare-profile" type="button" class="secondary" disabled>画像对照</button><button id="compare-lectures" type="button" class="secondary" disabled>讲义比较</button><button id="delete-lecture" type="button" class="secondary delete-entry" disabled>删除讲义…</button></div>
      <button type="button" class="secondary handoff-toggle" id="handoff-toggle" aria-controls="handoff-panel" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#clipboard-check"></use></svg>复核</button>
-     <button type="button" class="primary" id="regenerate"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>重新生成</button>
+     <button type="button" class="secondary" id="regenerate" title="按下面这排设置另写一份新讲义，这份和它的修订都会保留"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span id="regenerate-label">按新设置再写一份</span></button>
     </div>
    </header>
    <div class="settings-strip">
@@ -229,7 +229,7 @@
     <ul class="handoff-checks" id="handoff-checks"></ul>
     <div class="handoff-review"><button id="mark-reviewed" type="button" class="primary" disabled>完成复核</button><button id="tick-all" type="button" class="link-button handoff-tick-all" hidden>全部勾选</button><button id="edit-lecture" type="button" class="secondary" disabled>编辑正文</button></div>
     <div id="review-error" class="error" role="alert" hidden></div>
-    <details id="result-plan" class="result-plan" hidden><summary>本份讲义的安排与定位</summary><div id="result-plan-content"></div></details>
+    <details id="result-plan" class="result-plan" hidden><summary>建议的课堂安排</summary><div id="result-plan-content"></div></details>
     <div id="version-controls" class="version-controls" hidden><label for="lecture-version">阅读版本</label><select id="lecture-version"></select></div>
     <div class="handoff-foot">
      <p id="result-origin" class="helper"></p>
@@ -860,6 +860,13 @@
  <div class="lesson-dialog-footer"><button type="button" class="secondary" id="delete-dialog-cancel">取消</button><button type="button" class="primary delete-confirm" id="delete-dialog-confirm">删除</button></div>
 </dialog>
 <script defer src="/static/deletion.js"></script>
+
+<dialog id="rewrite-dialog" class="lesson-settings-dialog rewrite-dialog" aria-labelledby="rewrite-dialog-title">
+ <div class="lesson-dialog-header"><h2 id="rewrite-dialog-title">设置没有变，还要再写一份吗？</h2><button type="button" class="lesson-dialog-close" id="rewrite-dialog-close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
+ <div class="dialog-body"><p class="lesson-dialog-intro">下面这排设置和这份讲义生成时一样。再写一份会重新调用模型，用几分钟写出另一份讲义；这份讲义、它的修订和复核记录都会保留。</p>
+  <p class="helper">只想改这份讲义里的内容，用复核栏的「编辑正文」，或「⋯」里的「按章节调整」，不用整份重写。</p></div>
+ <div class="lesson-dialog-footer"><button type="button" class="secondary" id="rewrite-dialog-settings">先修改设置</button><button type="button" class="secondary" id="rewrite-dialog-cancel">取消</button><button type="button" class="primary" id="rewrite-dialog-confirm">仍然再写一份</button></div>
+</dialog>
 
 <dialog id="restart-dialog" class="lesson-settings-dialog restart-dialog" aria-labelledby="restart-dialog-title">
  <div class="lesson-dialog-header"><h2 id="restart-dialog-title">配置已保存，需要重启服务</h2><button type="button" class="lesson-dialog-close" data-close-setting aria-label="关闭重启提示"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>

@@ -8,7 +8,7 @@
   const versionLabel = number => number ? 'R' + number : '原稿';
   const dateTime = iso => new Date(iso).toLocaleString('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false});
 
-  // ---- 按这些设置生成: what 重新生成 would use, read from the form and the loaded context ----
+  // ---- 按这些设置生成: what 按新设置再写一份 would use, read from the form and the loaded context ----
   function stripItems() {
     const items = [], who = $('student').value, profiled = $('personalization-mode').value !== 'none';
     if (!profiled) items.push(['无画像对照']);
@@ -129,12 +129,25 @@
   $('close-settings').onclick = () => closeDrawer();
   $('generate-form').addEventListener('submit', () => closeDrawer(false));
 
-  // ---- 重新生成: submit the form as it stands; when it cannot be submitted, show it ----
+  // ---- 按新设置再写一份: another lecture from the settings strip. It reads neither this lecture's text
+  // nor its review, so with the settings unchanged it only costs another run: say so before submitting. ----
+  const settingsKey = () => {
+    const {learner_agent_id, ...payload} = window.generationPayload?.() || {};
+    return JSON.stringify([payload, window.lectureTarget?.(), typeof readLecturePlan === 'function' ? readLecturePlan() : {},
+                           (current?.materials || []).map(m => m.id)]);
+  };
+  let baseline = null;   // the settings the open lecture was written with, as the page shows them
+  const submit = () => $('generate-form').requestSubmit($('generate'));
   $('regenerate').onclick = () => {
     if (busy) return;
     if ($('generate').disabled) { openDrawer($('regenerate')); return; }
-    $('generate-form').requestSubmit($('generate'));
+    if (lastResult && baseline === settingsKey()) { $('rewrite-dialog').showModal(); return; }
+    submit();
   };
+  const closeRewrite = () => $('rewrite-dialog').close();
+  $('rewrite-dialog-close').onclick = $('rewrite-dialog-cancel').onclick = closeRewrite;
+  $('rewrite-dialog-confirm').onclick = () => { closeRewrite(); if (!busy) submit(); };
+  $('rewrite-dialog-settings').onclick = () => { closeRewrite(); openDrawer($('regenerate')); };
 
   // ---- The review column and the lesson list as panels on narrower windows ----
   const toggle = $('handoff-toggle');
@@ -180,9 +193,13 @@
   let shownId = null;
   function sync() {
     $('regenerate').disabled = busy;
+    // With a lecture open the next step is reviewing it; writing another one is the lesser action.
+    $('regenerate').className = lastResult ? 'secondary' : 'primary';
+    $('regenerate-label').textContent = lastResult ? '按新设置再写一份' : '生成讲义';
     drawStrip();
     if ((lastResult?.id ?? null) !== shownId) {
       shownId = lastResult?.id ?? null;
+      baseline = lastResult ? settingsKey() : null;
       selectTab('lecture');
     }
     if (!lastResult) { closeDrawer(false); closeHandoff(); }

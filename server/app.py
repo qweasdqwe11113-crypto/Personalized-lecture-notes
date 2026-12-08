@@ -21,6 +21,7 @@ from llm.progress import HUB
 from render import figures
 from lecture import sectioned
 from lecture import designed
+from lecture import design as lesson_design
 from lecture.runs import (create_run, fail_run, interrupted_runs, mark_attempt, recent_costs, recent_runs, run_detail, save_candidate,
                   save_success)
 from lecture.quality import assess_scope, check_output
@@ -1084,6 +1085,9 @@ def lecture(lecture_id):
             row['topic_key'] = trace['topic_key'] if trace else row['context']['topic'].get('key')
             row['quality_report'] = row['citation_check'].get('quality_report') or check_output(row['content'], row['context'], row['goal'])
             row['quality_report_origin'] = '生成时留存' if 'quality_report' in row['citation_check'] else '本次读取时检查，未改写原稿'
+            # The timing is a suggestion shown beside the lecture, not part of its text.
+            plan = row['context'].get('lesson_design')
+            row['arrangement'] = lesson_design.timing(plan) if plan else None
     return jsonify(row) if row else (jsonify(error='讲义不存在。'),404)
 
 
