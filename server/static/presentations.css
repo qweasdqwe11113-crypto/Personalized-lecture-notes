@@ -1,6 +1,6 @@
 #ppt-dialog { width:min(1120px,96vw); max-width:96vw; }
 #ppt-dialog:has(.ppt-edit-panel:not([hidden])) { width:min(1480px,96vw); }
-.ppt-workspace:has(.ppt-edit-panel:not([hidden])) { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:24px; align-items:start; }
+.ppt-workspace:has(.ppt-edit-panel:not([hidden])) { display:grid; grid-template-columns:minmax(0,1fr) var(--split-ppt,320px); gap:24px; align-items:start; }
 .ppt-workspace #ppt-preview { min-width:0; }
 .ppt-edit-panel { position:sticky; top:0; margin-top:22px; padding:22px; border:1px solid #d9e2ef; border-radius:var(--r-3); background:#f7f9fd; max-height:calc(84vh - 150px); overflow:auto; }
 .ppt-edit-heading { display:flex; align-items:center; gap:10px; }
