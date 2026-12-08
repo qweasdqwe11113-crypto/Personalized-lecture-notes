@@ -179,7 +179,7 @@
     const warnings = report.automatic.filter(c => c.status === 'warning');
     const program = ['查看', () => reveal($('quality-panel'), 'start')];
     const rows = [warnings.length
-      ? notice('warn', '程序检查', `${warnings.length} 项需查看：${warnings.map(c => c.label).join('、')}`, program)
+      ? notice('warn', '程序检查', `${warnings.length} 处值得看一下：${warnings.map(c => c.label).join('、')}`, program)
       : notice('ok', '程序检查', '结构、篇幅和引用标记未见问题', program)];
     const warning = lastResult.citation_check?.review_warning;
     if (warning) rows.push(notice('warn', '引用核对提示', warning));

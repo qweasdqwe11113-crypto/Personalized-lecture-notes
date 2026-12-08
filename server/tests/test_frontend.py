@@ -33,6 +33,9 @@ class FrontendTests(unittest.TestCase):
     def test_lesson_audience_and_lecture_target_stay_the_same(self):
         self.run_case('lessonAudienceFollowsTheLectureTarget')
 
+    def test_new_lesson_starts_with_recommended_points_and_keeps_the_teachers_ticks(self):
+        self.run_case('newLessonStartsWithRecommendedPoints')
+
     def test_changing_page_does_not_play_entry_animations_again(self):
         self.run_case('pageChangeDoesNotReplayEntryAnimations')
 

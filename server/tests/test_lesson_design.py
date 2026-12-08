@@ -452,7 +452,7 @@ class DesignRules(unittest.TestCase):
         self.assertIn('第 2 条目标只写由 E2 检验；例题和前测是课上讲的，检验要用当堂练习或课后作业', text)
         self.assertIn('学情与对策写了「均无前测数据」', text)
         codes = {code: (passed, detail) for code, _, passed, detail in D.report(design, CONTEXT)}
-        self.assertIn('以下目标没有对应的练习或作业：能说明先验变化的影响', codes['design_objectives'][1])
+        self.assertIn('这些目标在讲义里没有配练习或作业：能说明先验变化的影响', codes['design_objectives'][1])
         self.assertIn('例2写了 0.044 和 0.26', codes['design_values'][1])
         self.assertEqual(D.board_slips(D.validate(design_reply(), CONTEXT)[0]), [])
         self.assertEqual(D.humanize(design, '小结要点与作业题号H1；记录作业题号和要求'), '小结要点与作业1；记录作业题号和要求')

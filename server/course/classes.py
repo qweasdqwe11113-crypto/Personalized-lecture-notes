@@ -13,6 +13,8 @@ from psycopg.types.json import Jsonb
 
 from course.courses import PRESET_COURSES, SUBJECTS
 from course.profiles import STATE_LABELS, ProfileError, json_dates
+from lecture import pacing
+from lecture.teaching import teaching_options
 
 MIGRATION = 'course-class-v1'
 SUBJECT_MIGRATION = 'course-subject-v1'
@@ -313,6 +315,39 @@ def library_ids(conn, course_id):
     return [r['id'] for r in conn.execute(f'SELECT k.id {LIBRARY} ORDER BY k.position,k.id', (course_id,))]
 
 
+def lesson_pacing(conn, course_id, topics, data):
+    """The estimate for the ticked points, against the class (or student) the lesson is for; with
+    recommend, the points a new lesson starts with, ticked by the page in place of the empty choice."""
+    try:
+        options = teaching_options({'teaching_options': data.get('teaching_options') or {}})
+    except ValueError as exc:
+        raise ClassError(str(exc)) from exc
+    ids = data.get('knowledge_ids') or []
+    if not isinstance(ids, list) or not all(type(i) is int for i in ids) or len(ids) > 200:
+        raise ClassError('知识点格式无效，请刷新后重试。')
+    audience = str(data.get('audience') or '')
+    if audience.startswith('class:') and audience[6:].isdigit():
+        klass = class_row(conn, int(audience[6:]))
+        if klass['course_id'] != course_id:
+            raise ClassError('所选班级不属于这门课。')
+        students = class_members(conn, klass['id'])
+    elif audience.isdigit():
+        students = [int(audience)]
+    else:
+        students = []
+    recommended, note = [], ''
+    if data.get('recommend') and not ids:
+        taught = set(course_points(topics, course_id))
+        shelf = conn.execute(f'SELECT k.id,k.name,k.chapter {LIBRARY} ORDER BY k.position,k.id', (course_id,)).fetchall()
+        states = {p['id']: p['state'] for p in aggregate(conn, students, [p['id'] for p in shelf])}
+        recommended, note = pacing.recommend(
+            [{**p, 'state': states.get(p['id']), 'lessons': p['id'] in taught} for p in shelf], options)
+        ids = recommended
+    states = {p['id']: p for p in aggregate(conn, students, ids)}
+    points = [{'id': i, 'name': states[i]['name'], 'state': states[i]['state']} for i in ids if i in states]
+    return {**pacing.estimate(points, options), 'recommended': recommended, 'recommend_note': note}
+
+
 def name_key(name):
     """Point names match regardless of full- or half-width forms, spaces and letter case."""
     return re.sub(r'\s+', '', unicodedata.normalize('NFKC', name)).casefold()
@@ -452,6 +487,13 @@ def register_classes(app, db, catalog):
                     (name, subtitle, profile)).fetchone()
                 enroll(conn, class_id, student['id'])
         return jsonify(student=student), 201
+
+    @app.post('/api/courses/<int:course_id>/lesson-pacing')
+    def read_lesson_pacing(course_id):
+        topics = catalog()
+        with db() as conn:
+            conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+            return jsonify(lesson_pacing(conn, course_id, topics, body()))
 
     @app.post('/api/classes/<int:class_id>/students/<int:student_id>/remove')
     def remove_student(class_id, student_id):

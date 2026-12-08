@@ -1,0 +1,286 @@
+/* Compose forms: 备课 (the lesson editor), 出题 and the 本次怎么讲 dialog. Each part of a form is a
+   card of its own with an icon, a title and one line on what it is for; fields inside are soft
+   filled boxes that light up when in use; choices of two to four things are buttons side by side
+   (ui.segmented), numbers have − / + (teaching.js), and text boxes grow with their text
+   (ui.autogrow). Loaded last, after pages.css. */
+
+/* ---- The page holds the cards directly: no card around the cards ---- */
+#lesson-editor > #course-manager,
+#page-quizzes .quiz-settings,
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) .quiz-settings {
+  padding: 0; border: 0; background: transparent; box-shadow: none;
+}
+#page-quizzes:is(:not([data-shown]), [data-shown=""]) .quiz-settings { max-inline-size: 1040px; }
+
+/* ---- Cards ---- */
+.compose-card {
+  position: relative; min-inline-size: 0; margin: 0; padding: 18px 20px 20px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+  box-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 12px 28px -20px rgb(16 24 40 / .18);
+  transition: border-color var(--d-2), box-shadow var(--d-2);
+}
+.compose-card:focus-within { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); box-shadow: 0 0 0 4px var(--accent-softer), 0 12px 28px -20px rgb(16 24 40 / .22); }
+.compose > .form-col { display: grid; gap: 16px; align-content: start; min-inline-size: 0; }
+.compose-head { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 0; }
+.compose-head > div, .compose-head > span:not(.compose-icon, .compose-badge) { flex: 1; min-inline-size: 0; }
+.compose-icon {
+  display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: 11px;
+  background: linear-gradient(140deg, var(--accent-soft), var(--accent-softer)); color: var(--accent);
+  transition: transform var(--d-3) var(--ease-spring);
+}
+.compose-icon .icon { inline-size: 18px; block-size: 18px; }
+.compose-card:focus-within .compose-icon, .compose-card:hover .compose-icon { transform: rotate(-6deg) scale(1.06); }
+.compose-head h3, .compose-title { display: block; margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--fg-strong); }
+.compose-head h3 label { display: inline; margin: 0 !important; font: inherit; color: inherit; cursor: default; }
+.compose-head p, .compose-sub { display: block; margin: 2px 0 0; font-size: var(--fs-12); font-weight: 400; line-height: 1.5; color: var(--muted); }
+.compose-head p:empty { display: none; }
+.compose-badge {
+  flex: none; padding: 3px 10px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--brand-700, var(--accent));
+  font-size: var(--fs-12); font-weight: 650; font-variant-numeric: tabular-nums; transition: background-color var(--d-2), color var(--d-2);
+}
+.compose-badge[data-over="true"] { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); color: var(--bad); }
+.compose-field + .compose-field { margin-block-start: 18px; padding-block-start: 18px; border-block-start: 1px dashed var(--line); }
+.compose-label, .compose .lesson-more-body label, .compose .course-fields label {
+  display: block; margin: 16px 0 8px !important; font-size: var(--fs-13); font-weight: 600; color: var(--fg-2);
+}
+.compose-label .helper, .compose label .helper { margin-inline-start: 4px; font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+
+/* ---- Fields ---- */
+.compose :is(select:not(.segmented-source), input:not([type]), input[type=text], input[type=search], input[type=number]:not(.stepper input), textarea) {
+  box-sizing: border-box; inline-size: 100%; min-block-size: 42px; margin: 0; padding: 10px 13px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); color: var(--fg-strong);
+  font: inherit; font-size: var(--fs-14); line-height: 1.6; box-shadow: none;
+  transition: border-color var(--d-1), background-color var(--d-1), box-shadow var(--d-2);
+}
+.compose :is(select, input, textarea):hover:not(:disabled, :focus) { border-color: var(--line-2); }
+.compose :is(select, input, textarea):focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+.compose textarea, #course-task-form.compose textarea { resize: none; line-height: 1.75; }
+.compose textarea[data-autogrow] { overflow-y: hidden; max-block-size: 420px; }
+.compose textarea[data-autogrow]:focus { overflow-y: auto; }
+.compose :is(input, textarea)::placeholder { color: var(--gray-400, var(--muted)); }
+
+/* 本次目标: the sentence the whole lesson aims at, set off from the other fields. */
+.goal-box { position: relative; }
+.compose .goal-box textarea {
+  min-block-size: 76px; padding: 14px 16px 26px; border-color: transparent; border-radius: 13px; font-size: 15px; line-height: 1.8;
+  background: linear-gradient(135deg, var(--accent-softer), color-mix(in srgb, var(--accent-softer) 40%, var(--surface)));
+}
+.compose .goal-box textarea:hover:not(:focus) { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+.goal-count { position: absolute; inset-inline-end: 12px; inset-block-end: 7px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; transition: opacity var(--d-2); }
+.goal-box:focus-within .goal-count { opacity: 1; }
+
+/* ---- Small buttons: chips, tiles, steppers, segmented choices ---- */
+.chip-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; min-block-size: 32px; inline-size: auto; margin: 0; padding: 0 13px;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--fg-2);
+  font: inherit; font-size: var(--fs-12); font-weight: 600; cursor: pointer;
+  transition: border-color var(--d-1), background-color var(--d-1), color var(--d-1), transform var(--d-1) var(--ease-out);
+}
+.chip-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-softer); color: var(--accent); }
+.chip-button:active:not(:disabled) { transform: scale(.95); }
+.chip-button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.chip-button:disabled { opacity: .45; cursor: default; }
+
+.setting-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.setting-tile {
+  display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 68px; margin: 0; padding: 13px 14px 13px 16px;
+  border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2); color: inherit;
+  font: inherit; text-align: start; cursor: pointer;
+  transition: border-color var(--d-1), background-color var(--d-1), transform var(--d-2) var(--ease-out), box-shadow var(--d-2);
+}
+.setting-tile:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-softer); transform: translateY(-1px); box-shadow: 0 8px 18px -14px rgb(16 24 40 / .35); }
+.setting-tile:active { transform: translateY(0) scale(.99); }
+.setting-tile-text { display: grid; flex: 1; gap: 3px; min-inline-size: 0; }
+.setting-tile-text strong { font-size: var(--fs-13); font-weight: 650; color: var(--fg-strong); }
+.setting-tile-text span { overflow: hidden; font-size: var(--fs-12); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.setting-tile > .icon { flex: none; inline-size: 16px; block-size: 16px; color: var(--gray-400, var(--muted)); transition: transform var(--d-2) var(--ease-out), color var(--d-1); }
+.setting-tile:hover > .icon { transform: translateX(3px); color: var(--accent); }
+
+.stepper {
+  display: inline-flex; align-items: center; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+  transition: border-color var(--d-1), box-shadow var(--d-2), background-color var(--d-1);
+}
+.stepper:focus-within { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+:is(.stepper, #quiz-form .stepper) input[type=number] {
+  inline-size: 3.2em; min-block-size: 40px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--fg-strong);
+  font: inherit; font-size: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; box-shadow: none; -moz-appearance: textfield; appearance: textfield;
+}
+:is(.stepper, #quiz-form .stepper) input[type=number]:focus { outline: none; box-shadow: none; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.stepper-unit { padding-inline-end: 4px; font-size: var(--fs-13); color: var(--muted); }
+.stepper-button {
+  display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; margin: 0; padding: 0; border: 0; border-radius: 11px;
+  background: transparent; color: var(--fg-2); cursor: pointer; transition: background-color var(--d-1), color var(--d-1);
+}
+.stepper-button .icon { inline-size: 16px; block-size: 16px; transition: transform var(--d-1) var(--ease-out); }
+.stepper-button:hover:not(:disabled) { background: var(--accent-softer); color: var(--accent); }
+.stepper-button:active:not(:disabled) .icon { transform: scale(.8); }
+
+.segmented-source { position: absolute !important; inline-size: 1px !important; block-size: 1px !important; min-block-size: 0 !important; padding: 0 !important; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+.segmented { display: flex; gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-2); }
+.segmented > button {
+  flex: 1 1 0; min-inline-size: 0; min-block-size: 34px; margin: 0; padding: 6px 10px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--fg-2); font: inherit; font-size: var(--fs-13); cursor: pointer; white-space: nowrap;
+  transition: background-color var(--d-2) var(--ease-out), color var(--d-1), box-shadow var(--d-2);
+}
+.segmented > button strong { font-weight: inherit; }
+.segmented > button:hover:not(:disabled, [aria-checked="true"]) { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--fg-strong); }
+.segmented > button[aria-checked="true"] { background: var(--surface); color: var(--accent); font-weight: 650; box-shadow: 0 1px 2px rgb(16 24 40 / .08), 0 0 0 1px var(--line); }
+.segmented > button:disabled { opacity: .4; cursor: not-allowed; }
+.segmented > button[aria-checked="true"] strong { animation: seg-pick var(--d-3) var(--ease-spring); }
+@keyframes seg-pick { from { transform: scale(.9); } }
+.segmented-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 0; border: 0; background: none; }
+.segmented-cards > button {
+  display: grid; align-content: start; gap: 4px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 13px;
+  background: var(--surface); text-align: start; white-space: normal;
+}
+.segmented-cards > button strong { color: var(--fg-strong); font-size: var(--fs-14); }
+.segmented-cards > button span { font-size: var(--fs-12); font-weight: 400; line-height: 1.5; color: var(--muted); }
+.segmented-cards > button:hover:not(:disabled, [aria-checked="true"]) { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-softer); }
+.segmented-cards > button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-softer); box-shadow: none; }
+.segmented-cards > button[aria-checked="true"] strong { color: var(--accent); }
+
+/* ---- 备课: the points on the left, who / goal / how / more on the right, the actions below ---- */
+#course-task-form.compose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+#course-task-form .compose-content { position: relative; min-block-size: 520px; }
+#course-task-form .knowledge-picker.compose-card { display: flex; flex-direction: column; position: absolute; inset: 0; margin: 0; padding: 18px 20px 14px; border: 1px solid var(--line); }
+#course-task-form .knowledge-picker-tools { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.search-field { position: relative; display: block; flex: 1; min-inline-size: 0; }
+.search-field > .icon { position: absolute; inset-inline-start: 12px; inset-block-start: 50%; inline-size: 16px; block-size: 16px; color: var(--muted); translate: 0 -50%; pointer-events: none; }
+:is(#course-task-form, .compose) .search-field input { padding-inline-start: 36px; }
+#course-knowledge-source { margin-block-end: 10px; }
+#course-knowledge-source[hidden] { display: none; }
+#course-task-form .knowledge-picker-groups { flex: 1; min-block-size: 0; max-block-size: none; display: grid; align-content: start; gap: 8px; margin: 0 -6px; padding: 2px 6px 6px; overflow: auto; }
+/* One card per chapter, its checkbox inside the card beside the chapter name. */
+#course-task-form .knowledge-picker-chapter {
+  grid-template-columns: 17px minmax(0, 1fr); gap: 10px; padding: 0 12px 0 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  transition: border-color var(--d-2), background-color var(--d-2);
+}
+#course-task-form .knowledge-picker-chapter > input { inline-size: 17px; block-size: 17px; margin: 13px 0 0; accent-color: var(--accent); cursor: pointer; }
+#course-task-form .knowledge-picker-chapter > input:disabled { cursor: default; }
+#course-task-form .knowledge-picker-group { padding: 0; border: 0; border-radius: 0; background: none; }
+#course-task-form .knowledge-picker-group[open] { padding-block-end: 8px; }
+#course-task-form .knowledge-picker-chapter:has(> input:checked, > input:indeterminate) { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-softer); }
+#course-task-form .knowledge-picker-group > summary { padding: 11px 0; font-size: var(--fs-13); font-weight: 650; color: var(--fg-strong); }
+#course-task-form .knowledge-picker-group .count { padding: 2px 9px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--muted); font-size: var(--fs-12); font-weight: 600; font-variant-numeric: tabular-nums; }
+#course-task-form .knowledge-picker-chapter:has(> input:checked) .count { background: var(--accent); color: var(--on-accent); }
+#course-task-form .knowledge-pick { display: flex; align-items: flex-start; gap: 10px; margin: 0 -6px; padding: 7px 6px; border-radius: 8px; font-size: var(--fs-13); line-height: 1.55; cursor: pointer; transition: background-color var(--d-1); }
+#course-task-form .knowledge-pick:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#course-task-form .knowledge-pick input { flex: none; inline-size: 16px; block-size: 16px; min-block-size: 0; margin: 2px 0 0; accent-color: var(--accent); }
+#course-task-form .knowledge-picker > .helper { margin: 10px 0 0; font-size: var(--fs-12); }
+/* 预计用时: green when it fits, amber when it is tight or too much for one lesson. */
+.pacing {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: 12px; background: var(--accent-softer);
+  animation: pacing-in var(--d-3) var(--ease-out);
+  transition: background-color var(--d-2), border-color var(--d-2);
+}
+.pacing[hidden] { display: none; }
+.pacing > .icon { flex: none; inline-size: 18px; block-size: 18px; margin-block-start: 1px; color: var(--accent); }
+.pacing strong { display: block; font-size: var(--fs-13); font-weight: 650; line-height: 1.5; color: var(--fg-strong); }
+.pacing span { display: block; margin-block-start: 2px; font-size: var(--fs-12); line-height: 1.55; color: var(--muted); }
+.pacing span:empty { display: none; }
+.pacing:is([data-verdict="tight"], [data-verdict="over"]) { border-color: var(--warn-line); background: var(--warn-soft); }
+.pacing:is([data-verdict="tight"], [data-verdict="over"]) > .icon { color: var(--warn); }
+@keyframes pacing-in { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .pacing { animation: none; } }
+#course-task-form .lesson-more { padding: 0; }
+#course-task-form .lesson-more > summary { display: flex; align-items: center; gap: 12px; padding: 16px 20px; font-size: inherit; }
+#course-task-form .lesson-more > summary::before { content: none; }
+.lesson-more-title { display: grid; flex: 1; min-inline-size: 0; }
+.lesson-more-title strong { font-size: 15px; font-weight: 700; color: var(--fg-strong); }
+.lesson-more-title .helper { margin: 2px 0 0 !important; font-size: var(--fs-12); font-weight: 400; }
+#course-task-form .lesson-more > summary > .icon:last-child { inline-size: 18px; block-size: 18px; color: var(--muted); transition: rotate var(--d-3) var(--ease-out); }
+#course-task-form .lesson-more[open] > summary > .icon:last-child { rotate: 180deg; }
+.lesson-more-body { padding: 0 20px 20px; border-block-start: 1px solid var(--line); animation: fade-in var(--d-3) var(--ease-out); }
+.compose-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+#course-task-form .course-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; margin: 0; }
+
+/* The actions float at the bottom of the window, over what scrolls behind them. */
+#course-task-form .compose-foot, #quiz-form .compose-foot {
+  position: sticky; inset-block-end: 12px; z-index: 3; grid-column: 1 / -1; margin: 4px 0 0; padding: 12px 14px 12px 18px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 84%, transparent); backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 16px 32px -22px rgb(16 24 40 / .45);
+}
+.compose-foot .primary { box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--accent) 70%, transparent); transition: transform var(--d-2) var(--ease-out), box-shadow var(--d-2), background-color var(--d-1); }
+.compose-foot .primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 22px -10px color-mix(in srgb, var(--accent) 80%, transparent); }
+.compose-foot .primary:hover:not(:disabled) .icon { animation: sparkle 700ms var(--ease-out); }
+@keyframes sparkle { 40% { transform: rotate(-14deg) scale(1.2); } }
+
+/* Cards come in one after another when the editor opens. */
+#page-workbench[data-view="lesson"] #lesson-editor .compose-card { animation: rise-in var(--d-3) var(--ease-out) both; }
+#lesson-editor .compose-side > :nth-child(1) { animation-delay: 60ms; }
+#lesson-editor .compose-side > :nth-child(2) { animation-delay: 120ms; }
+#lesson-editor .compose-side > :nth-child(3) { animation-delay: 180ms; }
+
+@media (max-width: 1100px) {
+  #course-task-form.compose { grid-template-columns: minmax(0, 1fr); }
+  #course-task-form .compose-content { min-block-size: 0; }
+  #course-task-form .knowledge-picker.compose-card { position: relative; inset: auto; }
+  #course-task-form .knowledge-picker-groups { max-block-size: 380px; }
+}
+@media (max-width: 640px) {
+  .compose-pair, #course-task-form .course-fields { grid-template-columns: minmax(0, 1fr); }
+  .compose-card { padding: 16px; }
+}
+
+/* ---- 出题 ---- */
+#quiz-form.compose { gap: 16px; }
+#quiz-form .quiz-form-pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+#quiz-form .quiz-form-pair .compose-label { margin-block-start: 0 !important; }
+.quiz-allocation { margin: 2px 0 0; }
+.quiz-goal { margin: 12px 0 0; padding: 10px 14px; border-inline-start: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--accent-softer); font-size: var(--fs-13); line-height: 1.7; color: var(--fg-2); }
+.quiz-goal:empty { display: none; }
+#quiz-form .quiz-types { margin: 0; padding: 0; border: 0; }
+#quiz-form .quiz-types > legend.compose-head { display: flex; float: left; inline-size: 100%; margin-block-end: 14px; font-size: inherit; }
+#quiz-form .quiz-types > legend + * { clear: both; }
+/* quizzes.css styles every span in a legend as small grey text; the card head keeps its own. */
+#quiz-form .compose-head .compose-title { font-size: 15px; font-weight: 700; color: var(--fg-strong); }
+#quiz-form .compose-head .compose-sub { font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+.compose .quiz-checks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.compose .quiz-checks label {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 8px 15px;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--fg-2);
+  font-size: var(--fs-13); font-weight: 500; cursor: pointer; user-select: none;
+  transition: background-color var(--d-2), border-color var(--d-2), color var(--d-1), transform var(--d-1) var(--ease-out);
+}
+.compose .quiz-checks label:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); color: var(--fg-strong); }
+.compose .quiz-checks label:active { transform: scale(.96); }
+.compose .quiz-checks input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.compose .quiz-checks label:has(input:checked) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.compose .quiz-checks label:has(input:checked)::before { content: "✓"; font-weight: 700; animation: pop var(--d-3) var(--ease-spring); }
+.compose .quiz-checks label:has(input:focus-visible) { outline: 2px solid var(--focus, var(--accent)); outline-offset: 2px; }
+#quiz-form .quiz-focus { margin: 16px 0 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+#quiz-form .quiz-focus > summary { font-size: var(--fs-13); font-weight: 600; }
+#quiz-form .quiz-focus .quiz-checks { margin-block-start: 12px; }
+#quiz-form .quiz-lecture-link { border-radius: 12px; }
+#page-quizzes .quiz-settings .compose-card { animation: rise-in var(--d-3) var(--ease-out) both; }
+#page-quizzes .quiz-settings .form-col + .form-col .compose-card { animation-delay: 60ms; }
+/* With questions on screen, the settings stack in the narrow column beside them. */
+#page-quizzes[data-shown]:not([data-shown=""]) #quiz-form.compose { display: flex; flex-direction: column; }
+#page-quizzes[data-shown]:not([data-shown=""]) #quiz-form .compose-foot { position: static; }
+
+/* ---- 本次怎么讲 ---- */
+#lesson-teaching-dialog .teaching-controls { padding: 0; border: 0; background: none; }
+#lesson-teaching-dialog .teaching-grid { gap: 20px 16px; }
+#lesson-teaching-dialog .teaching-grid label { margin-block-end: 9px; font-size: var(--fs-13); color: var(--fg-strong); }
+#lesson-teaching-dialog .teaching-grid input[type=number] { inline-size: 3.2em; padding: 0; border: 0; background: transparent; }
+.duration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.duration-presets { display: flex; gap: 6px; }
+.duration-presets .chip-button::after { content: " 分钟"; font-weight: 400; }
+#lesson-length-note { margin: 10px 0 0; }
+.teaching-foot { margin: 22px 0 0; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
+dialog.lesson-settings-dialog { block-size: auto; }
+
+/* ---- 讲义检查 under the lecture ---- */
+.quality-intro { margin: 0 0 4px; }
+#quality-warnings .check-item { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--warn-line); border-inline-start: 3px solid var(--warn); border-radius: 10px; background: var(--warn-soft); }
+#quality-warnings .check-item strong { color: var(--warn); font-size: var(--fs-14); }
+#quality-warnings .check-item p { margin: 4px 0 0; color: var(--fg-2); line-height: 1.75; }
+:is(#automatic-checks, #teacher-checks) .check-item, #teacher-checks > p { margin: 8px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .compose-card, .lesson-more-body, .setting-tile, .compose-icon { animation: none !important; transition: none; transform: none !important; }
+}

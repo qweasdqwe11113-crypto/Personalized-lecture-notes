@@ -1,11 +1,28 @@
 const teachingDefaults = {duration:45,lesson_type:'new',detail:'standard',examples:2,exercises:3,requirements:''};
-const teachingFields = {duration:'lesson-duration',lesson_type:'lesson-type',detail:'lesson-detail',examples:'lesson-examples',exercises:'lesson-exercises',requirements:'teaching-requirements',target_characters:'lesson-target'};
-function readTeachingOptions(){return {...Object.fromEntries(Object.entries(teachingFields).map(([key,id])=>[key,['duration','examples','exercises','target_characters'].includes(key)?Number($(id).value):$(id).value])),length_policy:'duration-v2'};}
-function restoreTeachingOptions(options){const values={...teachingDefaults,...options};for(const [key,id] of Object.entries(teachingFields))$(id).value=key==='target_characters'&&!values[key]?'':values[key]??'';updateLengthNote();if(typeof updateTeachingSummary==='function')updateTeachingSummary();}
+const teachingFields = {duration:'lesson-duration',lesson_type:'lesson-type',detail:'lesson-detail',examples:'lesson-examples',exercises:'lesson-exercises',requirements:'teaching-requirements'};
+const numberFields = ['duration','examples','exercises'];
+// The length follows the time and the level of detail; the teacher is not asked for a word count.
+// target_characters stays in the request as 0 (automatic), which the server has always accepted.
+function readTeachingOptions(){return {...Object.fromEntries(Object.entries(teachingFields).map(([key,id])=>[key,numberFields.includes(key)?Number($(id).value):$(id).value])),target_characters:0,length_policy:'duration-v2'};}
+function restoreTeachingOptions(options){const values={...teachingDefaults,...options};for(const [key,id] of Object.entries(teachingFields))$(id).value=values[key]??'';updateLengthNote();if(typeof updateTeachingSummary==='function')updateTeachingSummary();}
 function setTeachingBusy(value){for(const id of Object.values(teachingFields))$(id).disabled=value;$('adjust-section').disabled=value||!lastResult;}
 
-function updateLengthNote(){const options=readTeachingOptions();let low,high;const target=options.target_characters;if(target){low=Math.round(target*.8);high=Math.min(8000,Math.round(target*1.2));}else{const base=Math.min(6600,Math.max(500,options.duration*({brief:35,standard:100,detailed:145}[options.detail]||100)));low=Math.max(400,Math.round(base*.8));high=Math.min(8000,Math.round(base*1.2));}$('lesson-length-note').textContent=`本次建议约 ${low}—${high} 汉字，按时长与详略计算；建议时间不等于实际授课计时。`;
- // Each level shows its own length under its name in the drawn select list (theme.css, option::after).
- for(const o of $('lesson-detail').options||[]){if(!o.dataset)continue;const b=Math.min(6600,Math.max(500,options.duration*({brief:35,standard:100,detailed:145}[o.value]||100)));o.dataset.note=`${options.duration} 分钟约 ${Math.max(400,Math.round(b*.8))}—${Math.min(8000,Math.round(b*1.2))} 汉字`;}}
-for(const id of ['lesson-duration','lesson-detail','lesson-target'])$(id).addEventListener('input',updateLengthNote);
+// Said the way a teacher plans a lesson: how long it runs and how much of it is worked examples.
+function updateLengthNote(){
+  const o=readTeachingOptions();
+  const pace={brief:'只写要点，讲的时候自己展开',standard:'按 {d} 分钟讲完来安排篇幅',detailed:'内容写得足，{d} 分钟里可能讲不完全部，可挑着用'}[o.detail]||'';
+  $('lesson-length-note').textContent=pace.replace('{d}',o.duration||45)+'。';
+  markDuration();
+}
+for(const id of ['lesson-duration','lesson-detail'])$(id).addEventListener('input',updateLengthNote);
+$('lesson-detail').addEventListener('change',updateLengthNote);
+// − / + beside a number, and the usual lesson lengths as one click.
+function nudge(input,delta){
+  const min=Number(input.min||0),max=Number(input.max||999),now=Number(input.value)||0;
+  input.value=String(Math.min(max,Math.max(min,now+delta)));
+  input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));
+}
+for(const button of document.querySelectorAll?.('.stepper-button')||[])button.addEventListener('click',()=>nudge(button.closest('.stepper').querySelector('input'),Number(button.dataset.step)));
+for(const button of document.querySelectorAll?.('[data-duration]')||[])button.addEventListener('click',()=>{const input=$('lesson-duration');input.value=button.dataset.duration;nudge(input,0);});
+function markDuration(){for(const b of document.querySelectorAll?.('[data-duration]')||[])b.setAttribute('aria-pressed',String(b.dataset.duration===String($('lesson-duration').value)));}
 updateLengthNote();

@@ -58,12 +58,11 @@ async function markdownFenceContent() {
 async function automaticLengthRemainsOptional() {
   const e = environment(); e.load('teaching.js');
   vm.runInContext('restoreTeachingOptions({duration:5, target_characters:0})', e.context);
-  assert.equal(e.$('lesson-target').value, '', 'automatic length must remain blank to satisfy the optional min=400 input');
   assert.equal(vm.runInContext('readTeachingOptions().target_characters', e.context), 0);
   vm.runInContext('restoreTeachingOptions({target_characters:1200})', e.context);
-  assert.equal(Number(e.$('lesson-target').value), 1200, 'explicit length must survive restoration');
-  vm.runInContext('restoreTeachingOptions(undefined)', e.context);
-  assert.equal(e.$('lesson-target').value, '', 'legacy lectures must not inherit an explicit length');
+  assert.equal(vm.runInContext('readTeachingOptions().target_characters', e.context), 0, 'the length always follows time and detail');
+  assert.equal(vm.runInContext('readTeachingOptions().duration', e.context), 45);
+  assert.ok(!/字/.test(e.$('lesson-length-note').textContent), 'the note speaks of minutes, not characters');
 }
 
 async function imagePreviewOrder() {
@@ -753,6 +752,72 @@ async function lessonPageTicksWholeChaptersAndSavesWhenGenerating() {
   assert.equal(hash, '#lesson/k1', 'the saved lesson is the one in the editor');
 }
 
+async function newLessonStartsWithRecommendedPoints() {
+  const points = [1, 2, 3, 4].map(id => ({id, chapter: '第一章', name: '点' + id, summary: '', archived: false, sources: []}));
+  const settle = async () => { for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 0)); await flush(); } };
+  // A new lesson page; `held` keeps the server's answers back until it resolves.
+  function open(held = null) {
+    const asked = [];
+    const e = environment(async (url, options) => {
+      if (url === '/api/course-tasks') return {topics: {}, knowledge_points: []};
+      if (url.startsWith('/api/uploads')) return {uploads: []};
+      if (url === '/api/courses/2/lesson-pacing') {
+        const body = JSON.parse(options.body); asked.push(body);
+        if (held) await held;
+        const offered = body.teaching_options.duration === 90 ? [1, 2, 3, 4] : [1, 2];
+        const ids = body.knowledge_ids.length ? body.knowledge_ids : body.recommend ? offered : [];
+        return {verdict: ids.length ? 'fits' : 'empty', note: ids.length ? `预计约 ${ids.length * 20} 分钟，45 分钟的课够用。` : '',
+          points: ids.map(id => ({id, name: '点' + id, minutes: 8, why: id === 2 ? ['不少学生还没掌握'] : []})),
+          recommended: body.recommend ? offered : [], recommend_note: body.recommend ? '已按 45 分钟勾选了「第一章」里还没备过课的 2 个知识点（预计约 40 分钟），可以增减。' : ''};
+      }
+      throw new Error('unexpected ' + url);
+    });
+    let hash = '#lesson/new';
+    e.context.location = {get hash() { return hash; }, set hash(value) { hash = '#' + value.replace(/^#/, ''); }};
+    const course = {id: 2, name: '概率论', classes: [{id: 7, name: '一班', student_ids: [1]}]};
+    e.context.workspaceScope = {courses: [course], course: () => course, courseId: () => 2, classId: () => 7, classOf: () => 7,
+      courseLabel: c => c.name, set() {}, refresh: async () => {}, ready: Promise.resolve()};
+    e.context.courseKnowledge = {load: async () => ({points}), refresh: async () => {}};
+    e.context.students = [{id: 1, name: '甲', subtitle: '高一'}];
+    e.context.readTeachingOptions = () => ({duration: e.duration || 45, lesson_type: 'new', detail: 'standard', examples: 2, exercises: 3});
+    e.load('course-manager.js');
+    const tick = n => { const box = e.$('course-knowledge-groups').children[0].children[1].children[1 + n].children[0];
+      box.checked = true; e.$('course-task-form').listeners.input({target: box}); box.onchange(); };
+    return {e, asked, tick};
+  }
+
+  const {e, asked, tick} = open(); await settle();
+  assert.deepEqual(asked[0], {audience: 'class:7', knowledge_ids: [], recommend: true,
+    teaching_options: {duration: 45, lesson_type: 'new', detail: 'standard', examples: 2, exercises: 3}});
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 60', 'an empty new lesson starts with the recommended points');
+  assert.equal(e.$('course-goal').value, '理解并掌握点1与点2', 'the goal follows them like ticked points');
+  assert.equal(e.$('course-pacing').hidden, false);
+  assert.match(e.$('course-pacing-detail').textContent, /还没备过课的 2 个知识点/);
+  // Untouched, the recommendation follows a longer lesson.
+  e.duration = 90; e.$('lesson-duration').listeners.change(); await settle();
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 4 / 60', 'an untouched recommendation follows the length');
+  e.duration = 45; e.$('lesson-duration').listeners.change(); await settle();
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 2 / 60');
+  // A tick afterwards asks again, without recommending, and the reasons replace the note.
+  tick(2);
+  await new Promise(r => setTimeout(r, 300)); await settle();
+  assert.deepEqual([asked.at(-1).knowledge_ids, asked.at(-1).recommend], [[1, 2, 3], false]);
+  assert.equal(e.$('course-pacing-note').textContent, '预计约 60 分钟，45 分钟的课够用。');
+  assert.equal(e.$('course-pacing-detail').textContent, '点2：不少学生还没掌握');
+  e.duration = 90; e.$('lesson-duration').listeners.change(); await settle();
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 3 / 60', 'once the teacher has ticked, the length changes only the estimate');
+  // Clearing every tick is a choice too: nothing comes back on its own.
+  e.$('course-knowledge-none').onclick(); e.$('lesson-duration').listeners.change(); await settle();
+  assert.equal(e.$('course-knowledge-count').textContent, '已选 0 / 60');
+
+  // The teacher ticks before the recommendation arrives: their choice stays.
+  let release; const late = open(new Promise(r => { release = r; })); await settle();
+  assert.equal(late.asked[0].recommend, true);
+  late.tick(3); release();
+  await new Promise(r => setTimeout(r, 300)); await settle();
+  assert.equal(late.e.$('course-knowledge-count').textContent, '已选 1 / 60', 'a recommendation never replaces ticked points');
+}
+
 async function lessonAudienceFollowsTheLectureTarget() {
   // The real scope, lecture side and lesson editor together, as the 备课 page runs them.
   const course = {id: 2, name: '概率论', stage: '大学', lesson_keys: ['k1'],
@@ -992,7 +1057,7 @@ async function gradingShowsWhatTheAgentDid() {
   assert.equal(line(e.$('grading-results').children[1]).children[1].textContent, '交教师核对：两次识读不一致，没有改分，请对照原卷核对。');
 }
 
-const cases = {jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+const cases = {jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

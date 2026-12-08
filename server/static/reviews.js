@@ -17,16 +17,16 @@ function drawQuality(report, origin, version=null) {
   // The full panel sits below a long lecture; this line keeps warnings visible above it.
   const labels=report.automatic.filter(c=>c.status==='warning').map(c=>c.label);
   $('quality-jump').className='quality-jump'+(warnings?' has-warning':'');
-  $('quality-jump').textContent=warnings?`程序检查：${warnings} 项需查看（${labels.join('、')}） · 查看详情 ↓`:'程序检查未发现需提醒的问题；数学、来源与教学调整仍需教师复核 · 查看 ↓';
+  $('quality-jump').textContent=warnings?`程序检查：${warnings} 处值得看一下（${labels.join('、')}） · 查看 ↓`:'程序检查没发现需要提醒的地方 · 查看 ↓';
   $('quality-details').open=false;
   $('quality-version').textContent=report.version;
-  $('quality-summary').textContent=`${origin || '当前文本检查'} · 程序提示 ${warnings} 项；`+(reviewed?'这个版本已复核，程序结果不替代教师判断。':'数学、来源支持与教学调整仍待教师复核。');
+  $('quality-summary').textContent=`${origin || '当前文本检查'} · `+(warnings?`${warnings} 处值得看一下。`:'没有需要提醒的地方。')+(reviewed?'这一版已复核。':'程序只按规则查，内容对不对由你判断。');
   const checkCard=c=>{
     const box=el('div',undefined,'check-item '+(c.status==='warning'?'check-warning':''));
-    box.append(el('strong',(c.status==='pass'?'已检查 · ':'需查看 · ')+c.label),el('p',c.detail,'helper'));return box;
+    box.append(el('strong',c.label),el('p',c.detail,'helper'));return box;
   };
   $('quality-warnings').replaceChildren(...report.automatic.filter(c=>c.status==='warning').map(checkCard));
-  if(!warnings)$('quality-warnings').append(el('p','程序暂未发现需提醒的问题。','helper'));
+  if(!warnings)$('quality-warnings').append(el('p','程序没发现需要提醒的地方。','helper'));
   $('automatic-checks').replaceChildren(...report.automatic.filter(c=>c.status!=='warning').map(checkCard));
   if(!report.automatic.some(c=>c.status!=='warning'))$('automatic-checks').append(el('p','暂无其余程序检查结果。','helper'));
   $('teacher-checks').replaceChildren(...(reviewed?[el('p','这个版本已复核。','helper')]:report.teacher_review.map(c=>el('p',c.label,'helper'))));
