@@ -87,7 +87,7 @@ function designState(data) {
   $('ppt-design-template').value = data.template; designLink();
   // A version that only restores the original, or only sets a page count, differs from the handout in nothing.
   const differs = Object.keys(data.changed || {}).length || data.removed?.length || data.moved || data.segments?.some(entry => entry.hidden);
-  $('ppt-design-status').textContent = `放映 ${data.visible} 页。教师用书的课堂流程表标出了每个环节用第几页`
+  $('ppt-design-status').textContent = `放映 ${data.visible} 页。教师用书的课堂安排表标出了每个环节用第几页`
     + (differs ? '；课件在线改过，改过的地方在教师用书里注明「与学案不同」。' : '。');
 }
 async function loadDesign(lectureId, token) {

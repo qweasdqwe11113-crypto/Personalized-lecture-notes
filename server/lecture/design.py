@@ -997,7 +997,8 @@ def segment_title(segment):
 def heading(design, segment):
     index = design['segments'].index(segment)
     number = ORDINALS[index] if index < len(ORDINALS) else str(index + 1)
-    return f'## {number}、{segment_title(segment)}（{segment["minutes"]} 分钟）' + ('· 重点' if segment['focus'] else '')
+    # No minutes here: the handout is what the teacher teaches from; the timing is in arrangement().
+    return f'## {number}、{segment_title(segment)}' + ('（重点）' if segment['focus'] else '')
 
 
 def _cite(sources, text=''):
@@ -1067,7 +1068,27 @@ def overview(design, context):
         if design['plan_links']:
             parts.append('\n'.join(f'- {plan.get(link["knowledge_id"], link["knowledge_id"])}：{link["how"]}（第 {order[link["segment"]]} 环节）'
                                    for link in design['plan_links']))
-    return humanize(design, '\n\n'.join(parts + ['**课堂流程**', schedule(design)]))
+    return humanize(design, '\n\n'.join(parts))
+
+
+def timing(design):
+    """The suggested timing as rows for the page beside the lecture: one per segment, in teaching order."""
+    names, rows, clock = labels(design), [], 0
+    for segment in design['segments']:
+        rows.append(dict(start=clock, end=clock + segment['minutes'], title=segment_title(segment), focus=segment['focus'],
+                         students=humanize(design, segment['students']), items='、'.join(names[ref] for ref in segment['items']),
+                         if_short=humanize(design, segment['if_short'])))
+        clock += segment['minutes']
+    return rows
+
+
+def arrangement(design, pages=None):
+    """The suggested timing, kept apart from the handout: the run sheet and how each segment is cut short."""
+    short = [f'- {segment_title(segment)}：{segment["if_short"]}' for segment in design['segments'] if segment['if_short']]
+    parts = ['## 建议的课堂安排', schedule(design, pages)]
+    if short:
+        parts += ['**时间不够时**', '\n'.join(short)]
+    return humanize(design, '\n\n'.join(parts))
 
 
 def segment_block(design, segment, prose=''):
@@ -1099,15 +1120,13 @@ def segment_block(design, segment, prose=''):
         lines += ['', f'**提问 {number}**（{LEVELS[question["level"]]}）{question["ask"]}']
         lines += [f'- {label}：{question[key]}' for key, label in
                   (('expect', '预期回答'), ('wrong', '常见错答'), ('follow_up', '追问')) if question[key]]
-    if segment['if_short']:
-        lines += ['', f'**时间不够时**　{segment["if_short"]}']
     if segment['sources'] and not re.search(r'\[[MV]\d+\]', '\n'.join(lines)):
         lines += ['', '依据：' + _cite(segment['sources']).strip()]
     return humanize(design, '\n'.join(lines))
 
 
 def document(design, prose, context):
-    """The teacher's book as Markdown: overview, run sheet, segments, board plan, homework."""
+    """The handout as Markdown: overview, segments, board plan, homework. No timing: that is arrangement()."""
     parts = [f'# {design["title"]}', overview(design, context)]
     parts += [segment_block(design, segment, prose.get(segment['id'], '')) for segment in design['segments']]
     if not any(segment['kind'] == 'summary' for segment in design['segments']) and design['summary']:

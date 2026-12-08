@@ -181,10 +181,16 @@ class DesignRules(unittest.TestCase):
             self.assertNotIn(hidden, student)
         book = D.document(design, {'S1': '先问分母是什么。'}, CONTEXT)
         headings = [line for line in book.splitlines() if line.startswith('## ')]
-        self.assertEqual(headings, ['## 本课要点', '## 一、新授：贝叶斯公式（3 分钟）· 重点', '## 二、例题：双产线（8 分钟）',
-                                    '## 三、当堂练习（9 分钟）', '## 小结', '## 板书设计', '## 课后作业'])
-        self.assertIn('| 时间 | 环节 | 学生 | 题目 |', book)
-        self.assertIn('| 3—11 | 例题：双产线 | 独立完成 | 例1、例2 |', book)
+        self.assertEqual(headings, ['## 本课要点', '## 一、新授：贝叶斯公式（重点）', '## 二、例题：双产线',
+                                    '## 三、当堂练习', '## 小结', '## 板书设计', '## 课后作业'])
+        # The handout is what the teacher teaches from: the timing is kept apart, as a suggestion.
+        self.assertNotIn('分钟', book)
+        self.assertNotIn('| 时间 |', book)
+        timing = D.arrangement(design)
+        self.assertIn('| 时间 | 环节 | 学生 | 题目 |', timing)
+        self.assertIn('| 3—11 | 例题：双产线 | 独立完成 | 例1、例2 |', timing)
+        self.assertEqual(D.timing(design)[1], dict(start=3, end=11, title='例题：双产线', focus=False, students='独立完成',
+                                                   items='例1、例2', if_short=design['segments'][1]['if_short']))
         self.assertIn('（由练3、作业1检验）', book)
         self.assertIn('知识点12：逐项加权（第 2 环节）', book)
         self.assertEqual(book.count(stem), 1)
@@ -215,11 +221,14 @@ class DesignRules(unittest.TestCase):
         self.assertEqual(design['plan_links'], [{'knowledge_id': 11, 'segment': 'S1', 'how': '看 E1'}])
         self.assertEqual([s['title'] for s in design['segments']], ['贝叶斯公式', '双产线', '后验计算', '课堂小结与作业'])
         book = D.document(design, {'S2': '先让学生读 E1，再看 S1 的板书。公式 $E1$ 里的不换。'}, CONTEXT)
-        for shown in ('第 1 环节先看 W9 以外的情况；例1做错的学生在第 3 环节再练练1。', '| 例题：双产线 | 独立完成 | 例1、例2 |',
-                      '先让学生读例1，再看第 1 环节的板书。公式 $E1$ 里的不换。', '**时间不够时**　例2只列式', '- **屏幕**：显示练1、练2、练3',
-                      '知识点11：看例1（第 1 环节）', '与例1的 $P(D)$ 比较，$E_1$ 不是题号', '## 四、课堂小结与作业（1 分钟）',
+        self.assertIn('| 例题：双产线 | 独立完成 | 例1、例2 |', D.arrangement(design))
+        for shown in ('第 1 环节先看 W9 以外的情况；例1做错的学生在第 3 环节再练练1。',
+                      '先让学生读例1，再看第 1 环节的板书。公式 $E1$ 里的不换。', '- **屏幕**：显示练1、练2、练3',
+                      '知识点11：看例1（第 1 环节）', '与例1的 $P(D)$ 比较，$E_1$ 不是题号', '## 四、课堂小结与作业',
                       '**布置作业**　作业1（基础），题目见「课后作业」。', '### 例1 双产线基准', '### 练3（提高）'):
             self.assertIn(shown, book)
+        self.assertNotIn('时间不够时', book)
+        self.assertIn('**时间不够时**\n\n- 新授：贝叶斯公式：不能省\n- 例题：双产线：例2只列式', D.arrangement(design))
         self.assertEqual(book.count('自拟一组先验，比较前后两个后验。'), 1)        # homework once, in its own section
         self.assertEqual(book.count('[M13]', book.index('### 例1'), book.index('### 例2')), 1)   # a source is not cited twice
         self.assertIn('- E1 留在行首', D.humanize(design, '- E1 留在行首')[:0] or '- E1 留在行首')
@@ -615,7 +624,7 @@ class DesignedPipeline(base.CourseJobTests):
 
         shown = self.client.get(f'/api/lesson-designs/{run["id"]}').json
         self.assertEqual((shown['duration'], shown['labels']['E1'], shown['reminders']), (20, '例1', []))
-        self.assertIn('| 0—3 | 新授：贝叶斯公式（重点） |', shown['preview'])
+        self.assertIn('## 一、新授：贝叶斯公式（重点）', shown['preview'])
         calls = []
 
         def writer(prepared, on_attempt):
@@ -943,7 +952,12 @@ class DesignedPipeline(base.CourseJobTests):
         self.assertEqual(job['status'], 'succeeded', written['error_message'])
         self.assertEqual(written['context']['designed']['confirmed']['edited'], True)
         self.assertIn('**答案**　3/8', self.lecture(written)['content'])
-        self.assertIn('（4 分钟）· 重点', self.lecture(written)['content'])
+        self.assertIn('（重点）', self.lecture(written)['content'])
+        self.assertNotIn('分钟）', self.lecture(written)['content'])
+        # The page shows the timing beside the lecture.
+        timing = self.client.get(f'/api/lectures/{written["lecture_id"]}').json['arrangement']
+        self.assertEqual((timing[0]['start'], timing[-1]['end']), (0, 20))
+        self.assertTrue(timing[0]['focus'])
 
     def test_a_written_request_produces_a_new_design_from_the_previous_one(self):
         _, run = self.run_job(self.staged)
@@ -1037,7 +1051,7 @@ class DesignedPipeline(base.CourseJobTests):
     def test_section_rewrites_of_staged_lectures_ask_for_prose_not_a_planning_object(self):
         _, run = self.run_job(self.staged, self.new_payload(design_review=False))
         lecture = self.lecture(run)
-        edit = dict(base_content=lecture['content'], title='二、例题：双产线（8 分钟）', action='expand', instruction='')
+        edit = dict(base_content=lecture['content'], title='二、例题：双产线', action='expand', instruction='')
         payload, user = request_of(prepare_section({**lecture['context'], 'section_edit': edit}, lecture['goal'], 'm'))
         self.assertNotIn('response_format', payload)
         self.assertNotIn('stream', payload)

@@ -326,6 +326,9 @@
 .handoff .error { margin: 8px 0 0; font-size: var(--fs-12); }
 .handoff .result-plan { margin: 14px 0 0; padding: 0; background: transparent; font-size: var(--fs-12); }
 .handoff .result-plan summary { color: var(--fg-2); }
+.handoff .result-plan .plan-heading { margin: 12px 0 0; font-size: var(--fs-12); font-weight: 600; color: var(--fg-strong); }
+.handoff .result-plan .plan-time { padding: 8px 0; }
+.handoff .result-plan .plan-time p { margin: 2px 0 0; }
 .handoff .plan-item .secondary { min-height: 30px; font-size: var(--fs-12); }
 .handoff .version-controls { margin-block-start: 14px; padding: 0; border: 0; }
 .handoff .version-controls select { inline-size: 100%; }
@@ -406,3 +409,8 @@
   .doc, .doc-scroll { display: block; overflow: visible; }
   #page-workbench #result-paper .lecture { max-inline-size: none; padding: 0; }
 }
+/* 按新设置再写一份 when the settings are unchanged: a short question, sized to its text. */
+dialog.lesson-settings-dialog.rewrite-dialog { width: min(480px, calc(100vw - 32px)); inline-size: min(480px, calc(100vw - 32px)); height: fit-content; block-size: fit-content; }
+.rewrite-dialog .lesson-dialog-intro { margin: 0 0 8px; line-height: 1.7; }
+.rewrite-dialog .helper { margin: 0; }
+.rewrite-dialog #rewrite-dialog-settings { margin-inline-end: auto; }

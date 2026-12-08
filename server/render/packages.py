@@ -291,7 +291,7 @@ def deck_label(deck, revision=0):
     """A deck built from the lesson design: how many pages, on which template. The design is the one the
     lecture was written from, so wording changed in a revision is not on the slides; what the teacher changed in
     the deck online is not in the handout."""
-    label = f"{deck['plan']['visible']} 页 · {deck['template']['name']}（各环节用到的页码见课堂流程表）"
+    label = f"{deck['plan']['visible']} 页 · {deck['template']['name']}（各环节用到的页码见教师用书的课堂安排表）"
     label += '；修订稿改动的文字不在课件里，请对照修改' if revision else ''
     return label + edited_note(deck.get('changes'))
 

@@ -139,9 +139,14 @@ def lesson_body(content):
     return re.sub(r'\A\s*#[ \t]+[^\n]*\n+', '', content, count=1).strip()
 
 
-def with_slide_pages(design, body, pages):
-    """The run sheet with the slides each segment uses. A sheet the teacher edited in a revision is
-    left as written, and the page numbers follow it in a table of their own."""
+def with_arrangement(design, body, pages):
+    """The lesson text with the suggested timing after its overview, the slides each segment uses in its table.
+    A lesson written before the timing left the handout carries its own run sheet: that sheet gets the
+    page numbers, or, if the teacher edited it, the page numbers follow in a table of their own."""
+    if '**课堂流程**' not in body:
+        after = re.search(r'^## (?!本课要点)', body, re.M)
+        at = after.start() if after else len(body)
+        return (body[:at].rstrip() + '\n\n' + D.arrangement(design, pages) + '\n\n' + body[at:].lstrip()).strip()
     if not pages:
         return body
     plain, numbered = D.schedule(design), D.schedule(design, pages)
@@ -162,5 +167,5 @@ def teacher_book(design, content, facts, pages=None, sources=()):
         [f'| {code} | {cell(label)} |' for code, label in sources]
     return '\n\n'.join(part for part in [
         f'# {design["title"]} · 教师用书', '\n'.join(table),
-        with_slide_pages(design, lesson_body(content), pages), '\n'.join(cited) if sources else '',
+        with_arrangement(design, lesson_body(content), pages), '\n'.join(cited) if sources else '',
         PAGE_BREAK, answer_key(design), PAGE_BREAK, after_class(design)] if part) + '\n'

@@ -197,6 +197,9 @@ class SlidePlan(unittest.TestCase):
         book = handouts.teacher_book(self.design, lesson_text, [('课程', '概率论')], pages)
         self.assertIn('第 4—7 页 |', book)
         self.assertNotIn('**课件页码**', book)
+        # The book puts the suggested timing between the overview and the first segment.
+        self.assertLess(book.index('## 本课要点'), book.index('## 建议的课堂安排'))
+        self.assertLess(book.index('## 建议的课堂安排'), book.index('## 一、'))
         self.assertEqual(handouts.teacher_book(self.design, lesson_text, []),
                          handouts.teacher_book(self.design, lesson_text, [], None))
         # A printed [M13] is looked up in the book itself.
@@ -208,6 +211,11 @@ class SlidePlan(unittest.TestCase):
         self.assertIn('**资料对照**（正文里方括号中的编号）\n\n| 编号 | 资料 |\n| --- | --- |\n| M13 | 贝叶斯公式 · 教材 · 1.4 |', cited)
         self.assertLess(cited.index('**资料对照**'), cited.index('## 答案速查'))
         self.assertNotIn('**资料对照**', book)
+        # A lesson written before the timing left the handout keeps its own run sheet.
+        lesson_text = lesson_text.replace('\n\n## 一、', '\n\n**课堂流程**\n\n' + D.schedule(self.design) + '\n\n## 一、', 1)
+        book = handouts.teacher_book(self.design, lesson_text, [], pages)
+        self.assertNotIn('## 建议的课堂安排', book)
+        self.assertIn('| 例题：双产线 | 独立完成 | 例1、例2 | 第 4—7 页 |', book)
         edited = lesson_text.replace(D.schedule(self.design), '老师改过的课堂流程')
         book = handouts.teacher_book(self.design, edited, [], pages)
         self.assertIn('老师改过的课堂流程', book)

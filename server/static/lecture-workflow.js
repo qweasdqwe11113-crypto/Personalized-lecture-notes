@@ -12,11 +12,17 @@ function drawLecturePlan(ctx,snapshot=false){
 function readLecturePlan(){return Object.fromEntries(Array.from($('lecture-plan').querySelectorAll('textarea')).filter(n=>n.value!==n.dataset.initialAction||n.dataset.teacherModified==='true').map(n=>[n.dataset.knowledgeId,n.value]));}
 function setLecturePlanBusy(value){$('lecture-plan').querySelectorAll('textarea').forEach(n=>n.disabled=value);}
 function drawResultPlan(row){
- const plans=row.context.personalization_plan||[];const box=$('result-plan-content');box.replaceChildren();$('result-plan').hidden=!plans.length;
+ const plans=row.context.personalization_plan||[],timing=row.arrangement||[];const box=$('result-plan-content');box.replaceChildren();$('result-plan').hidden=!plans.length&&!timing.length;
+ // The suggested timing lives here, not in the lecture: the lecture is what the teacher teaches from.
+ if(timing.length){
+  for(const t of timing){const item=el('div',undefined,'plan-item plan-time');item.append(el('strong',`${t.start}—${t.end} 分钟　${t.title}${t.focus?'（重点）':''}`));
+   if(t.students)item.append(el('p','学生：'+t.students,'helper'));if(t.items)item.append(el('p','题目：'+t.items,'helper'));if(t.if_short)item.append(el('p','时间不够时：'+t.if_short,'helper'));box.append(item);}
+  box.append(el('p','时间按题量估算，是建议，不是计时。','helper'));
+  if(plans.length)box.append(el('h3','知识点讲解安排','plan-heading'));}
  for(const p of plans){const item=el('div',undefined,'plan-item');item.append(el('strong',p.name),el('p','依据：'+p.evidence,'helper'),el('p','安排：'+p.action));
   const button=el('button','查看对应讲解','secondary');button.type='button';button.onclick=()=>{const mark=$('lecture').querySelector(`[data-plan-id="${p.knowledge_id}"]`);if(mark){mark.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});mark.tabIndex=-1;mark.focus({preventScroll:true});}else{button.textContent='本版本未标记对应位置，请人工核对。';}};item.append(button);box.append(item);
  }
- box.append(el('p','定位标记只说明正文关联了安排，是否落实与是否适合学生仍需教师复核。','helper'));
+ if(plans.length)box.append(el('p','定位标记只说明正文关联了安排，是否落实与是否适合学生仍需教师复核。','helper'));
 }
 function openCitationSource(id){
  if(!lastResult)return;
