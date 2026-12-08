@@ -195,9 +195,13 @@ def check_output(content, context, goal):
         minimum, maximum = length_range(context['teaching_options'], expanded)
     if designed:
         # Segments are budgeted by their minutes; only a lesson too long to use is worth a reminder.
-        add('length', '篇幅', chinese <= maximum, f'检测到 {chinese} 个汉字；按环节写作不设下限，超过 {maximum} 个汉字时提醒。')
+        minutes = (context.get('teaching_options') or {}).get('duration') or 45
+        add('length', '篇幅', chinese <= maximum, f'篇幅和 {minutes} 分钟的课相称。' if chinese <= maximum
+            else f'讲义写得比 {minutes} 分钟能讲完的多，上课时可以挑重点讲；想要短一些，把「讲得多细」调成简明提纲后重新生成。')
     else:
-        add('length', '篇幅', minimum <= chinese <= maximum, f'检测到 {chinese} 个汉字；当前模板建议 {minimum}—{maximum}，含标题，不计标点、数字和字母。')
+        add('length', '篇幅', minimum <= chinese <= maximum, '篇幅合适。' if minimum <= chinese <= maximum
+            else '讲义明显偏短，可能没写完，可以重新生成。' if chinese < minimum
+            else '讲义偏长，一节课可能讲不完，上课时可以挑重点讲。')
     add('citations', '引用标记', bool(citations), '检测到来源编号。' if citations else '正文未检测到 [M数字] 或 [V数字] 引用。')
     add('citation_ids', '引用编号有效性', not invalid_sources, '不存在的来源编号：' + '、'.join(invalid_sources) if invalid_sources else '未检测到无效编号；仍需检查引用支持关系。')
     add('materials', '知识点资料关联', all(c['has_material'] for c in scope['coverage']), '仅检查所选知识点是否有关联材料，材料内容充分性需人工判断。')
@@ -275,9 +279,15 @@ def check_output(content, context, goal):
     elif context.get('personalization_plan'):
         planned = {str(p['knowledge_id']) for p in context['personalization_plan']}
         marked = set(re.findall(r'\[K(\d+)\]',content))
-        add('plan_locations','讲解安排定位', planned <= marked and not marked-planned,
-            '安排编号均可定位；是否落实及是否适合学生仍需教师核对。' if planned <= marked and not marked-planned else
-            '缺少安排定位：'+ '、'.join('K'+k for k in sorted(planned-marked))+'；超出本次安排：'+'、'.join('K'+k for k in sorted(marked-planned))+'。编号只辅助定位。')
+        names = {str(p['knowledge_id']): p.get('name') or 'K' + str(p['knowledge_id']) for p in context['personalization_plan']}
+        missing, extra = sorted(planned - marked), sorted(marked - planned)
+        problems = []
+        if missing:
+            problems.append('正文里没标出这些知识点的分层讲解写在哪里：' + '、'.join(names[k] for k in missing) + '。翻一下正文，看看有没有照学生情况讲到')
+        if extra:
+            problems.append('正文里出现了不在本次安排里的标记：' + '、'.join('K' + k for k in extra) + '，可以忽略或在「编辑正文」里删掉')
+        add('plan_locations', '分层讲解的位置', not problems,
+            '每个知识点的分层讲解都在正文里标出了位置，讲得是否合适仍请你看一下。' if not problems else '；'.join(problems) + '。')
     teaching = context.get('teaching_options') or {}
     version = scope['version'] + ('+teaching-v2' if teaching.get('length_policy') == 'duration-v2' else '+teaching-v1' if teaching else '')
     if context.get('lecture_workflow') == 'teacher-v2':

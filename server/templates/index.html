@@ -121,32 +121,47 @@
      <div id="lesson-design-need" class="need-card" hidden></div>
 <section class="panel" id="course-manager">
     <div hidden><button id="new-course-task" type="button">新建备课副本</button><select id="managed-course-task"><option value="">新建副本</option></select></div>
-    <form id="course-task-form" novalidate>
-     <div class="form-col">
-     <fieldset id="course-knowledge-picker" class="knowledge-picker"><legend>讲哪些内容 <span id="course-knowledge-count" class="helper"></span></legend>
-      <div class="knowledge-picker-tools"><select id="course-knowledge-source" aria-label="按资料带入知识点"></select><button type="button" class="text-button" id="course-knowledge-all">全选</button><button type="button" class="text-button" id="course-knowledge-none">清空</button></div>
-      <input id="course-knowledge-filter" type="search" placeholder="筛选知识点" aria-label="筛选知识点">
+    <form id="course-task-form" class="compose" novalidate>
+     <div class="form-col compose-content">
+     <fieldset id="course-knowledge-picker" class="knowledge-picker compose-card"><legend class="visually-hidden">讲哪些内容</legend>
+      <div class="compose-head" aria-hidden="true"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#book-open"></use></svg></span><div><h3>讲哪些内容</h3><p>勾选这节课要讲的知识点</p></div><span id="course-knowledge-count" class="compose-badge"></span></div>
+      <div class="knowledge-picker-tools"><span class="search-field"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#search"></use></svg><input id="course-knowledge-filter" type="search" placeholder="筛选知识点" aria-label="筛选知识点"></span><button type="button" class="chip-button" id="course-knowledge-all">全选</button><button type="button" class="chip-button" id="course-knowledge-none">清空</button></div>
+      <select id="course-knowledge-source" aria-label="按资料带入知识点"></select>
+      <div id="course-pacing" class="pacing" role="status" hidden><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#gauge"></use></svg><div><strong id="course-pacing-note"></strong><span id="course-pacing-detail"></span></div></div>
       <div id="course-knowledge-groups" class="knowledge-picker-groups"></div>
       <p class="helper" id="course-knowledge-help">一节课最多 60 个；已确认的资料片段会自动作为参考资料。<a href="#materials/knowledge">管理知识点库</a></p>
      </fieldset>
      </div>
-     <div class="form-col">
-     <div id="course-audience-field"><label for="course-audience">讲给谁</label><select id="course-audience"></select></div>
-     <label for="course-goal">本次目标</label><textarea id="course-goal" maxlength="400" rows="3" placeholder="勾选知识点后自动填好，也可以自己写"></textarea>
-     <details class="lesson-more" id="course-more"><summary>更多设置 <span class="helper" data-teaching-summary></span></summary>
-      <div class="lesson-more-buttons"><button type="button" class="secondary lesson-more-teaching" data-setting-dialog="lesson-teaching-dialog" aria-haspopup="dialog" aria-controls="lesson-teaching-dialog">时长、课型和例题练习…</button><button type="button" class="secondary lesson-more-teaching" data-setting-dialog="lesson-advanced-dialog" aria-haspopup="dialog" aria-controls="lesson-advanced-dialog">写作方式与材料取用…</button></div>
-      <label for="course-requirements">备注 <span class="helper">只对这一份讲义有效</span></label><textarea id="course-requirements" maxlength="2000" rows="2" placeholder="例如：多给一个反例"></textarea>
-      <label for="course-knowledge">新增知识点 <span class="helper">每行一个，保存时加入知识点库</span></label><textarea id="course-knowledge" rows="2" placeholder="位移与路程&#10;速度与速率"></textarea>
-      <datalist id="course-stages"><option value="小学"><option value="初中"><option value="高中"><option value="大学"><option value="职业教育"><option value="其他 / 培训"></datalist>
-      <div class="course-fields">
-       <div><label for="course-chapter">章节</label><input id="course-chapter" maxlength="100" placeholder="自动填写"></div>
-       <div><label for="course-task-title">备课名称</label><input id="course-task-title" maxlength="120" placeholder="自动填写"></div>
-       <div><label for="course-task-level">任务层次</label><input id="course-task-level" maxlength="40" placeholder="例如：巩固练习"></div>
+     <div class="form-col compose-side">
+     <section class="compose-card" aria-label="对象与目标">
+      <div id="course-audience-field" class="compose-field"><div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#users"></use></svg></span><div><h3><label for="course-audience">讲给谁</label></h3><p>全班一份，或为某位学生单独写</p></div></div><select id="course-audience"></select></div>
+      <div class="compose-field"><div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#target"></use></svg></span><div><h3><label for="course-goal">本次目标</label></h3><p>随勾选自动填写，可以改成自己的话</p></div></div>
+       <div class="goal-box"><textarea id="course-goal" maxlength="400" rows="2" data-autogrow placeholder="勾选知识点后自动填好，也可以自己写"></textarea><span class="goal-count" data-count-for="course-goal" aria-hidden="true"></span></div></div>
+     </section>
+     <section class="compose-card" aria-label="怎么讲">
+      <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sliders-horizontal"></use></svg></span><div><h3>怎么讲</h3><p>篇幅按时长和详略自动安排，不改也可以</p></div></div>
+      <div class="setting-tiles">
+       <button type="button" class="setting-tile" data-setting-dialog="lesson-teaching-dialog" aria-haspopup="dialog" aria-controls="lesson-teaching-dialog"><span class="setting-tile-text"><strong>时长、课型和例题</strong><span data-teaching-summary></span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-right"></use></svg></button>
+       <button type="button" class="setting-tile" data-setting-dialog="lesson-advanced-dialog" aria-haspopup="dialog" aria-controls="lesson-advanced-dialog"><span class="setting-tile-text"><strong>写作方式与资料</strong><span>先做课堂设计 · 推荐的资料取用</span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-right"></use></svg></button>
       </div>
-      <label for="course-lesson-plan">教案 / 备课正文</label><textarea id="course-lesson-plan" maxlength="20000" rows="6" placeholder="可从自己的教案复制粘贴"></textarea>
+     </section>
+     <details class="compose-card lesson-more" id="course-more"><summary><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg></span><span class="lesson-more-title"><strong>更多设置</strong><span class="helper">备注、新增知识点、名称和教案，都可以不填</span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
+      <div class="lesson-more-body">
+       <div class="compose-pair">
+        <div><label for="course-requirements">备注 <span class="helper">只对这一份讲义有效</span></label><textarea id="course-requirements" maxlength="2000" rows="2" data-autogrow placeholder="例如：多给一个反例"></textarea></div>
+        <div><label for="course-knowledge">新增知识点 <span class="helper">每行一个</span></label><textarea id="course-knowledge" rows="2" data-autogrow placeholder="位移与路程&#10;速度与速率"></textarea></div>
+       </div>
+       <datalist id="course-stages"><option value="小学"><option value="初中"><option value="高中"><option value="大学"><option value="职业教育"><option value="其他 / 培训"></datalist>
+       <div class="course-fields">
+        <div><label for="course-chapter">章节</label><input id="course-chapter" maxlength="100" placeholder="自动填写"></div>
+        <div><label for="course-task-title">备课名称</label><input id="course-task-title" maxlength="120" placeholder="自动填写"></div>
+        <div><label for="course-task-level">任务层次</label><input id="course-task-level" maxlength="40" placeholder="例如：巩固练习"></div>
+       </div>
+       <label for="course-lesson-plan">教案 / 备课正文</label><textarea id="course-lesson-plan" maxlength="20000" rows="4" data-autogrow placeholder="可从自己的教案复制粘贴"></textarea>
+      </div>
      </details>
      </div>
-     <div class="form-foot"><p class="helper" id="course-generate-note" role="status" aria-live="polite"></p><button id="lesson-batch" class="text-button" type="button" aria-haspopup="dialog" aria-controls="batch-dialog">为班内学生逐个生成…</button><button id="save-course-task" class="secondary" type="submit">只保存备课</button><button id="use-course-task" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>生成讲义</button></div>
+     <div class="form-foot compose-foot"><p class="helper" id="course-generate-note" role="status" aria-live="polite"></p><button id="lesson-batch" class="text-button" type="button" aria-haspopup="dialog" aria-controls="batch-dialog">为班内学生逐个生成…</button><button id="save-course-task" class="secondary" type="submit">只保存备课</button><button id="use-course-task" type="button" class="primary"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>生成讲义</button></div>
     </form>
     <p id="course-manager-status" class="helper" role="status" aria-live="polite"></p>
    </section>
@@ -174,12 +189,13 @@
     </section>
    <section id="quality-panel" class="panel" hidden>
     <div class="section-heading"><h2>讲义检查</h2></div>
-    <h3>发现的问题</h3><div id="quality-warnings"></div>
-    <h3>请看一眼</h3><div id="teacher-checks"></div>
+    <p class="helper quality-intro">程序按规则查了一遍结构、题目和引用。下面是它觉得值得你看一下的地方，不一定都是错，判断以你为准。</p>
+    <h3>值得看一下</h3><div id="quality-warnings"></div>
     <details id="old-issues" class="trace-section" hidden><summary id="old-issues-title">此前记录的问题</summary><div id="lecture-issues"></div></details>
-    <details id="quality-details" class="trace-section"><summary>展开其余检查结果</summary>
+    <details id="quality-details" class="trace-section"><summary>查看全部检查</summary>
      <p id="quality-summary" class="current-summary"></p><p class="helper">检查规则：<span id="quality-version"></span></p>
-     <h3>其余程序检查</h3><div id="automatic-checks"></div>
+     <h3>没发现问题的检查</h3><div id="automatic-checks"></div>
+     <h3>需要你判断的几项</h3><div id="teacher-checks"></div>
      <details class="trace-section"><summary>逐处引用与对应材料</summary><div id="citation-checks"></div></details>
      <p class="helper">自动检查不能证明数学正确性。</p>
     </details>
@@ -242,23 +258,35 @@
   <div class="page-head"><div class="page-head-text"><h2>出一套练习</h2><p>按备课和学生水平出题。生成后可逐题修改、换题，再下载学生版或教师版。</p></div><ol class="mini-steps" data-flow="quiz" aria-label="步骤"><li>选备课</li><li>定对象和题量</li><li>核对后下载</li></ol><a href="#records/quizzes" class="secondary">出题记录</a></div>
   <div id="quiz-need" class="need-card" role="status" hidden></div>
   <div class="quiz-layout">
-   <section class="panel quiz-settings"><form id="quiz-form">
+   <section class="panel quiz-settings"><form id="quiz-form" class="compose">
      <div class="form-col">
-     <div class="label-row"><label for="quiz-topic">备课</label><button id="quiz-refresh-catalog" type="button" class="text-button">刷新列表</button></div><select id="quiz-topic" required disabled></select>
-     <div id="quiz-lecture-link" class="quiz-lecture-link" hidden><div><strong id="quiz-lecture-label"></strong><p id="quiz-lecture-hint" class="helper">题目依据该讲义版本及其生成时的材料与画像快照出题，与课堂讲法保持一致；选择通用水平时不发送个体诊断。</p></div><button id="quiz-lecture-clear" type="button" class="secondary">取消关联</button></div>
-     <p id="quiz-goal" class="helper"></p>
-     <label for="quiz-student">参考对象 <span>选填 · 全班或学生</span></label><select id="quiz-student"><option value="">通用学生水平</option></select>
-     <label for="quiz-level">学生水平</label><select id="quiz-level"><option value="profile">按所选画像（班级或学生）</option><option value="foundation">基础待巩固</option><option value="standard" selected>常规水平</option><option value="advanced">学有余力</option></select>
-     <p id="quiz-profile-note" class="helper">学生水平决定题目情境和解析方式，题目难度可另行选择。</p>
+     <section class="compose-card" aria-label="出题依据">
+      <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#file-text"></use></svg></span><div><h3><label for="quiz-topic">按哪节课出题</label></h3><p>题目紧扣这节课的目标和讲义</p></div><button id="quiz-refresh-catalog" type="button" class="chip-button">刷新</button></div>
+      <select id="quiz-topic" required disabled></select>
+      <div id="quiz-lecture-link" class="quiz-lecture-link" hidden><div><strong id="quiz-lecture-label"></strong><p id="quiz-lecture-hint" class="helper">题目依据该讲义版本及其生成时的材料与画像快照出题，与课堂讲法保持一致；选择通用水平时不发送个体诊断。</p></div><button id="quiz-lecture-clear" type="button" class="secondary">取消关联</button></div>
+      <p id="quiz-goal" class="quiz-goal"></p>
+     </section>
+     <section class="compose-card" aria-label="面向谁">
+      <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#users"></use></svg></span><div><h3><label for="quiz-student">给谁做</label></h3><p>选填 · 全班或某位学生</p></div></div>
+      <select id="quiz-student"><option value="">通用学生水平</option></select>
+      <label for="quiz-level" class="compose-label">学生水平</label><select id="quiz-level" data-segmented><option value="profile" data-short="按画像">按所选画像（班级或学生）</option><option value="foundation" data-short="基础">基础待巩固</option><option value="standard" selected data-short="常规">常规水平</option><option value="advanced" data-short="学有余力">学有余力</option></select>
+      <p id="quiz-profile-note" class="helper">学生水平决定题目情境和解析方式，题目难度可另行选择。</p>
+     </section>
      </div>
      <div class="form-col">
-     <div class="quiz-form-pair"><div><label for="quiz-count">题目数量</label><input id="quiz-count" type="number" min="1" max="30" step="1" value="10" required></div><div><label for="quiz-difficulty">题目难度</label><select id="quiz-difficulty"><option value="basic">基础难度</option><option value="medium" selected>中等难度</option><option value="advanced">拔高难度</option><option value="mixed">混合 · 基础 / 中等 / 拔高</option></select></div></div>
-     <p id="quiz-allocation" class="helper"></p><div id="quiz-objective-plan" class="quiz-objective-plan" hidden></div>
-     <fieldset><legend>题型 <span>至少选择一种</span></legend><div class="quiz-checks"><label><input type="checkbox" name="quiz-type" value="single_choice" checked>单项选择</label><label><input type="checkbox" name="quiz-type" value="fill_blank">填空</label><label><input type="checkbox" name="quiz-type" value="short_answer" checked>简答</label><label><input type="checkbox" name="quiz-type" value="calculation">计算</label><label><input type="checkbox" name="quiz-type" value="application">综合应用</label></div></fieldset>
-     <details class="quiz-focus"><summary>考查知识点 <span class="helper">默认覆盖本备课全部知识点</span></summary><div id="quiz-knowledge" class="quiz-checks"></div></details>
-     <label for="quiz-requirements">出题要求 <span>选填</span></label><textarea id="quiz-requirements" maxlength="2000" rows="3" placeholder="例如：重点考查单位换算，增加错例辨析；不出超纲题。"></textarea>
+     <section class="compose-card" aria-label="题量与难度">
+      <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#gauge"></use></svg></span><div><h3>题量与难度</h3><p id="quiz-allocation" class="quiz-allocation"></p></div></div>
+      <div class="quiz-form-pair"><div><label for="quiz-count" class="compose-label">题目数量</label><div class="stepper"><button type="button" class="stepper-button" data-step="-1" aria-label="少一题"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#minus"></use></svg></button><input id="quiz-count" type="number" min="1" max="30" step="1" value="10" required><span class="stepper-unit">题</span><button type="button" class="stepper-button" data-step="1" aria-label="多一题"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg></button></div></div>
+      <div><label for="quiz-difficulty" class="compose-label">题目难度</label><select id="quiz-difficulty" data-segmented><option value="basic" data-short="基础">基础难度</option><option value="medium" selected data-short="中等">中等难度</option><option value="advanced" data-short="拔高">拔高难度</option><option value="mixed" data-short="混合">混合 · 基础 / 中等 / 拔高</option></select></div></div>
+      <div id="quiz-objective-plan" class="quiz-objective-plan" hidden></div>
+     </section>
+     <section class="compose-card" aria-label="题型和要求">
+      <fieldset class="quiz-types"><legend class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#list-checks"></use></svg></span><span><span class="compose-title">题型</span><span class="compose-sub">至少选一种</span></span></legend><div class="quiz-checks"><label><input type="checkbox" name="quiz-type" value="single_choice" checked>单项选择</label><label><input type="checkbox" name="quiz-type" value="fill_blank">填空</label><label><input type="checkbox" name="quiz-type" value="short_answer" checked>简答</label><label><input type="checkbox" name="quiz-type" value="calculation">计算</label><label><input type="checkbox" name="quiz-type" value="application">综合应用</label></div></fieldset>
+      <details class="quiz-focus"><summary>考查知识点 <span class="helper">默认覆盖本备课全部知识点</span></summary><div id="quiz-knowledge" class="quiz-checks"></div></details>
+      <label for="quiz-requirements" class="compose-label">出题要求 <span class="helper">选填</span></label><textarea id="quiz-requirements" maxlength="2000" rows="2" data-autogrow placeholder="例如：重点考查单位换算，增加错例辨析；不出超纲题。"></textarea>
+     </section>
      </div>
-     <div class="form-foot"><p class="helper">每题附参考答案、解析和易错点。</p><button id="quiz-generate" class="primary" type="submit" disabled><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>生成练习题</button></div>
+     <div class="form-foot compose-foot"><p class="helper">每题附参考答案、解析和易错点。</p><button id="quiz-generate" class="primary" type="submit" disabled><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>生成练习题</button></div>
     </form><p id="quiz-status" class="helper" role="status" aria-live="polite"></p><div id="quiz-error" class="error" role="alert" hidden></div>
    </section>
    <div class="quiz-main"><section class="panel"><div class="section-heading"><h2 id="quiz-preview-title">题组预览</h2><div class="quiz-actions"><button id="quiz-student-view" class="secondary" type="button" aria-pressed="true">学生版</button><button id="quiz-teacher-view" class="secondary" type="button" aria-pressed="false">教师版 · 含解析</button></div></div>
@@ -751,13 +779,12 @@
 <dialog id="lesson-teaching-dialog" class="lesson-settings-dialog" aria-labelledby="lesson-teaching-title">
  <div class="lesson-dialog-header"><h2 id="lesson-teaching-title">本次怎么讲</h2><button type="button" class="lesson-dialog-close" data-close-setting aria-label="关闭本次怎么讲"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
  <div class="dialog-body"><fieldset class="teaching-controls"><legend>本次怎么讲</legend><div class="teaching-grid">
-      <div><label for="lesson-duration">授课时长（分钟）</label><input form="generate-form" id="lesson-duration" type="number" min="5" max="180" step="1" value="45" required></div>
-      <div><label for="lesson-type">授课类型</label><select form="generate-form" id="lesson-type"><option value="new">新授</option><option value="practice">巩固</option><option value="correction">纠错</option><option value="review">复习</option></select></div>
-      <div class="teaching-wide"><label for="lesson-detail">讲解详略</label><select form="generate-form" id="lesson-detail"><option value="brief">简明提纲</option><option value="standard" selected>常规讲解</option><option value="detailed">详细讲解</option></select><p id="lesson-length-note" class="helper" role="status"></p></div>
-      <div class="teaching-wide"><label for="lesson-target">自定目标汉字数（选填）</label><input form="generate-form" id="lesson-target" type="number" min="400" max="6600" step="100" placeholder="留空按时长与详略建议"><p class="helper">400—6600汉字，允许约20%浮动；课堂必讲与补充阅读分开。目标与题量冲突时说明取舍。</p></div>
-      <div><label for="lesson-examples">完整例题数</label><input form="generate-form" id="lesson-examples" type="number" min="0" max="6" step="1" value="2" required></div>
-      <div><label for="lesson-exercises">课堂练习数</label><input form="generate-form" id="lesson-exercises" type="number" min="0" max="10" step="1" value="3" required></div>
-     </div><p class="helper">供教师授课使用，包含讲解步骤、课堂提问、错误引导与参考答案。时间分配为建议。</p></fieldset></div>
+      <div class="teaching-wide"><label for="lesson-duration">一节课多长</label><div class="duration-row"><div class="stepper"><button type="button" class="stepper-button" data-step="-5" aria-label="减 5 分钟"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#minus"></use></svg></button><input form="generate-form" id="lesson-duration" type="number" min="5" max="180" step="1" value="45" required><span class="stepper-unit">分钟</span><button type="button" class="stepper-button" data-step="5" aria-label="加 5 分钟"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg></button></div><div class="duration-presets" role="group" aria-label="常用时长"><button type="button" class="chip-button" data-duration="40">40</button><button type="button" class="chip-button" data-duration="45">45</button><button type="button" class="chip-button" data-duration="90">90</button></div></div></div>
+      <div class="teaching-wide"><label for="lesson-type">这节课是</label><select form="generate-form" id="lesson-type" data-segmented><option value="new">新授</option><option value="practice">巩固</option><option value="correction">纠错</option><option value="review">复习</option></select></div>
+      <div class="teaching-wide"><label for="lesson-detail">讲得多细</label><select form="generate-form" id="lesson-detail" data-segmented="cards"><option value="brief" data-note="只列要点和关键步骤">简明提纲</option><option value="standard" selected data-note="每一步讲清楚，适合多数课">常规讲解</option><option value="detailed" data-note="多给提示、追问和易错点">详细讲解</option></select><p id="lesson-length-note" class="helper" role="status"></p></div>
+      <div><label for="lesson-examples">完整例题</label><div class="stepper"><button type="button" class="stepper-button" data-step="-1" aria-label="少一道例题"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#minus"></use></svg></button><input form="generate-form" id="lesson-examples" type="number" min="0" max="6" step="1" value="2" required><span class="stepper-unit">道</span><button type="button" class="stepper-button" data-step="1" aria-label="多一道例题"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg></button></div></div>
+      <div><label for="lesson-exercises">课堂练习</label><div class="stepper"><button type="button" class="stepper-button" data-step="-1" aria-label="少一道练习"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#minus"></use></svg></button><input form="generate-form" id="lesson-exercises" type="number" min="0" max="10" step="1" value="3" required><span class="stepper-unit">道</span><button type="button" class="stepper-button" data-step="1" aria-label="多一道练习"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg></button></div></div>
+     </div><p class="helper teaching-foot">讲义写给老师自己用：含讲解步骤、课堂提问、错误引导和参考答案，时间分配是建议。</p></fieldset></div>
  <div class="lesson-dialog-footer"><span>设置会保留到本次生成</span><button type="button" class="primary" data-close-setting>完成</button></div>
 </dialog>
 <dialog id="lesson-advanced-dialog" class="lesson-settings-dialog" aria-labelledby="lesson-advanced-title">
@@ -849,7 +876,7 @@
 <script defer src="/static/topic-nav.js"></script>
 <link rel="stylesheet" href="/static/tour.css"><script defer src="/static/tour.js"></script>
 <script defer src="/static/live.js"></script><script defer src="/static/batch.js"></script><script defer src="/static/pwa.js"></script>
-<link rel="stylesheet" href="/static/shell.css"><link rel="stylesheet" href="/static/workbench.css"><link rel="stylesheet" href="/static/pages.css"><link rel="stylesheet" href="/static/home.css"><script defer src="/static/shell.js"></script><script defer src="/static/settings-nav.js"></script><script defer src="/static/guide.js"></script><script defer src="/static/workbench.js"></script><script defer src="/static/handoff.js"></script><script defer src="/static/lecture-list.js"></script>
+<link rel="stylesheet" href="/static/shell.css"><link rel="stylesheet" href="/static/workbench.css"><link rel="stylesheet" href="/static/pages.css"><link rel="stylesheet" href="/static/compose.css"><link rel="stylesheet" href="/static/home.css"><script defer src="/static/shell.js"></script><script defer src="/static/settings-nav.js"></script><script defer src="/static/guide.js"></script><script defer src="/static/workbench.js"></script><script defer src="/static/handoff.js"></script><script defer src="/static/lecture-list.js"></script>
 
 <dialog id="delete-dialog" class="lesson-settings-dialog delete-dialog" aria-labelledby="delete-dialog-title">
  <div class="lesson-dialog-header"><h2 id="delete-dialog-title">删除</h2><button type="button" class="lesson-dialog-close" id="delete-dialog-close" aria-label="关闭删除确认"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>

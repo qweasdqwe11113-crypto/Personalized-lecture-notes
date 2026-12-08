@@ -1172,11 +1172,12 @@ def report(design, context):
         ('design_items', '例题与练习数量', all(counts[role] == number for role, number in wanted),
          f'例题 {counts["example"]} 道、当堂练习 {counts["practice"]} 道、课后作业 {counts["homework"]} 道'
          + ('；授课设置为' + '、'.join(f'{ROLE_NAMES[role]} {number} 道' for role, number in wanted) if wanted else '') + '。'),
-        ('design_objectives', '目标与检验题对应', not unchecked and not loose,
+        ('design_objectives', '目标的检验题', not unchecked and not loose,
          '；'.join(filter(None, [
-             '以下目标没有对应的练习或作业：' + '；'.join(unchecked) if unchecked else '',
-             '以下检验题里看不到对应目标的内容，请核对：' + '、'.join(loose) if loose else '']))
-         or f'{len(design["objectives"])} 条目标都指定了检验它的题目，题目里也有目标的关键词；题目是否真能检验目标需教师判断。'),
+             '这些目标在讲义里没有配练习或作业：' + '；'.join(unchecked) + '。可以在「编辑正文」里补一道题，或重新生成' if unchecked else '',
+             '这些题里看不到它要检验的目标的内容：' + '、'.join(loose) + '。看一下题目是否真考到了目标' if loose else ''])) + '。'
+         if unchecked or loose
+         else f'{len(design["objectives"])} 条目标都配了检验它的题目，题目里也有目标的关键词；题目是否真能检验目标需教师判断。'),
         ('design_variety', '练习与例题不重复', not repeated,
          '；'.join(repeated) + '。换数据、换情境或换问法。' if repeated
          else '没有练习或作业沿用前面题目的数据并重算已有的结果；按数字比对，换了说法的重复需教师判断。'),
@@ -1191,7 +1192,9 @@ def report(design, context):
          f'本课不展开 {len(design["focus"]["not_today"])} 条；取舍是否合适需教师判断。'),
     ]
     if plan:
-        result.append(('design_plan', '讲解安排落实位置', not unlinked,
-                       '以下讲解安排没有落到环节：' + '、'.join(unlinked) if unlinked
-                       else '每条讲解安排都指明了落实的环节；是否真正落实、是否适合学生需教师判断。'))
+        shown = '、'.join(unlinked[:6]) + (f' 等 {len(unlinked)} 个' if len(unlinked) > 6 else '')
+        result.append(('design_plan', '知识点的讲解环节', not unlinked,
+                       f'课堂设计没有写明这些知识点在哪个环节讲：{shown}。正文里可能讲到了，请翻一下；'
+                       '一节课知识点很多时常见，可以减少这节课的知识点，或把课型改成复习。' if unlinked
+                       else '每个知识点都写明了在哪个环节讲；讲得是否到位、是否适合学生需教师判断。'))
     return result

@@ -8,6 +8,8 @@
   // Knowledge picker: ticked point ids, the lesson's own names, and the course library (knowledge.js).
   let picked = [], own = new Map(), shelf = [], shelfVersion = 0, pickerInputs = [], chapterBoxes = [];
   let auto = {}, dirty = false, pendingUpload = null;
+  // 预计用时 (see askPacing): the last answer's note, and whether the teacher has ticked or unticked anything.
+  let pacingTimer = 0, pacingVersion = 0, recommendedNote = '', teacherChose = false;
   const option = (value, label) => {const n = el('option', label); n.value = value; return n;};
   function status(id, message, failed = false) {$(id).textContent = message; $(id).dataset.error = String(failed);}
   const scope = window.workspaceScope;
@@ -60,7 +62,8 @@
   }
   function route() {
     const key = wantedKey();
-    if (key === null || (key && !catalogLoaded) || key === shown) return;
+    // A new lesson waits for the list too: by then the current course is known and its library can load.
+    if (key === null || !catalogLoaded || key === shown) return;
     shown = key; modeChosen = false;
     $('course-reference-panel').hidden=true;referenceVersion++;
     status('course-manager-status','');status('course-material-status','');
@@ -114,7 +117,7 @@
     $('save-course-task').textContent = editing ? '只保存修改' : '只保存备课';
     $('duplicate-course-task').disabled = !editing || saving;
     if(isSample())status('course-manager-status','这是预设示例。点击「复制为新备课」后可独立编辑，用于本课程的班级和学生。');
-    dirty = false; auto = suggestions();
+    dirty = false; auto = suggestions(); teacherChose = false; recommendedNote = '';
     drawAudience(); drawPicker(); loadShelf();
   }
   // 讲给谁: each class of the lesson's course as a whole, then its students. It shows the lecture's
@@ -138,7 +141,7 @@
     if(course==null||!window.courseKnowledge){shelf=[];drawPicker();return;}
     try{
       const d=await window.courseKnowledge.load(course);if(token!==shelfVersion)return;
-      shelf=d.points.filter(p=>!p.archived);if(!dirty)auto=suggestions();drawPicker();
+      shelf=d.points.filter(p=>!p.archived);if(!dirty)auto=suggestions();drawPicker();schedulePacing(true);
       if(pendingUpload&&location.hash==='#lesson/new'){
         if(!bringIn(pendingUpload))status('course-manager-status','这份资料的知识点不在当前课程的知识点库中。',true);
         pendingUpload=null;
@@ -198,7 +201,34 @@
   // An unsaved change: generating saves first, and only a saved lesson is offered for copying.
   function markDirty() { dirty = true; $('duplicate-course-task').disabled = true; }
   // The note under the buttons spoke about the earlier choice of points.
-  function chooseAgain() { markDirty(); status('course-manager-status', ''); autofill(); syncPicker(); }
+  function chooseAgain() { markDirty(); status('course-manager-status', ''); autofill(); syncPicker(); recommendedNote = ''; teacherChose = true; schedulePacing(); }
+  // 预计用时: how long the ticked points take this class, asked of the server a moment after each change.
+  // An empty new lesson starts with the points the server recommends, and they follow the lesson's length
+  // until the teacher changes the ticks; the teacher's own ticks are never replaced.
+  const untouched = () => !editing && !teacherChose && !newNames().length;
+  function schedulePacing(recommend = false) { clearTimeout(pacingTimer); pacingTimer = setTimeout(() => askPacing(recommend), recommend ? 0 : 250); }
+  async function askPacing(recommend) {
+    const course = editing?.course_id ?? scope?.courseId(), token = ++pacingVersion, box = $('course-pacing');
+    const options = typeof readTeachingOptions === 'function' ? readTeachingOptions() : undefined;
+    if (course == null || isSample() || (!shelf.length && !picked.length)) { box.hidden = true; return; }
+    const offer = recommend && untouched();
+    try {
+      const d = await api(`/api/courses/${course}/lesson-pacing`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({audience: $('course-audience').value, knowledge_ids: offer ? [] : picked, teaching_options: options, recommend: offer})});
+      if (token !== pacingVersion) return;
+      if (offer && d.recommend_note) recommendedNote = d.recommend_note;
+      if (offer && untouched()) { picked = [...d.recommended]; autofill(); drawPicker(); }
+      drawPacing(d);
+    } catch { if (token === pacingVersion) box.hidden = true; }
+  }
+  function drawPacing(d) {
+    const box = $('course-pacing'), reasons = d.points.filter(p => p.why.length).slice(0, 3).map(p => `${p.name.split(/[：:]/)[0]}：${p.why.join('，')}`);
+    box.hidden = d.verdict === 'empty' && !recommendedNote;
+    box.dataset.verdict = d.verdict;
+    $('course-pacing-note').textContent = d.note || '';
+    $('course-pacing-detail').textContent = recommendedNote || reasons.join('；');
+  }
+  for (const id of ['lesson-duration', 'lesson-type', 'lesson-detail', 'lesson-examples', 'lesson-exercises']) $(id).addEventListener('change', () => schedulePacing(true));
   function tick(ids, on) {
     picked = on ? [...picked, ...ids.filter(id => !picked.includes(id))] : picked.filter(id => !ids.includes(id));
     chooseAgain();
@@ -267,6 +297,7 @@
     // 讲给谁 and 备注 belong to this one lecture, not to the saved lesson.
     if(id!=='course-audience'&&id!=='course-requirements')markDirty();
     if(id==='course-knowledge')autofill();
+    if(id==='course-audience')schedulePacing(true);
     syncPicker();
   });
   $('course-knowledge-all').onclick=()=>tick(chapterBoxes.flatMap(group=>group.shown),true);

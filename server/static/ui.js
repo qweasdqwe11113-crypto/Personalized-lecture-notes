@@ -188,8 +188,91 @@ document.addEventListener('click', event => {
   if (item) item.closest('[popover]')?.hidePopover();
 });
 
-window.ui = {icon, toast, done, skeleton, tabIndicator, morph, celebrate};
+// Watch a form control's value, also when a script sets .value directly (which fires no event).
+function watchValue(control, onChange) {
+  const proto = Object.getPrototypeOf(control), desc = Object.getOwnPropertyDescriptor(proto, 'value');
+  if (!desc?.set) return;
+  Object.defineProperty(control, 'value', {configurable: true, get() { return desc.get.call(this); },
+    set(v) { desc.set.call(this, v); onChange(); }});
+  control.addEventListener('input', onChange);
+  control.addEventListener('change', onChange);
+}
+
+// A select with a few choices shown as buttons side by side (data-segmented), or as small cards with
+// the option's data-note under its name (data-segmented="cards"). The select stays the source of the
+// value, so every script that reads or sets it keeps working; it is only hidden from view.
+function segmented(select) {
+  const group = document.createElement('div');
+  group.className = 'segmented' + (select.dataset.segmented === 'cards' ? ' segmented-cards' : '');
+  group.setAttribute('role', 'radiogroup');
+  const label = select.id && document.querySelector(`label[for="${select.id}"]`);
+  if (label) { label.id ||= select.id + '-label'; group.setAttribute('aria-labelledby', label.id); }
+  const buttons = [...select.options].map(option => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'radio');
+    button.dataset.value = option.value;
+    const name = document.createElement('strong');
+    name.textContent = option.dataset.short || option.textContent;
+    button.append(name);
+    if (option.dataset.note && select.dataset.segmented === 'cards') {
+      const note = document.createElement('span');
+      note.textContent = option.dataset.note;
+      button.append(note);
+    }
+    button.addEventListener('click', () => {
+      if (select.disabled || select.value === option.value) return;
+      select.value = option.value;
+      select.dispatchEvent(new Event('input', {bubbles: true}));
+      select.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    button.addEventListener('keydown', event => {
+      const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = buttons[(buttons.indexOf(button) + step + buttons.length) % buttons.length];
+      next.click(); next.focus();
+    });
+    return button;
+  });
+  group.append(...buttons);
+  const sync = () => {
+    for (const b of buttons) {
+      const on = b.dataset.value === select.value;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+      const option = [...select.options].find(o => o.value === b.dataset.value);
+      b.disabled = select.disabled || Boolean(option?.disabled);
+      b.hidden = Boolean(option?.hidden);
+    }
+  };
+  select.classList.add('segmented-source');
+  select.setAttribute('tabindex', '-1');
+  select.setAttribute('aria-hidden', 'true');
+  select.after(group);
+  watchValue(select, sync);
+  new MutationObserver(sync).observe(select, {attributes: true, subtree: true, attributeFilter: ['disabled', 'hidden']});
+  sync();
+}
+
+// A text box that grows with what is written in it instead of scrolling inside a few lines.
+function autogrow(box) {
+  const fit = () => {
+    if (!box.isConnected || !box.offsetParent) return;
+    box.style.blockSize = 'auto';
+    box.style.blockSize = box.scrollHeight + (box.offsetHeight - box.clientHeight) + 'px';
+  };
+  const counter = box.id && document.querySelector(`[data-count-for="${box.id}"]`);
+  const count = () => { if (counter) counter.textContent = box.maxLength > 0 ? `${box.value.length} / ${box.maxLength}` : ''; };
+  watchValue(box, () => { count(); requestAnimationFrame(fit); });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fit()).observe(box.parentElement || box);
+  count(); fit();
+}
+
+window.ui = {icon, toast, done, skeleton, tabIndicator, morph, celebrate, segmented, autogrow};
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('select[data-segmented]').forEach(segmented);
+  document.querySelectorAll('textarea[data-autogrow]').forEach(autogrow);
   // The entry sequence (motion.css) plays once; after it, pages that appear later come in plainly.
   setTimeout(() => document.documentElement.classList.add('entered'), 900);
   document.querySelectorAll('.record-tabs, .upload-tabs, .doc-tabs, .settings-nav').forEach(list => tabIndicator(list));
