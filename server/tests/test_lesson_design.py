@@ -1094,7 +1094,7 @@ class DesignedPipeline(base.CourseJobTests):
                                                    '生成记录与核对.docx', '附件/授课包清单.json'})
         manifest = json.loads(archive.read('附件/授课包清单.json'))
         self.assertEqual(manifest['package_version'], 'lesson-package-v2.1')
-        self.assertIn('不要发给学生', manifest['note'])
+        self.assertIn('请勿发给学生', manifest['note'])
         sheet = archive.read('附件/学生学案.md').decode()
         for hidden in ('小许', '[M', '7/15', '预期回答', '诊断'):
             self.assertNotIn(hidden, sheet)

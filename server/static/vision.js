@@ -13,7 +13,7 @@ async function refreshVisualEvidence() {
   try {
     const data = await api('/api/vision/analyses');
     if(version!==visualListVersion)return;
-    if(!Array.isArray(data.analyses))throw new Error('图片解析列表格式无效。');
+    if(!Array.isArray(data.analyses))throw new Error('图片解析列表读取失败。');
     const selected = new Set(selectedVisualAnalyses());
     for(const v of visualSnapshot)if(!data.analyses.some(a=>a.id===v.id))data.analyses.push(v);
     container.replaceChildren();

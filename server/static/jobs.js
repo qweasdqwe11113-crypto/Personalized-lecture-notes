@@ -49,7 +49,7 @@ async function checkHealth(){
  try{
   const h=await api('/api/health');
   // A short checklist a teacher can read: what is set up on this computer. No model is called.
-  $('health-summary').textContent=[[h.database_ok,'课程和讲义数据','正常','打不开'],[h.endpoint_format_ok,'模型服务地址','已填写','还没填好'],[h.model_present,'语言模型名称','已填写','还没填'],[h.key_present,'访问密钥','已填写','未填写（本机模型可以不填）']]
+  $('health-summary').textContent=[[h.database_ok,'课程和讲义数据','正常','无法读取'],[h.endpoint_format_ok,'模型服务地址','已填写','未填写'],[h.model_present,'语言模型名称','已填写','未填写'],[h.key_present,'访问密钥','已填写','未填写（本机模型可以不填）']]
     .map(([ok,name,yes,no])=>`${ok?'✓':'○'}  ${name}：${ok?yes:no}`).join('\n')+'\n\n这里检查设置是否齐全。要验证连接，请到「设置 → 语言模型」点「测试文本生成」。';
   modelConfigured=h.database_ok&&h.endpoint_format_ok&&h.model_present;
   if(!busy)$('generate').disabled=!modelConfigured||!hasGenerationBasis(current);
@@ -69,9 +69,9 @@ async function watchJob(id){
    if(job.section_rewrite){$('loading').hidden=true;setBusy(false);await window.watchSectionJob(id);break;}
    const wait=Math.max(0,Math.floor((Date.now()-new Date(job.created_at).getTime())/1000));
    $('progress').textContent=`${labels[job.status]} · 已等待 ${wait} 秒`+(job.status==='queued'?` · 等待位置 ${job.queue_position}`:'');
-   if(job.status==='running')$('progress').textContent+=window.liveLecture?.active()?' · 下面是实时预览，保存前还要通过程序检查':' · 正在等待模型响应';
+   if(job.status==='running')$('progress').textContent+=window.liveLecture?.active()?' · 以下为实时预览，保存前会自动检查':' · 正在等待模型响应';
    if(jobNotes[id]&&['queued','running'].includes(job.status))$('progress').textContent+=jobNotes[id];
-   if(job.confirmation_pending)throw new Error('任务结束状态未能确认，请到「记录 → 讲义记录 → 生成历史」核查并重启本地服务。');
+   if(job.confirmation_pending)throw new Error('任务结束状态未能确认，请到「记录 → 讲义记录 → 生成历史」查看，必要时重启知页。');
    if(job.status==='succeeded'&&job.design_review){
      // A design is not a lecture yet: the teacher confirms or edits it, and that starts the writing job.
      window.liveLecture?.stop();$('loading').hidden=true;$('empty').hidden=false;
@@ -99,8 +99,8 @@ async function watchJob(id){
 }
 $('generate-form').onsubmit=async e=>{
  e.preventDefault();if(busy||!current)return;
- setBusy(true);error('');$('progress').textContent='正在提交并固定输入…';
- const early=typeof learnerAgentRunning==='function'&&await learnerAgentRunning()?' · 学情补充还没找完，本次用当前勾选的片段':'';
+ setBusy(true);error('');$('progress').textContent='正在提交…';
+ const early=typeof learnerAgentRunning==='function'&&await learnerAgentRunning()?' · 学情补充尚未完成，本次使用已勾选的资料':'';
  try{
   const job=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...window.generationPayload(),...(typeof window.lectureTarget==='function'?window.lectureTarget():{student_id:Number($('student').value)}),plan_overrides:typeof readLecturePlan==='function'?readLecturePlan():{}})});
   if(early)jobNotes[job.id]=early;

@@ -58,7 +58,7 @@ def parse_result(content):
             raise ValueError('阅卷题目格式无效。')
         for key in ('number', 'stem', 'student_answer', 'reference_answer', 'feedback'):
             if not isinstance(q.get(key), str) or len(q[key]) > 8000:
-                raise ValueError('阅卷结果字段缺失或过长。')
+                raise ValueError('阅卷结果不完整，请重试。')
         if not q['number'].strip() or q['number'] in seen or not q['stem'].strip():
             raise ValueError('阅卷结果题号重复或题干缺失。')
         seen.add(q['number'])
@@ -266,7 +266,7 @@ def register_grading(app, root, call_model, generation_lock, quiz_reference=None
 
     def recover():
         with closing(connect()) as conn, conn:
-            conn.execute("UPDATE grading_jobs SET status='failed',error='服务重启，阅卷已中断，请重新上传。' WHERE status IN ('reading','grading','checking')")
+            conn.execute("UPDATE grading_jobs SET status='failed',error='知页已重启，阅卷已中断，请重新上传。' WHERE status IN ('reading','grading','checking')")
 
     def update(identity, **values):
         with closing(connect()) as conn, conn:
@@ -286,7 +286,7 @@ def register_grading(app, root, call_model, generation_lock, quiz_reference=None
             ready, reason = hooks.ready()
         except Exception:
             app.logger.exception('Grading agent readiness failed: %s', identity)
-            ready, reason = False, '暂时无法确认阅卷 Agent 能否运行，这次没有用 Agent。'
+            ready, reason = False, '暂时无法确认阅卷 Agent 能否运行，本次未使用 Agent。'
         if not ready:
             return result, agent.not_run(reason), None
         with closing(connect()) as conn:

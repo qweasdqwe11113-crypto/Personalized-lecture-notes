@@ -396,7 +396,7 @@ def generate(call_model, gate, prepared, context, goal, on_attempt, publish=None
         except ModelError as exc:
             failures.append(exc)
         except Exception:
-            failures.append(ModelError('unexpected_error', '环节写作出现异常，未保存为完整讲义，请重试。', 'output'))
+            failures.append(ModelError('unexpected_error', '环节写作出错，讲义未保存，请重试。', 'output'))
         finally:
             gate.release()
 
@@ -423,7 +423,7 @@ def generate(call_model, gate, prepared, context, goal, on_attempt, publish=None
     if failures:
         error = failures[0]
         raise ModelError(error.code, str(error), error.stage, ModelResult(content, dict(usage), metadata(design, reminders, extra)))
-    announce('程序检查')
+    announce('自动检查')
     return ModelResult(content, dict(usage), metadata(design, reminders, {**extra, 'finish_reason': 'stop'}))
 
 
@@ -445,7 +445,7 @@ def register_designs(app, db, queue, model):
         if not run or (run['response_metadata'] or {}).get('operation') != 'lesson_design':
             raise DesignRequestError('课堂设计记录不存在。', 404)
         if run['status'] != 'succeeded' or not run['integrity_valid']:
-            raise DesignRequestError('课堂设计尚未生成成功，或输入校验不一致。', 409)
+            raise DesignRequestError('课堂设计尚未生成成功，或记录已被改动。', 409)
         return run
 
     def follow_up(run):
@@ -497,7 +497,7 @@ def register_designs(app, db, queue, model):
         """Write the lesson from the confirmed design. The model is not asked for a design again."""
         run, data = candidate(run_id), request.get_json(silent=True)
         if not isinstance(data, dict):
-            raise DesignRequestError('请求格式必须是 JSON 对象。')
+            raise DesignRequestError('提交的内容格式有误，请刷新页面后重试。')
         original = run['response_metadata']['design']
         design, hard, _ = D.validate(data.get('design', original), run['context'])
         if design is None or hard:

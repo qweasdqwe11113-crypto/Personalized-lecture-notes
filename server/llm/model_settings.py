@@ -67,7 +67,7 @@ def validate_channel(name, data, old):
     for field in SUFFIXES:
         value = data.get(field, '')
         if not isinstance(value, str) or len(value) > 2048 or any(c in value for c in '\r\n\x00'):
-            raise SettingsError('配置字段格式不正确，请使用单行文本。')
+            raise SettingsError('设置内容格式不正确，请填写单行文本。')
         result[field] = value.strip()
     if data.get('clear_key') is True:
         result['api_key'] = ''
@@ -148,14 +148,14 @@ def probe_tools(channel):
     try:
         result = _post(channel, '/chat/completions', payload, request_timeout())
     except Rejected:
-        return {'supported': False, 'message': '服务不接受工具参数，Agent 会按原流程处理。'}
+        return {'supported': False, 'message': '服务不支持工具调用，将不使用 Agent，按原流程处理。'}
     try:
         calls = result['choices'][0]['message'].get('tool_calls') or []
         named = [call for call in calls if call['function']['name'] == 'report_sum']
     except (KeyError, IndexError, TypeError, AttributeError):
-        raise SettingsError('服务响应不符合预期协议，请确认使用 OpenAI 兼容接口。') from None
+        raise SettingsError('服务返回的格式不符合要求，请确认使用 OpenAI 兼容接口。') from None
     if not named:
-        return {'supported': False, 'message': '模型没有调用工具，Agent 会按原流程处理。'}
+        return {'supported': False, 'message': '模型未调用工具，将不使用 Agent，按原流程处理。'}
     return {'supported': True, 'message': '工具调用可用，可以使用 Agent。'}
 
 
@@ -208,7 +208,7 @@ def probe(name, channel):
     except SettingsError:
         raise
     except (KeyError, IndexError, TypeError, ValueError):
-        raise SettingsError('服务响应不符合预期协议，请确认使用 OpenAI 兼容接口。') from None
+        raise SettingsError('服务返回的格式不符合要求，请确认使用 OpenAI 兼容接口。') from None
 
 
 def register_model_settings(app, env_path, on_tool_probe=None):
@@ -281,7 +281,7 @@ def register_model_settings(app, env_path, on_tool_probe=None):
         config = data['config']
         url, key = config.get('base_url', ''), config.get('api_key', '')
         if not isinstance(url, str) or not isinstance(key, str) or len(url) > 2048 or len(key) > 2048:
-            return jsonify(error='配置字段格式不正确，请使用单行文本。'), 400
+            return jsonify(error='设置内容格式不正确，请填写单行文本。'), 400
         try:
             old = saved()[name]
             # The address may be typed without a scheme; compare what the listing will actually call.
@@ -314,12 +314,12 @@ def register_model_settings(app, env_path, on_tool_probe=None):
                 persist(app.config['MODEL_ENV_FILE'], channels)
                 restart = saved() != read_channels(os.environ)
             return jsonify(channels=public_channels(channels), restart_required=restart,
-                           message='已保存。请重启本地服务后生效；正在运行的任务继续使用原配置。' if restart
+                           message='已保存，重启服务后生效；正在运行的任务仍使用原设置。' if restart
                            else '已保存。')
         except SettingsError as exc:
             return jsonify(error=str(exc)), 400
         except OSError:
-            return jsonify(error='保存失败，请检查本地配置文件是否可写。'), 500
+            return jsonify(error='保存失败，配置文件无法写入。'), 500
 
     @app.post('/api/model-settings/test')
     def test_settings():

@@ -78,9 +78,9 @@ class SelectionTests(unittest.TestCase):
     def test_the_program_picks_unsure_inferred_partial_and_miscalculated_questions(self):
         self.assertEqual(agent.reasons(question(1)), [])
         self.assertEqual(agent.reasons(question(1, score=0)), [])
-        self.assertIn('第一遍没能评分（看不清、对不上或答案冲突）', agent.reasons(question(1, status='needs_review', score=None)))
+        self.assertIn('第一遍未能评分（识读不清、无法对应或答案冲突）', agent.reasons(question(1, status='needs_review', score=None)))
         self.assertIn('没有参考答案，答案由模型推导', agent.reasons(question(1, basis='inferred')))
-        self.assertEqual(agent.reasons(question(1, score=6)), ['拿了部分分'])
+        self.assertEqual(agent.reasons(question(1, score=6)), ['得了部分分'])
         [found] = agent.reasons(question(1, student_answer='12×3=38，所以答案是 38', score=0))
         self.assertTrue(found.startswith('学生作答里的算式对不上'), found)
 
@@ -256,7 +256,7 @@ class GradingAgentTests(Fixture):
         self.assertEqual([r['action'] for r in reviews], ['unfinished'] * 3)
         self.assertEqual([q['score'] for q in row['result']['questions']], [6, 3, 2])
         notes = [e['note'] for e in row['agent']['questions']]
-        self.assertIn('模型没有调用工具', notes[0])
+        self.assertIn('模型未调用工具', notes[0])
         self.assertIn('模型服务超时', notes[1])
         self.assertEqual(notes[2], '模型调用失败，其余题沿用第一遍，请核对。')
         self.assertNotIn('agent', row['agent']['questions'][2])
@@ -275,7 +275,7 @@ class GradingAgentTests(Fixture):
         # Each loop's last step offers only the finishing tools; the refused call earns one more step. The
         # whole-paper read (4 steps and that one) comes out of the same 40.
         self.assertEqual(len(record['triage']['agent']['request_sha256']), 5)
-        self.assertIn('只复查程序挑出的题', record['triage']['note'])
+        self.assertIn('只复查自动检查挑出的题', record['triage']['note'])
         self.assertEqual(used, [7, 7, 7, 7, 7, 0, 0, 0, 0])
         self.assertIn('整份已用满 40 步', record['questions'][-1]['note'])
         self.assertEqual([q['score'] for q in merged['questions']], [5] * 9)
@@ -342,7 +342,7 @@ class GradingAgentTests(Fixture):
         self.model.steps = [[call('submit_grade', {'status': 'graded', 'score': 6, 'cause': '计算错误', 'cause_detail': '第二步算错',
                                                    'feedback': '维持 6 分。'})]]
         row = self.wait(self.submit())
-        self.assertIn('只复查程序挑出的题', row['agent']['triage']['note'])
+        self.assertIn('只复查自动检查挑出的题', row['agent']['triage']['note'])
         self.assertEqual(row['agent']['questions'][0]['action'], 'confirmed')
 
     def test_rereading_crops_the_saved_page_and_deleting_the_record_removes_it(self):

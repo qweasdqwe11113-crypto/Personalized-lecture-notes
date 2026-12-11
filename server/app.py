@@ -363,7 +363,7 @@ def bootstrap():
             l.student_id,l.class_id FROM lectures l LEFT JOIN students s ON s.id=l.student_id
             LEFT JOIN classes c ON c.id=l.class_id ORDER BY l.id DESC LIMIT 8''').fetchall()
     return jsonify(students=students, topics=topic_catalog(), model=MODEL, history=history,
-                   database='PostgreSQL · 已连接', configured=config_flags()['endpoint_format_ok'] and config_flags()['model_present'],
+                   database='已连接', configured=config_flags()['endpoint_format_ok'] and config_flags()['model_present'],
                    embed_model=EMBEDDER.model)
 
 
@@ -446,7 +446,7 @@ def persist_failure(run_id, error, elapsed, check, job_id=None):
 def generate():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify(error='请求格式必须是 JSON 对象。'), 400
+        return jsonify(error='提交的内容格式有误，请刷新页面后重试。'), 400
     sid, topic_key, goal = data.get('student_id'), data.get('topic'), data.get('goal', '')
     if type(sid) is not int or not isinstance(topic_key, str) or topic_key not in topic_catalog():
         return jsonify(error='请选择有效学生和主题。'), 400
@@ -534,10 +534,10 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
         available = {str(m['id']) for m in ctx['materials']}
         invalid = sorted(cited - available)
         check = {'cited_ids': sorted(cited), 'has_citations': bool(cited), 'invalid_ids': invalid,
-                 'note': '仅核对引用编号；内容正确性与引用支持关系仍需人工检查。'}
+                 'note': '仅核对引用编号；内容是否正确、引用能否支持表述，仍需教师检查。'}
         check['quality_report'] = check_output(output.content, ctx, goal)
         if invalid or check['quality_report']['invalid_source_ids']:
-            raise ModelError('invalid_citation', '模型引用了不存在的材料，未保存为完整讲义，请重试。',
+            raise ModelError('invalid_citation', '讲义引用了不存在的资料，未保存，请重试。',
                              'output', output)
         elapsed = round(time.monotonic() - start, 2)
         stage = 'storage'
@@ -554,12 +554,12 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
         error = exc
         status = 400 if exc.code == 'no_materials' else 502
     except psycopg.Error:
-        error = ModelError('database_error', '数据库暂不可用，讲义未保存，请检查本机 PostgreSQL。', 'storage', output)
+        error = ModelError('database_error', '数据库暂不可用，讲义未保存，请重启知页后重试。', 'storage', output)
         status = 503
     except Exception:
         # Never forward exception text: it may contain service credentials or a DSN.
         app.logger.error('Generation failed at %s for record %s.', stage, run_id)
-        error = ModelError('unexpected_error', '生成流程出现异常，未保存为完整讲义，请检查本地配置后重试。', stage, output)
+        error = ModelError('unexpected_error', '生成过程出错，讲义未保存，请检查模型设置后重试。', stage, output)
         status = 502
     finally:
         GENERATION_LOCK.release()
@@ -568,7 +568,7 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
     saved = persist_failure(run_id, error, round(time.monotonic() - start, 2), check, job_id)
     message = str(error)
     if run_id is not None and not saved:
-        message += ' 生成输入已留存，但结束状态未能更新，需复核该记录。'
+        message += ' 生成记录已保存，但结束状态未能更新，请到生成历史中查看。'
     return dict(error=message, generation_run_id=run_id, failure_recorded=saved), status
 
 
@@ -687,7 +687,7 @@ def validated_teaching_options(data):
 
 def job_input(data):
     if not isinstance(data, dict):
-        raise JobError('请求格式必须是 JSON 对象。')
+        raise JobError('提交的内容格式有误，请刷新页面后重试。')
     learner_note(data)
     validated_teaching_options(data)
     sid, topic = data.get('student_id'), data.get('topic')
@@ -795,7 +795,7 @@ def start_learner_agent():
     """Start (or rejoin) the 学情检索 Agent for the context the page shows; the page polls the GET below."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        raise JobError('请求格式必须是 JSON 对象。')
+        raise JobError('提交的内容格式有误，请刷新页面后重试。')
     sid, class_id, topic = data.get('student_id'), data.get('class_id'), data.get('topic')
     goal, mode = data.get('goal', ''), data.get('personalization_mode', 'profile')
     if ((sid is None) == (class_id is None) or any(v is not None and type(v) is not int for v in (sid, class_id))
@@ -878,7 +878,7 @@ def submit_batch():
     """Queue the same lesson for several students; each gets its own frozen input and run."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        raise JobError('请求格式必须是 JSON 对象。')
+        raise JobError('提交的内容格式有误，请刷新页面后重试。')
     ids = data.get('student_ids')
     if (not isinstance(ids, list) or not 1 <= len(ids) <= 60 or any(type(i) is not int for i in ids)
             or len(set(ids)) != len(ids)):
@@ -1024,7 +1024,7 @@ def health():
                    queue_capacity=TASKS.capacity, workers=TASKS.workers,
                    model_concurrency=GENERATION_LOCK.limit, embed_model=EMBEDDER.model,
                    embedding_configured=EMBEDDER.configured(),
-                   note='本机配置与数据库检查；未调用模型，不能证明密钥有效、服务可达或支持嵌入接口。')
+                   note='只检查本机设置和数据，未调用模型，不能说明密钥有效、服务可用。')
 
 
 register_workspace(app, lambda: db(), lambda: release())
@@ -1069,7 +1069,7 @@ def generation_input(run_id):
     if not row:
         return jsonify(error='生成记录不存在。'), 404
     if not row['integrity_valid'] or row['request_payload'] is None:
-        return jsonify(error='输入记录的校验值或格式不匹配，请核查存储记录。'), 409
+        return jsonify(error='这条记录的内容与保存时不一致，可能已被改动。'), 409
     response = Response(row['request_body'], content_type='application/json; charset=utf-8')
     response.headers['Content-Disposition'] = f'attachment; filename=generation-{run_id}-input.json'
     return response
@@ -1159,7 +1159,7 @@ def lecture_review_ticks(lecture_id):
 
 @app.errorhandler(psycopg.Error)
 def database_error(_error):
-    return jsonify(error='数据库暂不可用。请检查本机 PostgreSQL，并运行初始化命令。'),503
+    return jsonify(error='数据库暂不可用，请重启知页后重试。'),503
 
 
 register_exports(app, lambda: db())

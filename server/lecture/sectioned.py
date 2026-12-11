@@ -105,7 +105,7 @@ def section_request(frozen_body, context, outline, quota):
     system = payload['messages'][0]['content']
     cut = system.rfind(OUTLINE_MARK)
     if cut < 0 or not isinstance(context.get('sectioned'), dict):
-        raise ModelError('invalid_request', '冻结输入不是分章节生成请求，不能继续。', 'preparation')
+        raise ModelError('invalid_request', '这条记录不是分章节生成，无法继续。', 'preparation')
     user = json.loads(payload['messages'][1]['content'])
     user.update(target_section=quota['title'], section_brief=quota['brief'],
                 section_quota={'low': quota['low'], 'high': quota['high']})
@@ -310,7 +310,7 @@ def generate(call_model, gate, prepared, context, goal, on_attempt, publish=None
         except ModelError as exc:
             failures.append(exc)
         except Exception:
-            failures.append(ModelError('unexpected_error', '章节写作出现异常，未保存为完整讲义，请重试。', 'output'))
+            failures.append(ModelError('unexpected_error', '章节写作出错，讲义未保存，请重试。', 'output'))
         finally:
             gate.release()
 
@@ -338,5 +338,5 @@ def generate(call_model, gate, prepared, context, goal, on_attempt, publish=None
     if failures:
         error = failures[0]
         raise ModelError(error.code, str(error), error.stage, ModelResult(content, dict(usage), metadata(outline, extra)))
-    announce('程序检查')
+    announce('自动检查')
     return ModelResult(content, dict(usage), metadata(outline, {**extra, 'finish_reason': 'stop'}))

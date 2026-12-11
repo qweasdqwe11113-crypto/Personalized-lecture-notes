@@ -298,7 +298,7 @@ def register_aesthetics(app, completed, exporter, root):
     def start_review(run_id):
         run, deck = completed(run_id)
         if 'beats' in deck:
-            return jsonify(error='这份课件由程序按模板排版并自检版面，不需要看图审查。'), 409
+            return jsonify(error='这份课件按模板自动排版并已检查版面，无需看图审查。'), 409
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
             return jsonify(error='请提供审查页码设置。'), 400

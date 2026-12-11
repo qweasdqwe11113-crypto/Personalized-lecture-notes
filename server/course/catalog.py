@@ -173,7 +173,7 @@ def save_task(conn, data, key=None, origin=None):
     row = conn.execute('''INSERT INTO course_tasks(key,payload) VALUES (%s,%s)
         ON CONFLICT(key) DO UPDATE SET payload=EXCLUDED.payload, revision=course_tasks.revision+1
         RETURNING revision''', (key, Jsonb(payload))).fetchone()
-    notice = ('学段或课程已改变，已建立新的知识点身份；原资料与诊断仍保留，请为新课程重新关联材料并确认诊断。'
+    notice = ('学段或课程已更改，已为新课程建立新的知识点；原有资料和诊断仍保留，请为新课程重新收录资料并确认诊断。'
               if previous and not same_subject else '')
     return {'key': key, 'task': {**payload, 'revision': row['revision']}, 'notice': notice}
 

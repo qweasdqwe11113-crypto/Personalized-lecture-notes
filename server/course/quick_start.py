@@ -92,7 +92,7 @@ def register_quick_start(app, db, get_embedder, embedder_ready):
     def quick_suggest():
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            raise CatalogError('请求格式必须是 JSON 对象。')
+            raise CatalogError('提交的内容格式有误，请刷新页面后重试。')
         text = focus_text(data)
         with db() as conn:
             course_id, class_id = scope(conn, data)
@@ -122,7 +122,7 @@ def register_quick_start(app, db, get_embedder, embedder_ready):
     def quick_create():
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            raise CatalogError('请求格式必须是 JSON 对象。')
+            raise CatalogError('提交的内容格式有误，请刷新页面后重试。')
         text = focus_text(data)
         title = data.get('title') or ''
         if not isinstance(title, str) or len(title.strip()) > 120:

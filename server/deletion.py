@@ -314,7 +314,7 @@ def register_deletion(app, db, root):
         if data is None:
             return {}
         if not isinstance(data, dict):
-            raise DeletionError('请求格式必须是 JSON 对象。')
+            raise DeletionError('提交的内容格式有误，请刷新页面后重试。')
         return data
 
     @app.get('/api/uploads/<upload_id>/delete-preview')

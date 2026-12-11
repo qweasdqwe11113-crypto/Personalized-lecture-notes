@@ -197,7 +197,7 @@ async function richMarkdown() {
   assert.equal(tree.children[2].dataset.tex, 'x = \\frac{1}{2}');
   const table = tree.children[3].children[0];
   assert.deepEqual(table.children.map(row => row.children.map(cell => cell.tagName).join()), ['TH,TH', 'TD,TD']);
-  assert.match(tree.children[6].children[0].textContent, /正在写入/, 'an unfinished figure block shows a placeholder while streaming');
+  assert.match(tree.children[6].children[0].textContent, /正在准备图的数据/, 'an unfinished figure block shows a placeholder while streaming');
 }
 
 async function submissionCarriesPipelineChoices() {
@@ -534,7 +534,7 @@ async function learnerAgentPicksJoinTheSelection() {
   assert.equal(e.$('sources-summary').textContent, '本课资料全文 1 份 + 整门课补充 1 段（含学情补充 1 段）');
   const shown = texts(e.$('retrieval-picks'));
   assert.match(shown, new RegExp('理由：' + reason));
-  assert.match(shown, /找到 1 段，已勾选并写明理由；原来按固定查询取到的片段移到了备选/);
+  assert.match(shown, /找到 1 段，已勾选并写明理由；原先自动检索的片段已移到备选/);
   assert.match(shown, /处理过程（2 步）/);
   assert.match(e.$('retrieval-note').textContent, /按学情从整门课补充 1 段，其中学情检索 Agent 找到 1 段/);
   assert.equal(vm.runInContext("retrievalState.spare.map(item => item.key).join()", e.context), 'M16#0,M14#0');
@@ -971,18 +971,18 @@ function agentTraceListsEveryStep() {
   const e = environment(); e.load('agent-trace.js');
   assert.equal(e.context.agentTrace.render(null), null);
   assert.equal(e.context.agentTrace.render({status: 'finished', trace: []}), null);
-  const box = e.context.agentTrace.render({status: 'limit', note: '用完了 6 步', trace: [
+  const box = e.context.agentTrace.render({status: 'limit', note: '已用完 6 步', trace: [
     {step: 1, label: '重新识读', summary: '第 2 页下部：x = 3'},
     {step: 2, label: '提交评分', summary: '分数不能为负', error: 'refused'},
     {step: 2, label: '查参考答案', summary: '答案 x = 3'}]});
   assert.equal(box.tagName, 'DETAILS');
   const [summary, list, note] = box.children;
   assert.equal(summary.children[0].textContent, '处理过程（2 步）', 'steps are model calls, not tool calls');
-  assert.match(summary.children[1].textContent, /没做完/);
+  assert.match(summary.children[1].textContent, /未全部完成/);
   assert.equal(list.children.length, 3);
   assert.equal(list.children[1].className, 'agent-trace-step has-error');
   assert.deepEqual(list.children[0].children.map(c => c.textContent), ['重新识读', '第 2 页下部：x = 3']);
-  assert.equal(note.textContent, '用完了 6 步');
+  assert.equal(note.textContent, '已用完 6 步');
 }
 
 async function gradingShowsWhatTheAgentDid() {
@@ -1038,12 +1038,12 @@ async function gradingShowsWhatTheAgentDid() {
   await e.$('grading-form').onsubmit({preventDefault() {}});
   for (let i = 0; i < 3; i++) await flush();
   const read = e.$('grading-results').children;
-  assert.equal(read[0].textContent, '阅卷 Agent 复查了 2 题（程序挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
+  assert.equal(read[0].textContent, '阅卷 Agent 复查了 2 题（自动检查挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
   assert.equal(read[1].children[0].children[0].textContent, '通读过程（1 步）');
   assert.equal(line(read[2]).children[1].textContent, '沿用第一遍（Agent 通读后挑出：作答 6 与参考答案 5 不同）');
   assert.equal(line(read[3]).children[1].textContent, '已改分（原 待核对 → 10 分）', 'a question the program picked keeps its line');
-  for (const [selected, words] of [[[{number: '2', by: 'program'}], '（都是程序挑出的，Agent 通读后没有另挑）'],
-                                   [[{number: '1', by: 'agent'}], '（都是 Agent 通读后挑出的）']]) {
+  for (const [selected, words] of [[[{number: '2', by: 'program'}], '（均由自动检查挑出，Agent 通读后未另行增加）'],
+                                   [[{number: '1', by: 'agent'}], '（均为 Agent 通读后挑出）']]) {
     shown = {...row, agent: {...row.agent, selected, questions: [], triage: {added: [], note: '', agent: {status: 'finished', trace: []}}}};
     await e.$('grading-form').onsubmit({preventDefault() {}});
     for (let i = 0; i < 3; i++) await flush();

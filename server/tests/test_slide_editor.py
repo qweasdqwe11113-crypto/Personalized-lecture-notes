@@ -79,7 +79,7 @@ class EditsOnTheDesign(unittest.TestCase):
         self.assertEqual(found['removed'], ['homework'])
         self.assertTrue(found['moved'])
         self.assertIn('练1 的文字', found['segments']['S3'])
-        self.assertEqual(set(found['segments']['S3']), {'练1 的文字', '新加的题', '删掉的题'})   # no reorder of kept ones
+        self.assertEqual(set(found['segments']['S3']), {'练1 的文字', '新增题目', '删除的题目'})   # no reorder of kept ones
         swapped = E.changes(self.design, edited(self.design, lambda segments: segments[2]['items'].reverse()))
         self.assertEqual(swapped['segments']['S3'], ['题目顺序'])
         deck = planned(self.design, edits)

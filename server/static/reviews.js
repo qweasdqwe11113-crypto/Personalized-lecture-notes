@@ -17,27 +17,27 @@ function drawQuality(report, origin, version=null) {
   // The full panel sits below a long lecture; this line keeps warnings visible above it.
   const labels=report.automatic.filter(c=>c.status==='warning').map(c=>c.label);
   $('quality-jump').className='quality-jump'+(warnings?' has-warning':'');
-  $('quality-jump').textContent=warnings?`程序检查：${warnings} 处值得看一下（${labels.join('、')}） · 查看 ↓`:'程序检查没发现需要提醒的地方 · 查看 ↓';
+  $('quality-jump').textContent=warnings?`自动检查：${warnings} 处需要留意（${labels.join('、')}） · 查看 ↓`:'自动检查未发现问题 · 查看 ↓';
   $('quality-details').open=false;
   $('quality-version').textContent=report.version;
-  $('quality-summary').textContent=`${origin || '当前文本检查'} · `+(warnings?`${warnings} 处值得看一下。`:'没有需要提醒的地方。')+(reviewed?'这一版已复核。':'程序只按规则查，内容对不对由你判断。');
+  $('quality-summary').textContent=`${origin || '当前文本检查'} · `+(warnings?`${warnings} 处需要留意。`:'未发现问题。')+(reviewed?'这一版已复核。':'自动检查只核对规则，内容是否正确需由教师判断。');
   const checkCard=c=>{
     const box=el('div',undefined,'check-item '+(c.status==='warning'?'check-warning':''));
     box.append(el('strong',c.label),el('p',c.detail,'helper'));return box;
   };
   $('quality-warnings').replaceChildren(...report.automatic.filter(c=>c.status==='warning').map(checkCard));
-  if(!warnings)$('quality-warnings').append(el('p','程序没发现需要提醒的地方。','helper'));
+  if(!warnings)$('quality-warnings').append(el('p','自动检查未发现问题。','helper'));
   $('automatic-checks').replaceChildren(...report.automatic.filter(c=>c.status!=='warning').map(checkCard));
-  if(!report.automatic.some(c=>c.status!=='warning'))$('automatic-checks').append(el('p','暂无其余程序检查结果。','helper'));
-  $('teacher-checks').replaceChildren(...(reviewed?[el('p','这个版本已复核。','helper')]:report.teacher_review.map(c=>el('p',c.label,'helper'))));
+  if(!report.automatic.some(c=>c.status!=='warning'))$('automatic-checks').append(el('p','没有其他自动检查结果。','helper'));
+  $('teacher-checks').replaceChildren(...(reviewed?[el('p','这一版已复核。','helper')]:report.teacher_review.map(c=>el('p',c.label,'helper'))));
   $('citation-checks').replaceChildren();
   for (const c of report.citation_locations) {
     const box=el('div',undefined,'history-card');box.append(el('strong',`正文第 ${c.line} 行`),el('p',c.excerpt,'helper'));
     for(const id of new Set(c.material_ids)) {
       const m=reviewLecture?.context.materials.find(m=>String(m.id)===id);
-      box.append(el('p',m?`M${id} · ${m.title}\n${m.content}`:`M${id} 不在材料快照中。`,'current-summary'));
+      box.append(el('p',m?`M${id} · ${m.title}\n${m.content}`:`M${id} 不在这份讲义的资料中。`,'current-summary'));
     }
-    for(const id of c.visual_ids||[]){const v=reviewLecture?.context.visual_evidence?.find(v=>v.citation_id===id);box.append(el('p',v?id+' · '+v.content:id+' 不在来源快照中。','current-summary'));}
+    for(const id of c.visual_ids||[]){const v=reviewLecture?.context.visual_evidence?.find(v=>v.citation_id===id);box.append(el('p',v?id+' · '+v.content:id+' 不在这份讲义的资料中。','current-summary'));}
     $('citation-checks').append(box);
   }
   if(!report.citation_locations.length)$('citation-checks').append(el('p','未检测到引用标记。','helper'));
@@ -86,7 +86,7 @@ function toggleItems(codes,checked){
       if(session===reviewSession&&saved)lectureReviewData.ticks=saved;
     }catch(err){
       if(session!==reviewSession)return;
-      ticks[revision]=before;reviewError('没能保存这一项：'+err.message);
+      ticks[revision]=before;reviewError('这一项保存失败：'+err.message);
     }
     if(session===reviewSession){window.syncHandoff?.();drawActions();}
   });
@@ -144,7 +144,7 @@ function showReviewVersion(number){
   if(number){r.quality_report=version.quality_report;r.quality_report_origin='修订保存时检查';r.citation_check={has_citations:!!version.quality_report.citation_locations.length,quality_report:version.quality_report};}
   showResult(r,false);drawQuality(r.quality_report||r.citation_check.quality_report,r.quality_report_origin||'生成时留存',number?version:null);drawVersionControls();
   updateDownloadLabel();
-  if(number){$('lecture-meta').textContent=`教师修订 R${number} · ${statusLabels[version.status]} · ${new Date(version.created_at).toLocaleString('zh-CN')}`;$('review-note').textContent='复核状态是你为这个版本做的标记；程序检查不能证明内容正确。';const trace=$('input-trace-note');trace.textContent+=' 当前正文为教师修订，生成输入对应模型原稿。';}
+  if(number){$('lecture-meta').textContent=`教师修订 R${number} · ${statusLabels[version.status]} · ${new Date(version.created_at).toLocaleString('zh-CN')}`;$('review-note').textContent='复核状态由教师标记；自动检查不能证明内容正确。';const trace=$('input-trace-note');trace.textContent+=' 当前正文是教师修订版，生成记录对应的是模型原稿。';}
 }
 $('lecture-version').onchange=()=>showReviewVersion(Number($('lecture-version').value));
 
@@ -158,7 +158,7 @@ async function markReviewed(){
     const data=await api(`/api/lectures/${lecture.id}/revisions`,post({expected_revision:lectureReviewData.expected_revision,base_revision:selectedRevision,status:'reviewed',confirmed:true}));
     if(session!==reviewSession)return;
     lectureReviewData=data;showReviewVersion(data.saved_revision);
-    window.ui?.celebrate($('mark-reviewed'));window.ui?.toast('复核完成，这一版定下来了');
+    window.ui?.celebrate($('mark-reviewed'));window.ui?.toast('复核完成，这一版已确定');
   }catch(err){
     // Saved somewhere else meanwhile: read the versions again so that the next click can work.
     if(err.status===409){
@@ -216,7 +216,7 @@ $('reload-lecture-review').onclick=async()=>{
   try{
     editorData=await api(`/api/lectures/${reviewLecture.id}/review`);drawEditor(true);
     const newest=editorData.revisions[0]?.revision_number;
-    $('lecture-editor-status').textContent=`已重新读取，你改的内容还在。现在最新的是 ${newest?'R'+newest:'原稿'}，再点「保存」会另存为新版本。`;
+    $('lecture-editor-status').textContent=`已重新读取，你的修改仍保留。当前最新版本是 ${newest?'R'+newest:'原稿'}，点「保存」将另存为新版本。`;
   }catch(err){editorError(err.message);}finally{setEditorBusy(false);}
 };
 $('revision-form').onsubmit=async e=>{

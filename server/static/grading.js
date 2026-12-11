@@ -24,8 +24,8 @@
       .filter(([action]) => count(action)).map(([action, words]) => count(action) + ' ' + words);
     const added = agent.selected.filter(s => s.by === 'agent').length;
     const program = agent.selected.length - added;
-    const who = !agent.triage ? '' : !added ? '（都是程序挑出的，Agent 通读后没有另挑）'
-      : !program ? '（都是 Agent 通读后挑出的）' : `（程序挑出 ${program} 题，Agent 通读后另挑 ${added} 题）`;
+    const who = !agent.triage ? '' : !added ? '（均由自动检查挑出，Agent 通读后未另行增加）'
+      : !program ? '（均为 Agent 通读后挑出）' : `（自动检查挑出 ${program} 题，Agent 通读后另挑 ${added} 题）`;
     return `阅卷 Agent 复查了 ${agent.selected.length} 题${who}` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
       + (agent.triage?.note ? agent.triage.note : '') + (agent.note ? agent.note : '');
   }

@@ -55,18 +55,18 @@ def assess_scope(context, goal):
     if not general and not university and 3 not in [canonical.get(str(k),k) for k in ids] and any(word in goal for word in ['移项', '两步', '两边含未知数']):
         possible_outside.append('当前一步方程主题未包含移项知识点')
     if possible_outside:
-        warnings.append('目标含可能超出所选范围的词：' + '、'.join(possible_outside) + '。请教师核查；词语匹配不解释否定语义。')
+        warnings.append('目标含可能超出所选范围的词：' + '、'.join(possible_outside) + '。请教师核查（按词语匹配，无法识别否定说法）。')
     if not general and any(word in goal for word in ['括号', '分配律']):
         warnings.append('当前材料摘要未提供分配律、去括号的课程依据，需补充材料或调整目标。')
     custom = goal != context['topic']['goal']
     if custom:
-        warnings.append('这是自定义目标，程序不能确认完整目标覆盖，需教师对照下列范围。')
+        warnings.append('这是自定义目标，无法自动确认是否完整覆盖，请教师对照下列范围。')
     version = context['topic'].get('check_version', 'probability-text-check-v1') if university else context['topic'].get('check_version', CHECK_VERSION)
     if subject_of(context['topic']):
         version += f'+{subject_of(context["topic"])}-subject-v1'
     return {'version': version, 'goal': goal, 'default_goal': context['topic']['goal'],
             'custom_goal': custom, 'coverage': coverage, 'warnings': warnings,
-            'note': '材料关联表示已提供该知识点资料，不证明材料支持讲义每个结论。'}
+            'note': '资料关联只表示已提供该知识点的资料，不代表资料支持讲义的每个结论。'}
 
 
 _PROBABILITY = re.compile(r'P\s*\((?:[^()\n]|\([^()\n]*\))*\)\s*=')
@@ -200,18 +200,18 @@ def check_output(content, context, goal):
             else f'讲义写得比 {minutes} 分钟能讲完的多，上课时可以挑重点讲；想要短一些，把「讲得多细」调成简明提纲后重新生成。')
     else:
         add('length', '篇幅', minimum <= chinese <= maximum, '篇幅合适。' if minimum <= chinese <= maximum
-            else '讲义明显偏短，可能没写完，可以重新生成。' if chinese < minimum
-            else '讲义偏长，一节课可能讲不完，上课时可以挑重点讲。')
+            else '讲义明显偏短，可能不完整，建议重新生成。' if chinese < minimum
+            else '讲义偏长，一节课可能讲不完，授课时可择要讲解。')
     add('citations', '引用标记', bool(citations), '检测到来源编号。' if citations else '正文未检测到 [M数字] 或 [V数字] 引用。')
     add('citation_ids', '引用编号有效性', not invalid_sources, '不存在的来源编号：' + '、'.join(invalid_sources) if invalid_sources else '未检测到无效编号；仍需检查引用支持关系。')
-    add('materials', '知识点资料关联', all(c['has_material'] for c in scope['coverage']), '仅检查所选知识点是否有关联材料，材料内容充分性需人工判断。')
+    add('materials', '知识点资料关联', all(c['has_material'] for c in scope['coverage']), '仅检查所选知识点是否有关联资料，资料是否充分需教师判断。')
     university = course_family(context['topic']) == 'probability'
     visible_brackets = not general and not university and bool(re.search(r'去括号|分配律|\d\s*[（(]\s*[-+]?\s*\d*\s*[xX]', content))
     if not general:
-        add('bracket_evidence', '去括号的资料依据', not visible_brackets, '正文出现去括号、分配律或含括号方程，当前摘要未提供分配律依据，需复核来源与范围。' if visible_brackets else '未触发当前含括号关键词规则；不表示证明了范围完整。')
+        add('bracket_evidence', '去括号的资料依据', not visible_brackets, '正文出现去括号、分配律或含括号方程，当前摘要未提供分配律依据，需复核来源与范围。' if visible_brackets else '未发现含括号的相关内容；不代表范围完整。')
     add('goal_scope', '目标范围提示', not scope['warnings'], '；'.join(scope['warnings']) if scope['warnings'] else '使用主题默认目标，关联范围已列明；完整覆盖仍需教师复核。')
     if university:
-        add('probability_conditions', '概率公式条件提示', all(word in content for word in ['互斥', '完备']) and bool(re.search(r'>\s*0|大于\s*(?:零|0)|正分母', content)), '仅匹配互斥、完备及正分母提示词；不证明每次公式使用都满足条件。')
+        add('probability_conditions', '概率公式条件提示', all(word in content for word in ['互斥', '完备']) and bool(re.search(r'>\s*0|大于\s*(?:零|0)|正分母', content)), '仅检查是否提到互斥、完备和分母为正；不能保证每次使用公式都满足条件。')
     if subject_of(context['topic']) == 'probability':
         wrong = probabilities_out_of_range(content)
         add('probability_range', '概率值范围', not wrong,
@@ -219,14 +219,14 @@ def check_output(content, context, goal):
             '写成 P(…) = 数值的概率都在 0 到 1 之间；只查这种写法，不证明计算正确。')
     if university and scope['version'] == 'probability-text-check-v2':
         risky = bool(re.search(r'Ai\s*∩\s*Bi|(?:仅在|只有).*P\(A\)\s*=\s*P\(B\).*相等', content))
-        add('known_probability_hints', '已发现问题的词语提示', not risky, '匹配未定义 Bi 的已知表达或过强相等条件；词语提示不解释否定或完整上下文，需人工判断。')
+        add('known_probability_hints', '已发现问题的词语提示', not risky, '发现未定义 Bi 的表达或过强的相等条件；词语匹配不考虑上下文，需教师判断。')
     approach = context.get('retrieval') or {}
     if approach.get('mode') == 'vector':
         recalled = {str(item['material_id']) for item in approach.get('items', [])}
         missing = sorted(recalled - set(re.findall(r'\[M(\d+)\]', content)))
-        add('retrieval_usage', '召回片段的引用情况', not missing,
-            '以下本次召回的材料未在正文引用：' + '、'.join('M' + item for item in missing) if missing
-            else '本次召回的材料在正文中都出现了编号；不代表引用位置恰当或内容被正确理解。')
+        add('retrieval_usage', '检索资料的引用情况', not missing,
+            '以下检索到的资料未在正文中引用：' + '、'.join('M' + item for item in missing) if missing
+            else '检索到的资料在正文中都有引用；不代表引用位置恰当或理解正确。')
     elif approach.get('mode') == 'hybrid' and approach.get('items'):
         items = approach['items']
         found = sorted({item['material_id'] for item in items})
@@ -236,11 +236,11 @@ def check_output(content, context, goal):
         detail = f'本次从整门课检索到 {len(found)} 份材料的 {len(items)} 段，正文引用了其中 {len(found) - len(unused)} 份'
         detail += ('；没有引用：' + '、'.join(f'M{i}' for i in unused)) if unused else ''
         if learner:
-            detail += ('；针对学情取来的材料已引用' if learner & cited else
-                       '；针对学情取来的材料没有被引用，请看讲义是否照顾到学情')
+            detail += ('；针对学情检索的资料已引用' if learner & cited else
+                       '；针对学情检索的资料未被引用，请确认讲义是否兼顾学情')
         # Not citing every retrieved chunk is normal; citing none of them means the retrieval was ignored.
         add('retrieval_usage', '检索材料的使用', len(unused) < len(found),
-            detail + '。引用了不代表用得恰当。')
+            detail + '。有引用不代表使用恰当。')
     elif approach.get('mode') == 'anchored':
         items = approach.get('items') or []
         lesson = set(approach.get('selected_knowledge_ids') or [])
@@ -252,11 +252,11 @@ def check_output(content, context, goal):
         if extra:
             used = [i for i in extra if i in cited]
             detail += (f'；从整门课补充了 {len(extra)} 份，引用了 {len(used)} 份' +
-                       ('' if used else '，请看讲义是否照顾到学情'))
+                       ('' if used else '，请确认讲义是否兼顾学情'))
         if approach.get('learner_in_lesson'):
             detail += '；与学情有关的本课资料：' + '、'.join(f'M{i}' for i in approach['learner_in_lesson'])
         add('retrieval_usage', '检索材料的使用', bool((own | set(extra)) & cited) or not (own or extra),
-            detail + '。引用了不代表用得恰当。')
+            detail + '。有引用不代表使用恰当。')
     if context.get('visual_evidence') or re.search(r'\[V\d+\]', content):
         available = {item['citation_id'] for item in context.get('visual_evidence', [])}
         used = set(re.findall(r'\[(V\d+)\]', content))
@@ -270,12 +270,12 @@ def check_output(content, context, goal):
         flagged = [line.strip() for line in content.splitlines() if lesson_design.FLAG in line]
         if flagged:
             add('flagged', '写作时标出的待核对之处', False, f'{len(flagged)} 处：' + '；'.join(line[:80] for line in flagged[:3])
-                + '。这是模型写环节时自己指出的前后不一致，请优先核对。')
+                + '。这是模型写作时自行标出的前后不一致，请优先核对。')
         # 本课要点 is the one place that may speak about diagnoses; the reminder looks at the segments.
         body = content.split('\n## ', 2)[2] if content.count('\n## ') >= 2 else content
         hint = style.reminder(body)
-        add('style', '表达提醒', not hint, (hint + '。这是词语匹配，可能把引用的错误说法也算进去。') if hint
-            else '未匹配到系统话术、免责声明、旁白或套话；表达是否自然需教师判断。')
+        add('style', '表达提醒', not hint, (hint + '。按词语匹配，引用的错误说法也可能被计入。') if hint
+            else '未发现系统话术、免责声明、旁白或套话；表达是否自然需教师判断。')
     elif context.get('personalization_plan'):
         planned = {str(p['knowledge_id']) for p in context['personalization_plan']}
         marked = set(re.findall(r'\[K(\d+)\]',content))
@@ -283,11 +283,11 @@ def check_output(content, context, goal):
         missing, extra = sorted(planned - marked), sorted(marked - planned)
         problems = []
         if missing:
-            problems.append('正文里没标出这些知识点的分层讲解写在哪里：' + '、'.join(names[k] for k in missing) + '。翻一下正文，看看有没有照学生情况讲到')
+            problems.append('正文中未标出以下知识点的分层讲解位置：' + '、'.join(names[k] for k in missing) + '。请查看正文是否按学生情况讲到')
         if extra:
-            problems.append('正文里出现了不在本次安排里的标记：' + '、'.join('K' + k for k in extra) + '，可以忽略或在「编辑正文」里删掉')
+            problems.append('正文中出现了不在本次安排中的标记：' + '、'.join('K' + k for k in extra) + '，可忽略，或在「编辑正文」中删除')
         add('plan_locations', '分层讲解的位置', not problems,
-            '每个知识点的分层讲解都在正文里标出了位置，讲得是否合适仍请你看一下。' if not problems else '；'.join(problems) + '。')
+            '每个知识点的分层讲解都已在正文中标出位置；讲解是否合适仍需教师判断。' if not problems else '；'.join(problems) + '。')
     teaching = context.get('teaching_options') or {}
     version = scope['version'] + ('+teaching-v2' if teaching.get('length_policy') == 'duration-v2' else '+teaching-v1' if teaching else '')
     if context.get('lecture_workflow') == 'teacher-v2':
@@ -327,7 +327,7 @@ def check_output(content, context, goal):
                            f'与 {e["closest"]} 重合 {e["closest_support"]:.0%}' for e in suspect[:3])
                 + '。可能引错了编号，请核对。' + foreign if suspect else
                 f'检查了 {support["checked"]} 处带 [M编号] 的句子，没有发现明显更像另一份材料的引用。{foreign}'
-                '只按共有的词判断，不能确认内容被材料支持。')
+                '只按共同词语判断，不能确认内容有资料支持。')
         extras['citation_support'] = support
         version += '+support-v1+pipeline-v3'
     if designed:
@@ -335,4 +335,4 @@ def check_output(content, context, goal):
     return {**extras, 'version': version, 'metrics': {'chinese_characters': chinese, 'line_count': len(content.splitlines())}, 'invalid_source_ids': invalid_sources,
             'scope': scope, 'automatic': checks, 'citation_locations': citations,
             'teacher_review': [{'code': key, 'label': label, 'status': 'needs_review'} for key, label in ({**REVIEW_ITEMS, 'math': '学科知识、适用条件与术语', 'examples': '示例与检验过程'} if general else REVIEW_ITEMS).items()],
-            'note': '程序只检查文本结构、篇幅、标记和关联；不能判定任意数学结论或来源支持。'}
+            'note': '自动检查只核对文本结构、篇幅、标记和关联，不能判断数学结论是否正确或是否有来源支持。'}

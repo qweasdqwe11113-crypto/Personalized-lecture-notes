@@ -32,7 +32,7 @@ def plan_for(context, overrides=None):
     defaults = CLASS_STRATEGIES if context.get('personalization_mode') == 'class' else STRATEGIES
     allowed = {str(s['id']) for s in states}
     if overrides and set(overrides) - allowed:
-        raise LectureInputError('讲解安排含不属于本次画像的知识点。无画像模式不发送个体安排。')
+        raise LectureInputError('讲解安排含有不属于本次画像的知识点；无画像讲义不使用针对个人的安排。')
     result = []
     for state in states:
         action = (overrides or {}).get(str(state['id']), defaults[state['state']])
@@ -126,17 +126,17 @@ def budget_context(context, goal):
         quota = max(200, (material_budget - len(selected)*6)//max(1,len(selected)))
         query = goal + ' ' + ' '.join(s['name'] for s in ctx.get('states',[]) if s['state']=='needs_support')
         ctx['materials'] = [_excerpts(m, query, quota) for m in selected]
-        notes.append('材料超过字符预算，按知识点轮流保留并按目标选取原文片段；范围和原文指纹随输入保存。')
+        notes.append('资料超过字数上限，已按知识点轮流保留，并按目标选取原文节选。')
     plan = ctx['topic'].get('lesson_plan', '')
     if len(plan) > 8000:
-        raise LectureInputError('教案正文超过本次生成的8000字符预算，请精简教案或拆分教学目标；原教案未修改。')
+        raise LectureInputError('教案正文超过 8000 字的上限，请精简教案或拆分教学目标；原教案未改动。')
     for state in ctx.get('states', []):
         for evidence in state.get('recent_evidence', []):
             for key, limit in [('performance',600),('task_content',300),('reason',200),('previous_evidence',300)]:
                 value = evidence.get(key, '')
                 if isinstance(value,str) and len(value)>limit:
                     evidence[key] = value[:limit] + '…（输入节选，完整证据保留在学生档案）'
-                    notes.append('较长证据仅发送节选，完整记录仍在学生档案。')
+                    notes.append('较长的证据只使用节选，完整记录仍在学生档案中。')
     ctx['input_budget'] = dict(
         version='lecture-budget-v1',
         material_characters=sum(len(m['content']) for m in ctx['materials']),
@@ -144,7 +144,7 @@ def budget_context(context, goal):
         original_material_characters=original_characters,
         omitted_material_ids=[i for i in original_material_ids if i not in {m['id'] for m in ctx['materials']}],
         limit=context_budget, notes=list(dict.fromkeys(notes)), context_characters=0,
-        note='这是字符预算，不是精确token计数；仍受实际模型上下文限制。')
+        note='这是按字数估算的上限，实际还受模型上下文长度限制。')
     for _ in range(3):
         size = len(json.dumps(dict(goal=goal, context=_counted(ctx)), ensure_ascii=False, default=str))
         ctx['input_budget']['context_characters'] = size

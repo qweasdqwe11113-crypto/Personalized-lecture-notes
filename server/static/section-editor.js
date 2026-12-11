@@ -76,7 +76,7 @@ $('accept-section').onclick=async()=>{
   if(typeof openWorkspacePage==='function')openWorkspacePage('workbench');
   restoreLectureSettings(lecture);
   displaySectionRevision(lecture,data);dialog.close();proposal=null;await refreshHistory();
- }catch(e){message(e.message+(e.status===409?' 候选保留在生成输入记录中；请基于最新版本重新调整，避免覆盖其他修改。':''));}
+ }catch(e){message(e.message+(e.status===409?' 候选内容已保留在生成记录中；请在最新版本上重新调整，以免覆盖其他修改。':''));}
  finally{lock(false);}
 };
 window.watchSectionJob=watchSectionJob;

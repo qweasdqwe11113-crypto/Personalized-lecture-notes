@@ -8,7 +8,7 @@
   const check = document.getElementById('check-agents');
   const post = (url, body) => api(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
                                         body: JSON.stringify(body || {})});
-  const WORDS = {supported: '可以使用 Agent', unsupported: 'Agent 会按原流程处理', unknown: '还没有检测'};
+  const WORDS = {supported: '可以使用 Agent', unsupported: '不使用 Agent，按原流程处理', unknown: '还没有检测'};
 
   function draw(state) {
     for (const box of boxes) {
