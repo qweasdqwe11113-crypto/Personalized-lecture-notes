@@ -500,6 +500,11 @@ class DesignedQuizChecks(unittest.TestCase):
         self.assertIn('改算的过程', self.rejected(json.dumps(data, ensure_ascii=False)))
         data['questions'][0]['analysis'] = '先验变化后重新计算全概率：$P(D)=0.066$。选项 A、B 等等，都不对。'
         self.assertEqual(len(parse_questions(json.dumps(data, ensure_ascii=False), self.context())['questions']), 2)
+        data['questions'][0]['analysis'] = '算得 $P(D)=0.066$，与所给选项都不匹配，改用 0.07。'
+        self.assertIn('改算的过程', self.rejected(json.dumps(data, ensure_ascii=False)))
+        # 「不匹配」 as subject wording is not a correction.
+        data['questions'][0]['analysis'] = '接收方期望序号 1，收到的分组序号与期望的不匹配，丢弃并重发 ACK0。'
+        self.assertEqual(len(parse_questions(json.dumps(data, ensure_ascii=False), self.context())['questions']), 2)
 
     def test_more_ways_of_writing_symbols_follow_the_handout(self):
         result = parse_questions(self.reply('已知 P(A₁)=0.6，求 A₂ 的后验；P(X≥2)=1-3e^{-2}'), self.context())
