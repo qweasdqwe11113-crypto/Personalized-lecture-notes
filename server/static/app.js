@@ -54,7 +54,7 @@ function drawContext(ctx, snapshot=false){
  drawSources(ctx.materials);
  if(typeof drawRetrieval==='function')drawRetrieval(ctx,snapshot);
 }
-function drawSources(materials){$('source-count').textContent=materials.length+' 条材料';$('sources').replaceChildren(...materials.map(m=>{const d=el('details',undefined,'source');const s=el('summary');s.append(el('span','M'+m.id),document.createTextNode(m.title));const a=el('a',m.source_title+' · 查看原始资料');const go=window.ui?.icon('arrow-up-right');if(go)a.append(go);a.href=sourceHref(m.source_url);a.target='_blank';a.rel='noopener noreferrer';d.append(s,el('p',m.content),a,el('p',m.section,'source-location'));if(m.chunk_count&&m.use)d.append(el('p',`${m.use.startsWith('本课知识点')?'从本课资料中选取':'整门课检索取到'} ${m.chunk_count} 段 · 用途：${m.use}；排序靠前不代表片段支持对应表述。`,'source-location'));else if(m.use)d.append(el('p',`全文提供 · 用途：${m.use}`,'source-location'));else if(m.chunk_count)d.append(el('p',`本次由向量检索取到 ${m.chunk_count} 个片段，最高相似度 ${Number(m.max_score).toFixed(3)}；相似度高不代表该片段支持对应表述。`,'source-location'));return d;}));}
+function drawSources(materials){$('source-count').textContent=materials.length+' 条材料';$('sources').replaceChildren(...materials.map(m=>{const d=el('details',undefined,'source');const s=el('summary');s.append(el('span','M'+m.id),document.createTextNode(m.title));const a=el('a',m.source_title+' · 查看原始资料');const go=window.ui?.icon('arrow-up-right');if(go)a.append(go);a.href=sourceHref(m.source_url);a.target='_blank';a.rel='noopener noreferrer';d.append(s,el('p',m.content),a,el('p',m.section,'source-location'));if(m.chunk_count&&m.use)d.append(el('p',`${m.use.startsWith('本课知识点')?'从本课资料中选取':'从整门课检索到'} ${m.chunk_count} 段 · 用途：${m.use}；排名靠前不代表能支持相应表述。`,'source-location'));else if(m.use)d.append(el('p',`全文提供 · 用途：${m.use}`,'source-location'));else if(m.chunk_count)d.append(el('p',`本次检索到 ${m.chunk_count} 段，最高相似度 ${Number(m.max_score).toFixed(3)}；相似度高不代表能支持相应表述。`,'source-location'));return d;}));}
 function markResult(on){$('result-paper').classList[on?'add':'remove']('has-result');}
 function clearResult(){lastResult=null;markResult(false);window.dispatchEvent(new Event('lecture-version-changed'));if($('result-plan'))$('result-plan').hidden=true;$('adjust-section').disabled=true;$('download').disabled=true;$('download-format').disabled=true;$('print-lecture').disabled=true;$('empty').hidden=false;$('lecture').hidden=true;$('lecture-meta').hidden=true;$('review-note').hidden=true;if (typeof window.clearTopicNav === 'function') window.clearTopicNav();$('result-label').textContent=topics[$('topic').value]?topicLabel(topics[$('topic').value]):'讲义';if(typeof clearLectureTrace==='function')clearLectureTrace();if(typeof clearLectureReview==='function')clearLectureReview();if(typeof clearProfileComparison==='function')clearProfileComparison();if(typeof clearLectureComparison==='function')clearLectureComparison();}
 async function loadContext(){historicalSettingsValid=true;const version=++contextVersion;current=null;error('');$('generate').disabled=true;clearResult();
@@ -69,9 +69,9 @@ async function loadRetrievalStatus(version){
   const d=await api(`/api/retrieval/status?topic=${$('topic').value}`);
   if(version!==contextVersion)return;
   const ready=d.points.filter(p=>p.indexed).length;
-  note.textContent=`资料索引已自动更新 · ${ready}/${d.points.length} 个知识点有片段 · 嵌入模型 ${d.embed_model}。后续仅更新新增或变化的材料。`;
+  note.textContent=`资料索引已更新：${ready}/${d.points.length} 个知识点有可用资料（嵌入模型 ${d.embed_model}）。之后只更新新增或改动的资料。`;
   if(ready<d.points.length)note.textContent+=' 部分知识点暂无可索引的材料。';
- }catch(e){if(version===contextVersion)note.textContent='索引状态读取失败，请检查本机 PostgreSQL。';}
+ }catch(e){if(version===contextVersion)note.textContent='资料索引状态读取失败，请重启知页后再试。';}
 }
 // Small Markdown renderer: all model text is inserted as text nodes, never raw HTML.
 // Formulas go through KaTeX's DOM builder and figures arrive as server-drawn SVG images,
@@ -123,7 +123,7 @@ function drawFigure(node,result){
  image.width=result.width;
  image.height=result.height;
  zoomable(image, '点击放大查看图表');
- node.append(image,el('p',result.title+'（由程序按讲义中的数据绘制）','figure-caption'));
+ node.append(image,el('p',result.title+'（按讲义中的数据绘制）','figure-caption'));
  for(const warning of result.warnings)node.append(el('p','图中数据需核对：'+warning,'check-warning'));
 }
 async function flushFigures(){
@@ -134,7 +134,7 @@ async function flushFigures(){
 }
 function figureNode(source,complete=true){
  const node=el('div',undefined,'figure-block');
- if(!complete){node.append(el('p','图的数据正在写入…','helper'));return node;}
+ if(!complete){node.append(el('p','正在准备图的数据…','helper'));return node;}
  if(figureCache.has(source)){drawFigure(node,figureCache.get(source));return node;}
  node.append(el('p','正在绘制图…','helper'));figureQueue.push({node,source});setTimeout(flushFigures,0);return node;
 }
@@ -173,7 +173,7 @@ const isClassLecture=r=>r.student_id==null&&r.class_id!=null;
 function lectureTitle(r){const who=r.context.personalization_mode==='none'?'无画像对照讲义':isClassLecture(r)?r.context.student?.name||'全班讲义':r.context.student.name+'的讲义';const lesson=topics[r.topic_key]?.title||r.topic;return lesson?`${lesson} · ${who}`:who;}
 function lectureMeta(r){const o=r.context.teaching_options||{},who=r.context.personalization_mode==='none'?'通用讲义':isClassLecture(r)?r.context.class_profile?.name||'全班':r.context.student?.name;
  return [who,o.duration&&o.duration+' 分钟',{new:'新授',practice:'巩固',correction:'纠错',review:'复习'}[o.lesson_type]].filter(Boolean).join(' · ');}
-function showResult(r, refreshReview=true, navigate=true){if(navigate&&typeof openWorkspacePage==="function")openWorkspacePage("workbench");lastResult=r;markResult(true);window.dispatchEvent(new Event('lecture-version-changed'));if(typeof drawResultPlan==='function')drawResultPlan(r);$('adjust-section').disabled=busy;$('empty').hidden=true;$('loading').hidden=true;$('lecture').hidden=false;$('lecture-meta').hidden=false;$('review-note').hidden=false;$('lecture').replaceChildren(renderMarkdown(r.content,true));if (typeof window.annotateTopicNav === 'function') window.annotateTopicNav($('lecture'));if(typeof drawVisualEvidence==='function')drawVisualEvidence(r.context.visual_evidence);$('result-label').textContent=$('result-label').title=lectureTitle(r);$('lecture-meta').textContent=lectureMeta(r);$('review-note').textContent=(r.citation_check.review_warning ? r.citation_check.review_warning+' ' : '')+(r.citation_check.has_citations?'引用编号已核对。':'本次未检测到材料引用，请重点检查。')+' 内容正确性与引用支持关系仍需教师复核。';drawSources(r.context.materials);$('download').disabled=false;$('download-format').disabled=false;$('print-lecture').disabled=false;updateDownloadLabel();if(typeof showProfileComparison==='function')showProfileComparison(r);if(typeof showLectureComparison==='function')showLectureComparison(r);if(typeof showLectureTrace==='function')showLectureTrace(r);if(refreshReview&&typeof loadLectureReview==='function')loadLectureReview(r);if(navigate)revealResult();}
+function showResult(r, refreshReview=true, navigate=true){if(navigate&&typeof openWorkspacePage==="function")openWorkspacePage("workbench");lastResult=r;markResult(true);window.dispatchEvent(new Event('lecture-version-changed'));if(typeof drawResultPlan==='function')drawResultPlan(r);$('adjust-section').disabled=busy;$('empty').hidden=true;$('loading').hidden=true;$('lecture').hidden=false;$('lecture-meta').hidden=false;$('review-note').hidden=false;$('lecture').replaceChildren(renderMarkdown(r.content,true));if (typeof window.annotateTopicNav === 'function') window.annotateTopicNav($('lecture'));if(typeof drawVisualEvidence==='function')drawVisualEvidence(r.context.visual_evidence);$('result-label').textContent=$('result-label').title=lectureTitle(r);$('lecture-meta').textContent=lectureMeta(r);$('review-note').textContent=(r.citation_check.review_warning ? r.citation_check.review_warning+' ' : '')+(r.citation_check.has_citations?'引用编号已核对。':'本次未检测到材料引用，请重点检查。')+' 内容是否正确、引用能否支持表述，仍需教师复核。';drawSources(r.context.materials);$('download').disabled=false;$('download-format').disabled=false;$('print-lecture').disabled=false;updateDownloadLabel();if(typeof showProfileComparison==='function')showProfileComparison(r);if(typeof showLectureComparison==='function')showLectureComparison(r);if(typeof showLectureTrace==='function')showLectureTrace(r);if(refreshReview&&typeof loadLectureReview==='function')loadLectureReview(r);if(navigate)revealResult();}
 // A saved lecture opens with the settings it was written from.
 window.openLecture=async id=>{if(busy)return;error('');const version=++contextVersion;try{const r=await api('/api/lectures/'+id);if(version!==contextVersion)return;restoreLectureSettings(r);showResult(r);$('generate').disabled=!modelConfigured||!hasGenerationBasis(current);$('doc-scroll')?.scrollTo?.({top:0});}catch(e){if(version===contextVersion)error(e.message);}};
 function drawHistory(history){const put=window.ui?.morph||((box,nodes)=>box.replaceChildren(...nodes));window.dispatchEvent(new Event('lectures-changed'));if(!history.length){put($('history'),[el('p','暂无已保存讲义','helper')]);return;}

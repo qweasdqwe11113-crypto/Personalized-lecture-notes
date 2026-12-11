@@ -154,7 +154,7 @@ def _read_stream(response):
             try:
                 chunk = json.loads(data)
             except json.JSONDecodeError:
-                raise ModelError('invalid_json', '模型服务返回的内容无法读取，请稍后重试；一直这样请检查服务地址。', partial=partial()) from None
+                raise ModelError('invalid_json', '模型服务返回的内容无法读取，请稍后重试；如持续出现，请检查服务地址。', partial=partial()) from None
             if not isinstance(chunk, dict):
                 continue
             if chunk.get('error'):
@@ -174,7 +174,7 @@ def _read_stream(response):
                 if isinstance(choice.get('finish_reason'), str):
                     finish = choice['finish_reason']
     except (UnicodeDecodeError, AttributeError, TypeError):
-        raise ModelError('invalid_protocol', '模型响应格式不符合 chat/completions 协议。', partial=partial()) from None
+        raise ModelError('invalid_protocol', '模型返回的格式不符合要求，请确认使用 OpenAI 兼容接口。', partial=partial()) from None
     except TimeoutError:
         raise ModelError('timeout', '模型请求超时，请稍后重试。', partial=partial()) from None
     except OSError:
@@ -243,7 +243,7 @@ def _exchange(req):
     except TimeoutError:
         raise ModelError('timeout', '模型请求超时，请稍后重试。') from None
     except (json.JSONDecodeError, UnicodeDecodeError):
-        raise ModelError('invalid_json', '模型服务返回的内容无法读取，请稍后重试；一直这样请检查服务地址。') from None
+        raise ModelError('invalid_json', '模型服务返回的内容无法读取，请稍后重试；如持续出现，请检查服务地址。') from None
     except OSError:
         raise ModelError('connection_error', '模型连接中断，请稍后重试。', retryable=True) from None
 
@@ -261,7 +261,7 @@ def _reply(result):
         try:
             calls = _tool_calls(choice['message'])
         except ValueError:
-            raise ModelError('invalid_protocol', '模型返回的工具调用格式不符合 chat/completions 协议。', 'output', output) from None
+            raise ModelError('invalid_protocol', '模型返回的工具调用格式不符合要求。', 'output', output) from None
         if calls is not None:
             # An agent step: the reply is the tools to run, and its text (often empty) is only a remark.
             output.tool_calls = calls
@@ -277,4 +277,4 @@ def _reply(result):
             raise ModelError('unfinished_output', '模型未完成正文输出，请重试。', 'output', output)
         return output
     except (KeyError, IndexError, TypeError, AttributeError):
-        raise ModelError('invalid_protocol', '模型响应格式不符合 chat/completions 协议。') from None
+        raise ModelError('invalid_protocol', '模型返回的格式不符合要求，请确认使用 OpenAI 兼容接口。') from None

@@ -85,7 +85,7 @@
       if (heading) action = ['定位', () => reveal(heading, 'start')];
     } else if (item.code === 'citations') {
       const count = report.citation_locations?.length || 0;
-      detail = count ? `${count} 处引用，点正文里的编号核对原文` : '没有检测到资料引用，这一项多看一眼';
+      detail = count ? `${count} 处引用，点击正文中的编号可核对原文` : '未检测到资料引用，请重点核对';
       if (!count) tone = 'warn';
       const first = $('lecture').querySelector('button.citation');
       if (first) action = ['定位', () => reveal(first)];
@@ -130,9 +130,9 @@
   });
 
   const words = {
-    todo: n => [n === 1 ? '还剩最后一项' : '最后一步', '逐项过目', '程序已查过结构、篇幅和引用标记。下面几项，看过一项就点一下。'],
-    ready: () => ['准备就绪', '都看过了', '点「完成复核」，这一版就定下来了。'],
-    done: () => ['大功告成', '这一版已复核', '还想改，点「编辑正文」，会另存一个新版本，这一版保留。'],
+    todo: n => [n === 1 ? '还剩最后一项' : '最后一步', '逐项核对', '已自动检查结构、篇幅和引用标记。请逐项核对，核对完一项勾选一项。'],
+    ready: () => ['准备就绪', '已全部核对', '点「完成复核」确定这一版。'],
+    done: () => ['复核完成', '这一版已复核', '如需修改，点「编辑正文」，修改会另存为新版本，本版保留。'],
   };
 
   // Ticks, the ring and the words at the top follow the version's state.
@@ -159,7 +159,7 @@
     const ring = $('handoff-ring'), count = $('handoff-count');
     ring.hidden = !total;
     ring.style.setProperty('--progress', total ? done / total : 0);
-    ring.setAttribute('aria-label', reviewed ? '已复核' : `已看 ${done} / ${total} 项`);
+    ring.setAttribute('aria-label', reviewed ? '已复核' : `已核对 ${done} / ${total} 项`);
     const shown = `${done}/${total}`;
     if (count.textContent !== shown) {
       if (count.textContent) { count.classList.remove('bump'); void count.offsetWidth; count.classList.add('bump'); }
@@ -172,15 +172,15 @@
     const list = $('handoff-checks');
     drawOrigin();
     if (!lastResult || !report) {
-      list.replaceChildren(el('li', '这个版本没有程序检查记录，通读一遍全文就好。', 'helper'));
+      list.replaceChildren(el('li', '这一版没有自动检查记录，请通读全文。', 'helper'));
       window.syncHandoff();
       return;
     }
     const warnings = report.automatic.filter(c => c.status === 'warning');
     const program = ['查看', () => reveal($('quality-panel'), 'start')];
     const rows = [warnings.length
-      ? notice('warn', '程序检查', `${warnings.length} 处值得看一下：${warnings.map(c => c.label).join('、')}`, program)
-      : notice('ok', '程序检查', '结构、篇幅和引用标记未见问题', program)];
+      ? notice('warn', '自动检查', `${warnings.length} 处需要留意：${warnings.map(c => c.label).join('、')}`, program)
+      : notice('ok', '自动检查', '结构、篇幅和引用标记未见问题', program)];
     const warning = lastResult.citation_check?.review_warning;
     if (warning) rows.push(notice('warn', '引用核对提示', warning));
     for (const item of report.teacher_review) rows.push(teacherItem(item, report));

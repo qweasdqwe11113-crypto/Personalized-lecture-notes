@@ -48,7 +48,7 @@
   async function recognize(uploadId) {
     try {
       await api('/api/knowledge/recognize', json('POST', {upload_id: uploadId}));
-      say('正在识别知识点：按章节标题切分资料由模型细分，长资料分几部分识别，最后检查没有被覆盖的页。完成后点「审核并确认」。');
+      say('正在识别知识点：先按章节标题划分资料，再细分为知识点；较长的资料分几部分识别，最后检查是否有遗漏的页。完成后点「审核并确认」。');
       await refresh();
     } catch (e) { say(e.message, true); }
   }
@@ -138,23 +138,23 @@
     const where = ([a, b]) => rangeText(units, a, b);
     const some = (runs, shown = 6) => runs.slice(0, shown).map(where).join('、') + (runs.length > shown ? ' 等' : '');
     let text;
-    if (agent.status === 'clean') text = '每页正文都有对应的知识点，不用补漏。';
+    if (agent.status === 'clean') text = '每页正文都有对应的知识点，无需补充。';
     else if (agent.status === 'skipped') {
       const open = agent.left || agent.gaps;   // an older record has no left: every gap is open
-      text = `${agent.note}有 ${open.length} 处正文没有对应的知识点（${some(open)}），请你核对。`;
+      text = `${agent.note}有 ${open.length} 处正文没有对应的知识点（${some(open)}），请核对。`;
     }
     else {
       const done = [count('add') && `新增 ${count('add')} 个知识点`, count('extend') && `${count('extend')} 处并入前后的知识点`,
-                    count('skip') && `${count('skip')} 处不用补`].filter(Boolean);
+                    count('skip') && `${count('skip')} 处无需补充`].filter(Boolean);
       text = `有 ${agent.gaps.length} 处正文没有对应的知识点${done.length ? '：' + done.join('，') + '。' : '，没有改动。'}`;
-      if (agent.left?.length) text += `还有 ${agent.left.length} 处没来得及看（${some(agent.left)}），请你核对。`;
+      if (agent.left?.length) text += `另有 ${agent.left.length} 处未处理（${some(agent.left)}），请核对。`;
     }
     box.append(el('p', text, 'helper'));
     // Why each place needs nothing, folded like the steps below it.
     const skipped = agent.actions.filter(a => a.kind === 'skip');
     if (skipped.length) {
       const fold = el('details', undefined, 'agent-trace'), head = el('summary'), list = el('ul', undefined, 'agent-trace-steps');
-      head.append(el('span', `不用补的 ${skipped.length} 处`));
+      head.append(el('span', `无需补充的 ${skipped.length} 处`));
       for (const a of skipped) { const li = el('li', undefined, 'agent-trace-step'); li.append(el('strong', where(a.units)), el('span', a.reason)); list.append(li); }
       fold.append(head, list); box.append(fold);
     }
@@ -339,7 +339,7 @@
     const row = (text, badge, ...actions) => { const r = el('div', undefined, 'knowledge-draft'); r.append(el('span', text, badge), ...actions); return r; };
     if (d.checking) rows.push(row('正在为新知识点查重…', 'knowledge-badge running'));
     if (d.pending) rows.push(row(`有 ${d.pending} 组疑似重复的知识点`, '', button('处理', () => openPairs(), 'primary')));
-    if (d.failed && !d.checking) rows.push(row(`有一批新知识点没有查完重：${d.failed.error}`, '', button('重新检查', () => retryCheck(d.failed.id))));
+    if (d.failed && !d.checking) rows.push(row(`一批新知识点查重未完成：${d.failed.error}`, '', button('重新检查', () => retryCheck(d.failed.id))));
     return rows;
   }
   // A check this page started has finished: say what it found and show the pairs.

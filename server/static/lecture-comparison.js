@@ -28,11 +28,11 @@
   function side(title) { const box=el('section',undefined,'comparison-side');box.append(el('h4',title));return box; }
   function drawBasis(v, title) {
     const box=side(title+'：'+name(v));
-    box.append(el('p',v.mode==='none'?'这份生成输入未使用学生画像。':v.profile||'旧记录未留存学习特点。','comparison-text'));
+    box.append(el('p',v.mode==='none'?'生成时未使用学生画像。':v.profile||'旧记录未留存学习特点。','comparison-text'));
     if(v.mode!=='none') for(const state of v.states||[]) {
       box.append(el('p',`${state.name} · ${state.label||state.state}\n依据：${state.evidence??'未记录'}\n策略：${state.strategy??'未记录'}`,'comparison-text'));
     }
-    box.append(el('p',`请求模型：${v.model}；本版本保存于 ${new Date(v.version_created_at).toLocaleString('zh-CN')}。`,'helper'));
+    box.append(el('p',`生成模型：${v.model}；本版本保存于 ${new Date(v.version_created_at).toLocaleString('zh-CN')}。`,'helper'));
     if(v.reason)box.append(el('p','修订理由：'+v.reason,'helper'));
     for(const material of v.materials||[]) {
       const record=el('details',undefined,'history-card');record.append(el('summary',`M${material.id} · ${material.title}`),el('p',material.content,'comparison-text'));box.append(record);

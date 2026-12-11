@@ -10,7 +10,7 @@ function setTeachingBusy(value){for(const id of Object.values(teachingFields))$(
 // Said the way a teacher plans a lesson: how long it runs and how much of it is worked examples.
 function updateLengthNote(){
   const o=readTeachingOptions();
-  const pace={brief:'只写要点，讲的时候自己展开',standard:'按 {d} 分钟讲完来安排篇幅',detailed:'内容写得足，{d} 分钟里可能讲不完全部，可挑着用'}[o.detail]||'';
+  const pace={brief:'只写要点，授课时自行展开',standard:'按 {d} 分钟讲完来安排篇幅',detailed:'内容较充实，{d} 分钟内可能讲不完，可按需取用'}[o.detail]||'';
   $('lesson-length-note').textContent=pace.replace('{d}',o.duration||45)+'。';
   markDuration();
 }

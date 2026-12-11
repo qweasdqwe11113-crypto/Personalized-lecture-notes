@@ -378,7 +378,7 @@ def register_uploads(app, root, check_scope=None):
         """File an upload under a course or one of its classes; already收录的材料 keep their own scope."""
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            return jsonify(error='请求格式必须是 JSON 对象。'), 400
+            return jsonify(error='提交的内容格式有误，请刷新页面后重试。'), 400
         try:
             course_id, class_id = scope_ids(data)
         except ImportError as exc:

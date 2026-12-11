@@ -46,7 +46,7 @@ NUMBERED = re.compile(r'^\s*(\d{1,2}(?:\.\d{1,2}){1,3})\.?\s*([A-Za-z一-鿿][^\
 CHINESE = re.compile(r'^\s*(第[一二三四五六七八九十百零\d]{1,4}[章节])\s*([^\s\d][^\n]{0,40}?)\s*$')
 MARKDOWN = re.compile(r'^\s*(#{1,4})\s+(\S[^\n]{0,78}?)\s*#*\s*$')
 LISTED = re.compile(r'^\s*[•·\-\*]?\s*\d{1,2}(?:\.\d{1,2}){1,3}\.?\s+[A-Za-z一-鿿]')
-FAILED = '识别未完成，请检查本地模型服务后重试。'
+FAILED = '识别未完成，请检查模型设置后重试。'
 
 
 class KnowledgeError(ValueError):
@@ -292,7 +292,7 @@ class KnowledgeQueue:
     def recover(self):
         with self.db() as conn:
             conn.execute('''UPDATE knowledge_drafts SET status='failed',updated_at=now(),
-                error='本地服务已重启，识别未完成，可重新识别。' WHERE status IN ('queued','running')''')
+                error='知页已重启，识别未完成，请重新识别。' WHERE status IN ('queued','running')''')
 
     def submit(self, upload_id):
         with self.condition:
@@ -354,7 +354,7 @@ class KnowledgeQueue:
             entry = dict(units=list(span), request_sha256=prepared.sha256)
             try:
                 if failed_in_a_row >= 2:
-                    raise ModelError('skipped', '连续两部分没有识别成功，后面的部分不再调用模型')
+                    raise ModelError('skipped', '连续两部分识别失败，其余部分未再识别')
                 with self.gate:
                     output = self.call_model(prepared, lambda: None)
                 named_here, found = parse_points(output.content, span[1], span[0], allow_empty=len(plan) > 1)

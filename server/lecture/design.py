@@ -1175,7 +1175,7 @@ def report(design, context):
         ('design_objectives', '目标的检验题', not unchecked and not loose,
          '；'.join(filter(None, [
              '这些目标在讲义里没有配练习或作业：' + '；'.join(unchecked) + '。可以在「编辑正文」里补一道题，或重新生成' if unchecked else '',
-             '这些题里看不到它要检验的目标的内容：' + '、'.join(loose) + '。看一下题目是否真考到了目标' if loose else ''])) + '。'
+             '这些题里看不到它要检验的目标的内容：' + '、'.join(loose) + '。请确认题目是否确实考查了该目标' if loose else ''])) + '。'
          if unchecked or loose
          else f'{len(design["objectives"])} 条目标都配了检验它的题目，题目里也有目标的关键词；题目是否真能检验目标需教师判断。'),
         ('design_variety', '练习与例题不重复', not repeated,
@@ -1185,8 +1185,8 @@ def report(design, context):
          '；'.join(slips) + '。同一个结果在步骤、答案、检验和板书里应写同一个值。' if slips
          else '步骤、答案、检验和板书里同样位数的数值没有发现末位不一致；不同位数的近似值不比较。'),
         ('design_wording', '可以直接使用的写法', not loose_words,
-         '以下地方写了关于数据或生成过程的话、没写完的句子或英文缩写：' + '；'.join(loose_words[:6]) if loose_words
-         else '没有发现「依据诊断」「待核对」这类关于数据的话、没写完的句子或学生材料里的英文缩写；措辞是否合适需教师判断。'),
+         '以下地方出现了关于数据或生成过程的说明、不完整的句子或英文缩写：' + '；'.join(loose_words[:6]) if loose_words
+         else '未发现「依据诊断」「待核对」这类说明、不完整的句子或学生材料中的英文缩写；措辞是否合适需教师判断。'),
         ('design_focus', '重点与难点', 1 <= len(design['focus']['key_points']) <= 2,
          f'重点 {len(design["focus"]["key_points"])} 条、难点 {len(design["focus"]["difficulties"])} 条、'
          f'本课不展开 {len(design["focus"]["not_today"])} 条；取舍是否合适需教师判断。'),

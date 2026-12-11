@@ -101,7 +101,7 @@
     });
     $('profile-comparison-points').replaceChildren(...cards);
     if (!cards.length) $('profile-comparison-points').append(el('p', onlyChanges
-      ? '没有可判定的已记录变化。历史缺失信息可切换“全部知识点”查看。' : '这份旧讲义没有留存知识点范围，无法补造历史对照。', 'current-summary'));
+      ? '没有可判定的已记录变化。历史缺失信息可切换“全部知识点”查看。' : '这份较早的讲义没有保存知识点范围，无法对照当时的画像。', 'current-summary'));
   }
   async function load() {
     const token = ++session, id = lectureId;
@@ -110,7 +110,7 @@
     $('profile-comparison-filter').disabled = true;
     content.hidden = true;
     $('profile-comparison-error').hidden = true;
-    $('profile-comparison-status').textContent = '正在读取生成时快照与当前画像…';
+    $('profile-comparison-status').textContent = '正在读取生成时与当前的画像…';
     try {
       const result = await api(`/api/lectures/${id}/profile-comparison`);
       if (token !== session || !dialog.open || id !== lectureId) return;

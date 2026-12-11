@@ -191,7 +191,7 @@ def text_field(data, key, label, maximum):
 
 def check_confirmation(data):
     if not isinstance(data, dict):
-        raise ProfileError('请求格式必须是 JSON 对象。')
+        raise ProfileError('提交的内容格式有误，请刷新页面后重试。')
     if data.get('confirmed') is not True:
         raise ProfileError('请由教师确认本次画像修改。')
     revision = data.get('expected_revision')

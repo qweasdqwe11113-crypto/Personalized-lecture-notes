@@ -85,9 +85,9 @@ class AgentSettings:
             if state['tools']['status'] == 'unknown':
                 state = self.check()
         except self.unavailable:
-            return False, '暂时无法确认当前模型能否调用工具，这次没有用 Agent。'
+            return False, '暂时无法确认当前模型是否支持工具调用，本次未使用 Agent。'
         if state['tools']['status'] != 'supported':
-            return False, '当前模型不支持工具调用，这次没有用 Agent。'
+            return False, '当前模型不支持工具调用，本次未使用 Agent。'
         return True, ''
 
 

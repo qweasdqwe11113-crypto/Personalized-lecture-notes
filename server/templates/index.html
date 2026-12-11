@@ -102,7 +102,7 @@
      <button type="button" class="secondary icon-button menu-button" id="review-menu-button" popovertarget="review-menu" aria-label="更多操作" title="更多操作"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#ellipsis"></use></svg></button>
      <div id="review-menu" class="menu" popover role="group" aria-label="更多操作"><button id="adjust-section" type="button" class="secondary" title="展开、简化或更换例题，预览后另存版本。" disabled>按章节调整</button><button id="compare-profile" type="button" class="secondary" disabled>画像对照</button><button id="compare-lectures" type="button" class="secondary" disabled>讲义比较</button><button id="delete-lecture" type="button" class="secondary delete-entry" disabled>删除讲义…</button></div>
      <button type="button" class="secondary handoff-toggle" id="handoff-toggle" aria-controls="handoff-panel" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#clipboard-check"></use></svg>复核</button>
-     <button type="button" class="secondary" id="regenerate" title="按下面这排设置另写一份新讲义，这份和它的修订都会保留"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span id="regenerate-label">按新设置再写一份</span></button>
+     <button type="button" class="secondary" id="regenerate" title="按下方设置另写一份新讲义，当前讲义及其修订都会保留"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span id="regenerate-label">按新设置再写一份</span></button>
     </div>
    </header>
    <div class="settings-strip">
@@ -135,17 +135,17 @@
      <div class="form-col compose-side">
      <section class="compose-card" aria-label="对象与目标">
       <div id="course-audience-field" class="compose-field"><div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#users"></use></svg></span><div><h3><label for="course-audience">讲给谁</label></h3><p>全班一份，或为某位学生单独写</p></div></div><select id="course-audience"></select></div>
-      <div class="compose-field"><div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#target"></use></svg></span><div><h3><label for="course-goal">本次目标</label></h3><p>随勾选自动填写，可以改成自己的话</p></div></div>
-       <div class="goal-box"><textarea id="course-goal" maxlength="400" rows="2" data-autogrow placeholder="勾选知识点后自动填好，也可以自己写"></textarea><span class="goal-count" data-count-for="course-goal" aria-hidden="true"></span></div></div>
+      <div class="compose-field"><div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#target"></use></svg></span><div><h3><label for="course-goal">本次目标</label></h3><p>随勾选自动填写，可自行修改</p></div></div>
+       <div class="goal-box"><textarea id="course-goal" maxlength="400" rows="2" data-autogrow placeholder="勾选知识点后自动填写，也可自行填写"></textarea><span class="goal-count" data-count-for="course-goal" aria-hidden="true"></span></div></div>
      </section>
      <section class="compose-card" aria-label="怎么讲">
-      <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sliders-horizontal"></use></svg></span><div><h3>怎么讲</h3><p>篇幅按时长和详略自动安排，不改也可以</p></div></div>
+      <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sliders-horizontal"></use></svg></span><div><h3>怎么讲</h3><p>篇幅按时长和详略自动安排，可不修改</p></div></div>
       <div class="setting-tiles">
        <button type="button" class="setting-tile" data-setting-dialog="lesson-teaching-dialog" aria-haspopup="dialog" aria-controls="lesson-teaching-dialog"><span class="setting-tile-text"><strong>时长、课型和例题</strong><span data-teaching-summary></span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-right"></use></svg></button>
        <button type="button" class="setting-tile" data-setting-dialog="lesson-advanced-dialog" aria-haspopup="dialog" aria-controls="lesson-advanced-dialog"><span class="setting-tile-text"><strong>写作方式与资料</strong><span>先做课堂设计 · 推荐的资料取用</span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-right"></use></svg></button>
       </div>
      </section>
-     <details class="compose-card lesson-more" id="course-more"><summary><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg></span><span class="lesson-more-title"><strong>更多设置</strong><span class="helper">备注、新增知识点、名称和教案，都可以不填</span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
+     <details class="compose-card lesson-more" id="course-more"><summary><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg></span><span class="lesson-more-title"><strong>更多设置</strong><span class="helper">备注、新增知识点、名称和教案均为选填</span></span><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#chevron-down"></use></svg></summary>
       <div class="lesson-more-body">
        <div class="compose-pair">
         <div><label for="course-requirements">备注 <span class="helper">只对这一份讲义有效</span></label><textarea id="course-requirements" maxlength="2000" rows="2" data-autogrow placeholder="例如：多给一个反例"></textarea></div>
@@ -178,24 +178,24 @@
   </section>
     </div>
     <section class="paper" id="result-paper">
-     <div id="empty" class="empty composer-head">{{ mark('zy-composer is-intro') }}<div><h2>生成这节课的讲义</h2><p>选好备课和对象，点「生成讲义」。逐项看过、完成复核，就可以导出了。</p><ol class="mini-steps" aria-label="步骤"><li class="is-current">设置本节课</li><li>生成讲义</li><li>复核后导出</li></ol></div></div>
+     <div id="empty" class="empty composer-head">{{ mark('zy-composer is-intro') }}<div><h2>生成这节课的讲义</h2><p>选好备课和对象后点「生成讲义」，逐项复核完成后即可导出。</p><ol class="mini-steps" aria-label="步骤"><li class="is-current">设置本节课</li><li>生成讲义</li><li>复核后导出</li></ol></div></div>
      <div id="design-need" class="need-card design-need" hidden></div>
      <p id="progress" class="progress-line" role="status" aria-live="polite"></p>
     <ol id="gen-steps" class="gen-steps" aria-label="生成进度" hidden></ol>
     <div id="loading" class="loading-paper" hidden><div class="loading-head">{{ mark('is-busy') }}<div><strong>正在写这份讲义</strong><span>按学情和课程资料生成，完成后自动保存。</span></div></div><div class="skeleton skeleton-paper" role="status"><span class="visually-hidden">正在组织这份讲义</span><span class="skeleton-line skeleton-title"></span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-heading"></span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line"></span></div></div>
-    <div id="live-preview" class="live-preview" hidden><div class="live-head">{{ mark('zy-live is-busy') }}<strong id="live-stage">模型写作中</strong><span id="live-count" class="helper"></span></div><div id="live-sections" class="live-sections"></div><article id="live-text" class="lecture live-text"></article><p class="helper live-note">这是模型正在写的内容，尚未保存；完成后以通过程序检查并保存的版本为准。</p></div>
+    <div id="live-preview" class="live-preview" hidden><div class="live-head">{{ mark('zy-live is-busy') }}<strong id="live-stage">模型写作中</strong><span id="live-count" class="helper"></span></div><div id="live-sections" class="live-sections"></div><article id="live-text" class="lecture live-text"></article><p class="helper live-note">这是模型正在写的内容，尚未保存；完成后以通过自动检查并保存的版本为准。</p></div>
      <div id="lecture-meta" class="lecture-meta" hidden></div><button id="quality-jump" type="button" class="quality-jump" hidden></button><article id="lecture" class="lecture" hidden></article>
      <div id="review-note" class="review-note" hidden></div>
     </section>
    <section id="quality-panel" class="panel" hidden>
     <div class="section-heading"><h2>讲义检查</h2></div>
-    <p class="helper quality-intro">程序按规则查了一遍结构、题目和引用。下面是它觉得值得你看一下的地方，不一定都是错，判断以你为准。</p>
-    <h3>值得看一下</h3><div id="quality-warnings"></div>
+    <p class="helper quality-intro">已按规则自动检查结构、题目和引用。以下是需要留意的地方，不一定都有错，请教师判断。</p>
+    <h3>需要留意</h3><div id="quality-warnings"></div>
     <details id="old-issues" class="trace-section" hidden><summary id="old-issues-title">此前记录的问题</summary><div id="lecture-issues"></div></details>
     <details id="quality-details" class="trace-section"><summary>查看全部检查</summary>
      <p id="quality-summary" class="current-summary"></p><p class="helper">检查规则：<span id="quality-version"></span></p>
-     <h3>没发现问题的检查</h3><div id="automatic-checks"></div>
-     <h3>需要你判断的几项</h3><div id="teacher-checks"></div>
+     <h3>未发现问题的检查项</h3><div id="automatic-checks"></div>
+     <h3>需要教师判断的项目</h3><div id="teacher-checks"></div>
      <details class="trace-section"><summary>逐处引用与对应材料</summary><div id="citation-checks"></div></details>
      <p class="helper">自动检查不能证明数学正确性。</p>
     </details>
@@ -237,11 +237,11 @@
   </div>
    <aside class="handoff" id="handoff-panel" aria-label="复核" data-stage="todo">
     <div class="handoff-head">
-     <div class="handoff-title"><span class="handoff-eyebrow" id="handoff-eyebrow">最后一步</span><h2 id="handoff-heading">逐项过目</h2></div>
-     <div class="handoff-ring" id="handoff-ring" role="img" aria-label="已看 0 项"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.9155"></circle><circle class="ring-fill" cx="18" cy="18" r="15.9155"></circle><path class="ring-check" d="M12 18.5l4 4 8-9"></path></svg><span class="handoff-count" id="handoff-count" aria-hidden="true"></span></div>
+     <div class="handoff-title"><span class="handoff-eyebrow" id="handoff-eyebrow">最后一步</span><h2 id="handoff-heading">逐项核对</h2></div>
+     <div class="handoff-ring" id="handoff-ring" role="img" aria-label="已核对 0 项"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.9155"></circle><circle class="ring-fill" cx="18" cy="18" r="15.9155"></circle><path class="ring-check" d="M12 18.5l4 4 8-9"></path></svg><span class="handoff-count" id="handoff-count" aria-hidden="true"></span></div>
      <button type="button" class="icon-button" id="close-handoff" aria-label="关闭复核栏"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button>
     </div>
-    <p class="handoff-intro" id="handoff-intro">程序已查过结构、篇幅和引用标记。下面几项，看过一项就点一下。</p>
+    <p class="handoff-intro" id="handoff-intro">已自动检查结构、篇幅和引用标记。请逐项核对，核对完一项勾选一项。</p>
     <ul class="handoff-checks" id="handoff-checks"></ul>
     <div class="handoff-review"><button id="mark-reviewed" type="button" class="primary" disabled>完成复核</button><button id="tick-all" type="button" class="link-button handoff-tick-all" hidden>全部勾选</button><button id="edit-lecture" type="button" class="secondary" disabled>编辑正文</button></div>
     <div id="review-error" class="error" role="alert" hidden></div>
@@ -263,7 +263,7 @@
      <section class="compose-card" aria-label="出题依据">
       <div class="compose-head"><span class="compose-icon"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#file-text"></use></svg></span><div><h3><label for="quiz-topic">按哪节课出题</label></h3><p>题目紧扣这节课的目标和讲义</p></div><button id="quiz-refresh-catalog" type="button" class="chip-button">刷新</button></div>
       <select id="quiz-topic" required disabled></select>
-      <div id="quiz-lecture-link" class="quiz-lecture-link" hidden><div><strong id="quiz-lecture-label"></strong><p id="quiz-lecture-hint" class="helper">题目依据该讲义版本及其生成时的材料与画像快照出题，与课堂讲法保持一致；选择通用水平时不发送个体诊断。</p></div><button id="quiz-lecture-clear" type="button" class="secondary">取消关联</button></div>
+      <div id="quiz-lecture-link" class="quiz-lecture-link" hidden><div><strong id="quiz-lecture-label"></strong><p id="quiz-lecture-hint" class="helper">题目依据这一版讲义及其生成时的资料和画像出题，与课堂讲法一致；选择通用水平时不使用学生个人诊断。</p></div><button id="quiz-lecture-clear" type="button" class="secondary">取消关联</button></div>
       <p id="quiz-goal" class="quiz-goal"></p>
      </section>
      <section class="compose-card" aria-label="面向谁">
@@ -290,7 +290,7 @@
     </form><p id="quiz-status" class="helper" role="status" aria-live="polite"></p><div id="quiz-error" class="error" role="alert" hidden></div>
    </section>
    <div class="quiz-main"><section class="panel"><div class="section-heading"><h2 id="quiz-preview-title">题组预览</h2><div class="quiz-actions"><button id="quiz-student-view" class="secondary" type="button" aria-pressed="true">学生版</button><button id="quiz-teacher-view" class="secondary" type="button" aria-pressed="false">教师版 · 含解析</button></div></div>
-    <p id="quiz-preview-note" class="helper">学生版不含答案，教师版带解析与易错点。想和某份讲义的讲法一致，在「备课」页打开它，到「配套练习」点「配套出题」。</p>
+    <p id="quiz-preview-note" class="helper">学生版不含答案，教师版带解析与易错点。如需与某份讲义的讲法一致，请在「备课」页打开该讲义，在「配套练习」中点「配套出题」。</p>
     <div id="quiz-export" class="quiz-actions" hidden><label for="quiz-format">下载格式</label><select id="quiz-format"><option value="docx">Word (.docx)</option><option value="md">Markdown (.md)</option><option value="txt">纯文本 (.txt)</option><option value="html">网页 (.html)</option></select><a id="quiz-download" class="secondary">下载学生版</a></div>
     <div id="quiz-questions" class="quiz-questions"></div><button id="quiz-retry" class="secondary" type="button" hidden>按原输入重试</button>
    </section>
@@ -357,13 +357,13 @@
  <section class="workspace-page" id="page-materials" hidden>
   <div id="course-all-page" hidden>
    <section class="panel"><div class="section-heading"><h2 id="course-all-title">我的课程</h2><button id="toggle-new-course" class="primary" type="button" aria-expanded="false" aria-controls="new-course-form">新建课程</button></div>
-    <form id="new-course-form" class="editor-form scope-edit" hidden><div class="course-fields"><div><label for="new-course-name">课程名称</label><input id="new-course-name" maxlength="80" required placeholder="例如：高中物理、大学英语"></div><div><label for="new-course-stage">学段</label><input id="new-course-stage" list="course-stages" maxlength="40" placeholder="选择或填写学段"></div><div><label for="new-course-subject">学科</label><select id="new-course-subject"><option value="general">其他</option><option value="math">数学</option><option value="probability">概率统计</option></select></div></div><p class="helper">学科决定生成时附加的学科要求和程序检查：数学写明每步依据和前提并验算，概率统计核对概率范围和公式条件。其他学科只用通用要求。</p><label for="new-course-description">课程说明 <span class="helper">选填</span></label><textarea id="new-course-description" rows="2" maxlength="600" placeholder="教材版本、课时安排等"></textarea><div class="trace-actions"><button class="primary" type="submit">创建课程</button></div></form>
+    <form id="new-course-form" class="editor-form scope-edit" hidden><div class="course-fields"><div><label for="new-course-name">课程名称</label><input id="new-course-name" maxlength="80" required placeholder="例如：高中物理、大学英语"></div><div><label for="new-course-stage">学段</label><input id="new-course-stage" list="course-stages" maxlength="40" placeholder="选择或填写学段"></div><div><label for="new-course-subject">学科</label><select id="new-course-subject"><option value="general">其他</option><option value="math">数学</option><option value="probability">概率统计</option></select></div></div><p class="helper">学科决定生成时附加的要求和自动检查：数学要求写明每步依据和前提并验算，概率统计核对概率范围和公式条件；其他学科使用通用要求。</p><label for="new-course-description">课程说明 <span class="helper">选填</span></label><textarea id="new-course-description" rows="2" maxlength="600" placeholder="教材版本、课时安排等"></textarea><div class="trace-actions"><button class="primary" type="submit">创建课程</button></div></form>
     <p id="course-all-status" class="helper" role="status" aria-live="polite"></p>
     <div id="course-cards" class="student-roster course-cards"></div><p id="course-unassigned" class="helper"></p></section></div>
   <div id="course-home-page" hidden>
   <section class="panel scope-header"><div class="scope-header-main"><span class="scope-kicker" id="course-home-stage">课程</span><h2 id="course-home-name">课程</h2><p id="course-home-meta" class="helper"></p><p id="course-home-description" class="current-summary"></p></div>
    <div class="trace-actions"><button id="edit-course" class="secondary" type="button">编辑课程</button><a class="secondary" href="#courses">切换课程</a></div>
-   <form id="edit-course-form" class="editor-form scope-edit" hidden><div class="course-fields"><div><label for="edit-course-name">课程名称</label><input id="edit-course-name" maxlength="80" required></div><div><label for="edit-course-stage">学段</label><input id="edit-course-stage" list="course-stages" maxlength="40"></div><div><label for="edit-course-subject">学科</label><select id="edit-course-subject"><option value="general">其他</option><option value="math">数学</option><option value="probability">概率统计</option></select></div></div><p class="helper">学科决定之后生成时附加的学科要求和程序检查；已生成的讲义和课堂设计不变。</p><label for="edit-course-description">课程说明</label><textarea id="edit-course-description" rows="2" maxlength="600"></textarea><div class="trace-actions"><button class="primary" type="submit">保存课程</button><button id="cancel-course-edit" class="secondary" type="button">取消</button></div></form>
+   <form id="edit-course-form" class="editor-form scope-edit" hidden><div class="course-fields"><div><label for="edit-course-name">课程名称</label><input id="edit-course-name" maxlength="80" required></div><div><label for="edit-course-stage">学段</label><input id="edit-course-stage" list="course-stages" maxlength="40"></div><div><label for="edit-course-subject">学科</label><select id="edit-course-subject"><option value="general">其他</option><option value="math">数学</option><option value="probability">概率统计</option></select></div></div><p class="helper">学科决定之后生成时附加的要求和自动检查；已生成的讲义和课堂设计不变。</p><label for="edit-course-description">课程说明</label><textarea id="edit-course-description" rows="2" maxlength="600"></textarea><div class="trace-actions"><button class="primary" type="submit">保存课程</button><button id="cancel-course-edit" class="secondary" type="button">取消</button></div></form>
    <p id="course-home-status" class="helper" role="status" aria-live="polite"></p></section>
   <div class="record-tabs" role="tablist" aria-label="课程内容"><a href="#materials/resources" id="course-tab-resources" role="tab" aria-selected="false" aria-controls="course-panel-resources" tabindex="-1">课程资料</a><a href="#materials/knowledge" id="course-tab-knowledge" role="tab" aria-selected="false" aria-controls="course-panel-knowledge" tabindex="-1">知识点库</a><a href="#materials/classes" id="course-tab-classes" role="tab" aria-selected="false" aria-controls="course-panel-classes" tabindex="-1">班级</a></div>
   <div id="course-panel-resources" role="tabpanel" aria-labelledby="course-tab-resources" hidden><div class="resource-host" id="course-resource-host">
@@ -405,8 +405,8 @@
    <p id="course-classes-status" class="helper" role="status" aria-live="polite"></p><div id="course-class-cards" class="student-roster"></div></section></div>
   </div>
   <div hidden>
-  <div class="panel context-selector"><div><label for="material-topic-select">课程任务</label><select id="material-topic-select" disabled></select></div><p class="helper">切换课程任务后，展示对应材料；已打开讲义使用生成时的材料快照。</p></div>
-   <section class="panel sources-panel"><div class="section-heading"><div><h2>本次课程证据</h2><p class="helper">按主题知识点从 PostgreSQL 查询 · 中文整理，例题自编</p></div><span id="source-count" class="count">—</span></div><div id="sources" class="sources"></div></section>
+  <div class="panel context-selector"><div><label for="material-topic-select">课程任务</label><select id="material-topic-select" disabled></select></div><p class="helper">切换课程任务后显示对应资料；已打开的讲义使用生成时的资料。</p></div>
+   <section class="panel sources-panel"><div class="section-heading"><div><h2>本次课程证据</h2><p class="helper">按本课知识点整理的资料</p></div><span id="source-count" class="count">—</span></div><div id="sources" class="sources"></div></section>
   </div>
  </section>
  <section class="workspace-page" id="page-grading" hidden>
@@ -522,21 +522,21 @@
      <div><label for="{{ key }}-model">模型名称</label><input id="{{ key }}-model" name="{{ key }}-model" list="{{ key }}-models" maxlength="2048" placeholder="{{ example }}" autocomplete="off" {{ 'required' if key != 'vlm' else '' }} disabled><datalist id="{{ key }}-models"></datalist><p class="helper"><button id="{{ key }}-list-models" class="link-button" type="button" disabled>获取模型列表</button> 读出这个服务提供的模型，可在输入框里选择。</p></div>
      <div class="model-config-secret"><label for="{{ key }}-api-key">API 密钥</label><input id="{{ key }}-api-key" name="{{ key }}-api-key" type="password" maxlength="2048" autocomplete="new-password" placeholder="未配置，可填写新密钥" disabled><label class="model-config-clear"><input id="{{ key }}-clear-key" type="checkbox" disabled>清除已保存密钥</label><p class="helper">留空保留原密钥；换成另一个服务的地址后要重新填写。无鉴权服务可不设置密钥，已有密钥可勾选清除。</p></div>
     </div>
-    <div class="model-config-test"><button id="test-{{ key }}" class="secondary" type="button" disabled>测试{{ '图片识别' if key == 'vlm' else '向量接口' if key == 'embedding' else '文本生成' }}</button><p id="{{ key }}-test-status" class="helper" role="status" aria-live="polite">尚未测试</p></div>
+    <div class="model-config-test"><button id="test-{{ key }}" class="secondary" type="button" disabled>测试{{ '图片识别' if key == 'vlm' else '文本嵌入' if key == 'embedding' else '文本生成' }}</button><p id="{{ key }}-test-status" class="helper" role="status" aria-live="polite">尚未测试</p></div>
    </section>
    {% endfor %}
    <p class="helper" data-settings="quick llm vlm embedding">保存后重启服务生效。手动填写时，测试用当前填写的内容，测试成功后点「保存配置」。</p>
   </form>
 <section class="panel" data-settings="service"><div class="section-heading"><h2>服务检测</h2><button id="check-health" class="secondary" type="button">重新检测</button></div><p id="health-summary" class="helper" role="status">读取配置状态…</p><p class="helper">课程、学生和讲义都保存在这台电脑上；生成内容时，只把需要的材料发给你配置的模型服务。详见「隐私说明」。</p></section>
 <section class="panel agents-panel" data-settings="agents" aria-labelledby="agents-title"><div class="section-heading"><h2 id="agents-title">Agent</h2><button id="check-agents" class="secondary" type="button" disabled>检测工具调用</button></div>
- <p class="helper">阅卷、学情补充、出题核对、知识点补漏和查重里判断难的部分交给 Agent：由模型决定调用哪些程序工具，比如重新识读、检索资料、复算。结果仍是草稿，由你确认；Agent 不会修改学生画像。</p>
+ <p class="helper">阅卷、学情补充、出题核对、知识点补漏和查重中较难判断的部分交给 Agent 处理：由模型决定使用哪些工具，例如重新识读、检索资料、复算。结果仍是草稿，需由你确认；Agent 不会修改学生画像。</p>
  <p id="agents-tools" class="agents-tools helper" role="status" aria-live="polite">正在读取…</p>
  <div class="agents-switches">
-  <label class="settings-check"><input type="checkbox" data-agent="grading" disabled>阅卷 Agent</label><p class="helper">逐题复查看不清、拿了部分分或没有参考答案的题。</p>
-  <label class="settings-check"><input type="checkbox" data-agent="retrieval" disabled>学情检索 Agent</label><p class="helper">按学生的错因到整门课里找前置知识的例题和讲解，作为学情补充。</p>
-  <label class="settings-check"><input type="checkbox" data-agent="quiz" disabled>出题核对 Agent</label><p class="helper">出题后独立求解、复算和查重，答案对不上的题重出或交给你核对。</p>
-  <label class="settings-check"><input type="checkbox" data-agent="knowledge" disabled>知识点补漏 Agent</label><p class="helper">识别知识点后，查看没有被任何知识点覆盖的正文页，补上漏掉的知识点或延伸相邻知识点的范围。</p>
-  <label class="settings-check"><input type="checkbox" data-agent="duplicates" disabled>知识点查重 Agent</label><p class="helper">每次确认一批知识点后，找出与知识点库中意思相同、名称不同的知识点，列出来由你决定是否合并。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="grading" disabled>阅卷 Agent</label><p class="helper">逐题复查识读不清、得部分分或没有参考答案的题。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="retrieval" disabled>学情检索 Agent</label><p class="helper">根据学生的错因，从整门课中查找前置知识的例题和讲解，作为学情补充。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="quiz" disabled>出题核对 Agent</label><p class="helper">出题后独立求解、复算和查重；答案不一致的题重出，或交由你核对。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="knowledge" disabled>知识点补漏 Agent</label><p class="helper">识别知识点后，检查未被任何知识点覆盖的正文页，补充遗漏的知识点，或扩展相邻知识点的范围。</p>
+  <label class="settings-check"><input type="checkbox" data-agent="duplicates" disabled>知识点查重 Agent</label><p class="helper">每次确认一批知识点后，找出与知识点库中意思相同、名称不同的知识点，列出后由你决定是否合并。</p>
  </div>
  <p id="agents-status" class="helper" role="status" aria-live="polite"></p>
 </section>
@@ -560,10 +560,10 @@
  <div class="privacy-items">
   <div><h3>数据存在这台电脑上</h3><p>课程、学生档案、讲义和上传的资料都保存在本机的数据目录里。知页没有账号，不会把这些内容上传到我们的服务器。</p></div>
   <div><h3>只把需要的内容发给模型服务</h3><p>生成讲义、出题、阅卷和识别知识点时，以及备课页按学情查找补充资料时（学情检索 Agent，可在「Agent」里关掉），会把本次用到的目标、知识点、资料片段和学情发给你在「设置」里配置的模型服务。云服务会按服务商自己的隐私政策处理这些内容；用本机模型时内容不出这台电脑。</p></div>
-  <div><h3>学生姓名不发出去</h3><p>为某个学生生成讲义、练习和课件时，发给模型的请求里用「该生」代替学生姓名。</p></div>
+  <div><h3>不发送学生姓名</h3><p>为某个学生生成讲义、练习和课件时，发给模型的请求里用「该生」代替学生姓名。</p></div>
   <div><h3>密钥只存在本机</h3><p>模型服务的密钥保存在数据目录的配置文件里，界面上不再显示，只发给你保存它时填写的那个服务地址。</p></div>
   <div><h3>什么时候会联网</h3><p>除了调用模型服务、用「网址上传」读取你填写的网页，只有检查更新时会访问 GitHub 读取最新版本号（可在「关于知页」里关掉启动时检查）；点「使用说明」「问题反馈」会在浏览器里打开 GitHub 上的页面。知页不收集使用数据。</p></div>
-  <div><h3>删除</h3><p>在各页面删除的课程、学生和讲义会从数据库中删除。卸载程序不会删除数据目录，不再使用时可以自己删掉它。</p></div>
+  <div><h3>删除</h3><p>在各页面删除的课程、学生和讲义会从数据库中删除。卸载程序不会删除数据目录，不再使用时可手动删除。</p></div>
  </div>
 </section>
 <section class="panel about-panel" data-settings="about" aria-labelledby="about-title">
@@ -662,15 +662,15 @@
   <dl id="trace-metadata" class="trace-metadata"></dl>
   <section class="trace-section"><h3>本次要求与生成依据</h3><pre id="trace-context-summary" class="trace-text"></pre></section>
   <section class="trace-section dev-only"><h3>系统提示词全文</h3><pre id="trace-system" class="trace-text"></pre></section>
-  <details class="trace-section dev-only"><summary>动态用户消息原文</summary><pre id="trace-user" class="trace-text"></pre></details>
+  <details class="trace-section dev-only"><summary>用户消息原文</summary><pre id="trace-user" class="trace-text"></pre></details>
   <details class="trace-section dev-only"><summary>模型与请求参数</summary><pre id="trace-parameters" class="trace-text"></pre></details>
-  <details class="trace-section dev-only"><summary>完整请求体原文</summary><pre id="trace-body" class="trace-text"></pre></details>
+  <details class="trace-section dev-only"><summary>完整请求原文</summary><pre id="trace-body" class="trace-text"></pre></details>
   <section id="trace-output-section" class="trace-section" hidden><h3 id="trace-output-title"></h3><pre id="trace-output" class="trace-text"></pre></section>
  </div>
  </div>
 </dialog>
 <dialog id="lecture-editor" aria-labelledby="lecture-editor-title">
- <div class="editor-top"><div class="editor-heading"><div><h2 id="lecture-editor-title">编辑讲义</h2><p id="lecture-editor-base" class="helper"></p></div><button id="close-lecture-editor" class="secondary" type="button">关闭</button></div><div id="lecture-editor-error" class="error" role="alert" hidden></div><p id="lecture-editor-status" class="helper" role="status" aria-live="polite"></p><button id="reload-lecture-review" class="secondary" type="button" hidden>保留我改的内容，重新读取</button></div>
+ <div class="editor-top"><div class="editor-heading"><div><h2 id="lecture-editor-title">编辑讲义</h2><p id="lecture-editor-base" class="helper"></p></div><button id="close-lecture-editor" class="secondary" type="button">关闭</button></div><div id="lecture-editor-error" class="error" role="alert" hidden></div><p id="lecture-editor-status" class="helper" role="status" aria-live="polite"></p><button id="reload-lecture-review" class="secondary" type="button" hidden>保留我的修改，重新读取</button></div>
  <div class="dialog-body" id="lecture-editor-content" hidden>
   <form id="revision-form" class="editor-form">
    <div class="revision-compare"><div class="revision-source"><label for="revision-content">讲义正文（Markdown）</label><textarea id="revision-content" rows="18" maxlength="16000" required></textarea></div><section class="revision-preview-pane" aria-labelledby="revision-preview-label"><h3 id="revision-preview-label">预览（与讲义页面显示一致，随输入更新）</h3><article id="revision-preview" class="lecture section-preview revision-preview"></article></section></div>
@@ -727,7 +727,7 @@
  <div class="dialog-body">
   <section id="ppt-design" class="ppt-design" hidden aria-labelledby="ppt-design-title">
    <h3 id="ppt-design-title">按课堂设计排版的课件</h3>
-   <p class="helper">程序按这节课的课堂设计直接排版：例题、顺序和符号与学生学案、教师用书相同，公式是可编辑的文字，讲法、答案和学情写在演讲者备注里。下面可以按段调整顺序、删页、改文字、压页数，或者写意见让模型改；改过的地方会标出「与学案不同」，学案和教师用书不变。课件和讲义一样，上课前请老师核对。</p>
+   <p class="helper">按这节课的课堂设计直接排版：例题、顺序和符号与学生学案、教师用书一致，公式为可编辑文字，讲法、答案和学情写在演讲者备注里。可在下方按环节调整顺序、删除页面、修改文字、压缩页数，或写下意见交给模型修改；修改过的地方标为「与学案不同」，学案和教师用书不变。与讲义一样，课件在上课前也需教师核对。</p>
    <div class="ppt-design-actions"><label for="ppt-design-template">模板</label><select id="ppt-design-template"></select><a id="ppt-design-download" class="primary" href="#">下载可编辑 PPTX</a><button id="ppt-design-model" type="button" class="secondary">改用模型改编</button></div>
    <p id="ppt-design-status" class="helper" role="status" aria-live="polite"></p>
    <ol id="ppt-design-outline" class="ppt-design-outline"></ol>
@@ -763,7 +763,7 @@
 <dialog id="package-dialog" class="package-dialog" aria-labelledby="package-title">
  <div class="editor-top"><div class="editor-heading"><div><h2 id="package-title">导出授课包</h2><p id="package-source" class="helper"></p></div><button id="close-package" type="button" class="secondary">关闭</button></div></div>
  <div class="dialog-body">
-  <p class="helper">把正在看的这版讲义和选好的练习、课件打成一个包。只用已保存的内容，不再调用模型。</p>
+  <p class="helper">将当前阅读的讲义版本与所选练习、课件打包下载。只使用已保存的内容，不会再调用模型。</p>
   <form id="package-form" class="package-form">
    <label for="package-quiz">配套练习</label><select id="package-quiz"><option value="">不包含练习</option></select>
    <label for="package-deck">授课课件</label><select id="package-deck"><option value="">不包含课件</option></select>
@@ -772,7 +772,7 @@
   <details class="package-contents-box"><summary>包里有什么</summary><ul class="package-contents"><li><strong>教师授课手册</strong>：授课概览、学生档案与讲解安排、讲义正文、练习答案解析、材料来源</li><li><strong>学生练习</strong>：不含答案和学生信息，可直接打印</li><li><strong>授课课件</strong>：可编辑 PPTX</li><li><strong>原文件</strong>：手册和讲义的 Markdown 版，便于再编辑</li></ul></details>
   <p id="package-status" class="helper" role="status" aria-live="polite"></p>
   <div class="package-actions"><a id="package-download" class="primary" href="#">下载授课包</a><button id="package-new-quiz" type="button" class="secondary">先为这份讲义出题</button></div>
-  <p class="helper">内容由模型生成，用之前请先复核。学生档案、教师用书、含答案的学案和题目教师版只给教师看，不要和学生材料一起发。</p>
+  <p class="helper">内容由模型生成，用之前请先复核。学生档案、教师用书、含答案的学案和题目教师版只给教师看，请勿与学生材料一同分发。</p>
  </div>
 </dialog>
 <link rel="stylesheet" href="/static/packages.css"><script defer src="/static/packages.js"></script>
@@ -784,7 +784,7 @@
       <div class="teaching-wide"><label for="lesson-detail">讲得多细</label><select form="generate-form" id="lesson-detail" data-segmented="cards"><option value="brief" data-note="只列要点和关键步骤">简明提纲</option><option value="standard" selected data-note="每一步讲清楚，适合多数课">常规讲解</option><option value="detailed" data-note="多给提示、追问和易错点">详细讲解</option></select><p id="lesson-length-note" class="helper" role="status"></p></div>
       <div><label for="lesson-examples">完整例题</label><div class="stepper"><button type="button" class="stepper-button" data-step="-1" aria-label="少一道例题"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#minus"></use></svg></button><input form="generate-form" id="lesson-examples" type="number" min="0" max="6" step="1" value="2" required><span class="stepper-unit">道</span><button type="button" class="stepper-button" data-step="1" aria-label="多一道例题"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg></button></div></div>
       <div><label for="lesson-exercises">课堂练习</label><div class="stepper"><button type="button" class="stepper-button" data-step="-1" aria-label="少一道练习"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#minus"></use></svg></button><input form="generate-form" id="lesson-exercises" type="number" min="0" max="10" step="1" value="3" required><span class="stepper-unit">道</span><button type="button" class="stepper-button" data-step="1" aria-label="多一道练习"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg></button></div></div>
-     </div><p class="helper teaching-foot">讲义写给老师自己用：含讲解步骤、课堂提问、错误引导和参考答案，时间分配是建议。</p></fieldset></div>
+     </div><p class="helper teaching-foot">讲义供教师本人使用：含讲解步骤、课堂提问、错误引导和参考答案，时间分配仅供参考。</p></fieldset></div>
  <div class="lesson-dialog-footer"><span>设置会保留到本次生成</span><button type="button" class="primary" data-close-setting>完成</button></div>
 </dialog>
 <dialog id="lesson-advanced-dialog" class="lesson-settings-dialog" aria-labelledby="lesson-advanced-title">
@@ -792,9 +792,9 @@
  <div class="dialog-body"><p class="lesson-dialog-intro">选择本次讲义的生成依据与材料取用方式。</p>
   <div class="setup-field"><label for="personalization-mode">生成依据</label><select id="personalization-mode"><option value="profile">使用学生画像</option><option value="none">无画像对照 · 通用讲义</option></select></div>
   <div class="setup-field"><label for="retrieval-mode">材料取用方式</label><select id="retrieval-mode"><option value="anchored" selected>本课知识点的全部资料 + 整门课补充（推荐）</option><option value="hybrid">从整门课查找相关片段</option><option value="sql">只用本课知识点的全部资料</option><option value="vector">只从本课资料里挑相关片段</option></select><p id="retrieval-note" class="helper" role="status" aria-live="polite">默认提供本课知识点的全部资料，再按学情从整门课检索补充片段。</p><p class="helper">推荐方式按备课确认的知识点读取全部资料，保证本课内容完整；学生或班级有诊断错因时，从整门课（不含后面的章节）检索相关片段补充，例如前面学过的内容。资料超过 16000 字时按本课目标选取节选。整门课检索不保证读全本课资料，作对照用。片段在「课程资料依据」里确认。</p></div>
-  <div class="setup-field"><label for="generation-mode">写作方式</label><select id="generation-mode"><option value="designed-v1">先做课堂设计，再按环节写（推荐）</option><option value="sectioned-v1" hidden>先列大纲，再分章节写</option><option value="single">一次写完整篇</option></select><p class="helper">课堂设计先定重点难点、各环节时间和全课的例题练习，程序核对时间与数量后再按环节写教师详案；题目只写一次，各处引用同一份。</p>
-   <label class="check-row" for="design-review"><input id="design-review" type="checkbox" checked> 写详案前先让我确认课堂设计</label><p class="helper">确认时可以改时间、重点和题目，或让模型按意见重做。批量生成不停下确认。</p></div>
-  <div class="setup-field"><label for="lecture-format">公式与图</label><select id="lecture-format"><option value="rich-v1">LaTeX 公式、表格与程序绘制的图</option><option value="plain" hidden>纯文本公式</option></select><p class="helper">图由程序按讲义里写明的数据绘制，并核对概率之和、代回检验等自身一致性；是否与正文对应仍需教师核对。</p></div>
+  <div class="setup-field"><label for="generation-mode">写作方式</label><select id="generation-mode"><option value="designed-v1">先做课堂设计，再按环节写（推荐）</option><option value="sectioned-v1" hidden>先列大纲，再分章节写</option><option value="single">一次写完整篇</option></select><p class="helper">先确定重点难点、各环节时间和全课的例题练习，自动核对时间与题量后，再按环节写教师详案；题目只写一次，各处引用同一份。</p>
+   <label class="check-row" for="design-review"><input id="design-review" type="checkbox" checked> 写详案前先让我确认课堂设计</label><p class="helper">确认时可以改时间、重点和题目，或让模型按意见重做。批量生成时不暂停等待确认。</p></div>
+  <div class="setup-field"><label for="lecture-format">公式与图</label><select id="lecture-format"><option value="rich-v1">LaTeX 公式、表格与自动绘制的图</option><option value="plain" hidden>纯文本公式</option></select><p class="helper">图按讲义中写明的数据自动绘制，并核对概率之和、代回检验等是否自洽；与正文是否对应仍需教师核对。</p></div>
  </div><div class="lesson-dialog-footer"><span>设置用于本次生成</span><button type="button" class="primary" data-close-setting>完成</button></div>
 </dialog>
 <dialog id="attach-dialog" class="lesson-settings-dialog attach-dialog" aria-labelledby="attach-dialog-title">
@@ -822,11 +822,11 @@
  <div class="lesson-dialog-header"><h2 id="duplicates-title">疑似重复的知识点</h2><button type="button" class="lesson-dialog-close" id="duplicates-close" aria-label="关闭疑似重复窗口"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
  <div class="dialog-body"><p class="lesson-dialog-intro" id="duplicates-meta"></p>
   <div id="duplicates-agent" class="knowledge-agent" hidden></div>
-  <p class="helper">勾选的两条合并成一条：资料、学生记录和用到它的备课都转到保留的那条上，名称用你选的。没有勾选的记为「不是重复」，以后不再提示。</p>
+  <p class="helper">勾选的每组合并为一条：资料、学生记录和使用它的备课都转到保留的知识点上，名称采用你选定的。未勾选的记为「不是重复」，以后不再提示。</p>
   <div class="batch-tools"><button type="button" class="secondary" id="duplicates-all">全选</button><button type="button" class="secondary" id="duplicates-clear">全不选</button></div>
   <ol id="duplicates-pairs" class="duplicate-pairs"></ol>
   <p id="duplicates-status" class="helper" role="status" aria-live="polite"></p>
- </div><div class="lesson-dialog-footer"><span id="duplicates-summary"></span><button type="button" class="secondary" id="duplicates-later">稍后处理</button><button type="button" class="secondary" id="duplicates-dismiss">都不是重复</button><button type="button" class="primary" id="duplicates-submit">合并选中的</button></div>
+ </div><div class="lesson-dialog-footer"><span id="duplicates-summary"></span><button type="button" class="secondary" id="duplicates-later">稍后处理</button><button type="button" class="secondary" id="duplicates-dismiss">全部不是重复</button><button type="button" class="primary" id="duplicates-submit">合并所选</button></div>
 </dialog>
 <dialog id="batch-dialog" class="lesson-settings-dialog batch-dialog" aria-labelledby="batch-title">
  <div class="lesson-dialog-header"><h2 id="batch-title">为班内学生逐个生成</h2><button type="button" class="lesson-dialog-close" data-close-setting aria-label="关闭批量生成"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
@@ -889,9 +889,9 @@
 <script defer src="/static/deletion.js"></script>
 
 <dialog id="rewrite-dialog" class="lesson-settings-dialog rewrite-dialog" aria-labelledby="rewrite-dialog-title">
- <div class="lesson-dialog-header"><h2 id="rewrite-dialog-title">设置没有变，还要再写一份吗？</h2><button type="button" class="lesson-dialog-close" id="rewrite-dialog-close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
- <div class="dialog-body"><p class="lesson-dialog-intro">下面这排设置和这份讲义生成时一样。再写一份会重新调用模型，用几分钟写出另一份讲义；这份讲义、它的修订和复核记录都会保留。</p>
-  <p class="helper">只想改这份讲义里的内容，用复核栏的「编辑正文」，或「⋯」里的「按章节调整」，不用整份重写。</p></div>
+ <div class="lesson-dialog-header"><h2 id="rewrite-dialog-title">设置未改动，仍要再写一份吗？</h2><button type="button" class="lesson-dialog-close" id="rewrite-dialog-close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button></div>
+ <div class="dialog-body"><p class="lesson-dialog-intro">当前设置与这份讲义生成时相同。再写一份会重新调用模型，需要几分钟；这份讲义及其修订和复核记录都会保留。</p>
+  <p class="helper">如只需修改这份讲义的内容，可使用复核栏的「编辑正文」或「⋯」中的「按章节调整」，无需整份重写。</p></div>
  <div class="lesson-dialog-footer"><button type="button" class="secondary" id="rewrite-dialog-settings">先修改设置</button><button type="button" class="secondary" id="rewrite-dialog-cancel">取消</button><button type="button" class="primary" id="rewrite-dialog-confirm">仍然再写一份</button></div>
 </dialog>
 

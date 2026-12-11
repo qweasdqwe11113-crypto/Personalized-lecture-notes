@@ -149,10 +149,10 @@ def build_pptx(deck, source, context):
             'presentationml.slide')
         put(f'ppt/slides/_rels/slide{i}.xml.rels', relationships([
             ('rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'), ('rId2', 'notesSlide', f'../notesSlides/notesSlide{i}.xml')]))
-        notes = (slide['notes'] + '\n\n本页材料依据（仅编号有效性经过程序检查，支持关系需人工核对）：\n'
+        notes = (slide['notes'] + '\n\n本页资料依据（只自动核对了编号是否有效，是否支持表述需教师核对）：\n'
                  + source_notes(slide, context) + f'\n\n讲义 #{source["lecture_id"]} / {version}；源版本保存时状态：'
-                 + source['source_status'] + '\n课件为独立 AI 改编稿，源版本审核状态不代表课件已审核。'
-                 + f'\n源正文 SHA-256：{source["content_sha256"]}\n生成记录：{source.get("run_id", "见网页生成记录")}')
+                 + source['source_status'] + '\n课件为单独的 AI 改编稿，讲义的复核状态不代表课件已复核。'
+                 + f'\n源正文 SHA-256：{source["content_sha256"]}\n生成记录：{source.get("run_id", "见知页中的生成记录")}')
         note_shape = textbox(2, '教师讲稿', notes.splitlines(), 60, 40, 600, 840, 1200)
         # Body placeholder makes notes visible in PowerPoint's Notes pane.
         note_shape = note_shape.replace('<p:nvPr/>', '<p:nvPr><p:ph type="body" idx="1"/></p:nvPr>', 1)

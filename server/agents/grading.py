@@ -88,12 +88,12 @@ def reasons(question):
     """Why the program hands this question to the agent; [] keeps the first pass as it is."""
     found = []
     if question['status'] == 'needs_review':
-        found.append('第一遍没能评分（看不清、对不上或答案冲突）')
+        found.append('第一遍未能评分（识读不清、无法对应或答案冲突）')
     if question['basis'] == 'inferred':
         found.append('没有参考答案，答案由模型推导')
     score = question['score']
     if score is not None and 0 < score < question['max_score']:
-        found.append('拿了部分分')
+        found.append('得了部分分')
     for label, text in (('学生作答', question['student_answer']), ('第一遍评语', question['feedback'])):
         findings = mathcheck.check_text(text)['findings']
         if findings:
@@ -471,7 +471,7 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
     record['selected'] = [dict(number=q['number'], reasons=why, by='agent' if why[0].startswith(AGENT_PICK) else 'program')
                           for q, why in picked]
     record['triage'] = dict(version=TRIAGE_VERSION, agent=outcome.record(), added=[c['number'] for c in added],
-                            note='' if outcome.finished else f'{outcome.note or "通读没有做完"}，只复查程序挑出的题。')
+                            note='' if outcome.finished else f'{outcome.note or "通读未完成"}，只复查自动检查挑出的题。')
     if outcome.status == 'error':
         stopped = '模型调用失败，其余题沿用第一遍，请核对。'
     record['steps'] = PAPER_STEPS - budget
@@ -502,7 +502,7 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
                 entry.update(action=action, to_score=updated['score'])
             else:
                 entry.update(action='unfinished', to_score=question['score'],
-                             note=f'{outcome.note or "Agent 没有做完"}，这题沿用第一遍，请核对。')
+                             note=f'{outcome.note or "Agent 未完成"}，这题沿用第一遍，请核对。')
                 if outcome.status == 'error':
                     stopped = '模型调用失败，其余题沿用第一遍，请核对。'
             entry.update(agent=outcome.record(), reads=reads)
@@ -522,7 +522,7 @@ def check_paper(result, paper, *, call_model, gate, model, validate, progress=No
     try:
         final = validate(json.dumps({'questions': merged}, ensure_ascii=False))
     except ValueError:
-        record['note'] = '核对后的结果没有通过校验，已沿用第一遍。'
+        record['note'] = '核对结果格式有误，已沿用第一遍评分。'
         return result, record, requests
     return final, record, requests
 

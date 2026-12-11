@@ -39,8 +39,8 @@
   function setStatus(message){$('quiz-status').textContent=message;}
   // Questions written for a designed lesson carry $…$ formulas in the handout's notation; app.js inline() typesets them.
   const rich=(tag,text,cls)=>{const node=el(tag,undefined,cls);if(String(text).includes('$'))inline(node,String(text));else node.textContent=text;return node;};
-  const plainHint='题目依据该讲义版本及其生成时的材料与画像快照出题，与课堂讲法保持一致；选择通用水平时不发送个体诊断。';
-  const designedHint='这节课按课堂设计上课：题目按学习目标分配（下方列出每条目标对应的题号），沿用学案的符号和公式写法，不照抄课上的前测、例题、练习和学案上的课后作业。选择通用水平时不发送个体诊断。';
+  const plainHint='题目依据这一版讲义及其生成时的资料和画像出题，与课堂讲法一致；选择通用水平时不使用学生个人诊断。';
+  const designedHint='这节课按课堂设计上课：题目按学习目标分配（下方列出每条目标对应的题号），沿用学案的符号和公式写法，不照抄课上的前测、例题、练习和学案上的课后作业。选择通用水平时不使用学生个人诊断。';
   const versionLabel=n=>n?'R'+n:'原稿';
   function drawLink(){
     $('quiz-lecture-link').hidden=!linked;
@@ -99,8 +99,8 @@
     const value=$('quiz-student').value,isClass=value.startsWith('class:'),student=roster.find(s=>String(s.id)===value);
     $('quiz-level').querySelector('option[value=profile]').disabled=!student&&!isClass;
     if(!student&&!isClass&&$('quiz-level').value==='profile')$('quiz-level').value='standard';
-    $('quiz-profile-note').textContent=$('quiz-level').value!=='profile'?'按所选水平设定先修要求，不发送学生个人画像；题目难度另行选择。':
-      isClass?'依据班级画像中各知识点的掌握分布安排分层题目；不发送学生姓名，班级资料只用于本班。':'依据所选学生的长期画像安排重点；未知状态不会自动当作薄弱点。';
+    $('quiz-profile-note').textContent=$('quiz-level').value!=='profile'?'按所选水平设定先修要求，不使用学生个人画像；难度另行选择。':
+      isClass?'依据班级画像中各知识点的掌握分布安排分层题目；不使用学生姓名，班级资料只用于本班。':'依据所选学生的长期画像安排重点；未知状态不会自动当作薄弱点。';
   }
   function selectTopic(){
     const topic=catalog[$('quiz-topic').value];
@@ -248,7 +248,7 @@
     event.preventDefault();if(submitting)return;
     const types=Array.from(document.querySelectorAll('input[name=quiz-type]:checked'),n=>n.value);
     if(!types.length){showError('请至少选择一种题型。');return;}
-    submitting=true;$('quiz-generate').disabled=true;showError('');setStatus('正在固定出题设置并提交…');
+    submitting=true;$('quiz-generate').disabled=true;showError('');setStatus('正在提交…');
     try{
       const data=formData();
       const row=await api('/api/quizzes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});

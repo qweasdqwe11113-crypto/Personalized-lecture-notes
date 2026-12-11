@@ -258,7 +258,7 @@ async function watchPresentationJob(id) {
     }
     while(token === session) {
       message(`${labels[job.status]}` + (job.status === 'queued' ? ` · 等待位置 ${job.queue_position}` : '') + '。关闭窗口后可从「记录 → 讲义记录 → 后台任务」恢复。');
-      if(job.confirmation_pending) throw new Error('任务结束状态尚未确认，请到「记录 → 讲义记录 → 生成历史」核查并重启本地服务。');
+      if(job.confirmation_pending) throw new Error('任务结束状态尚未确认，请到「记录 → 讲义记录 → 生成历史」查看，必要时重启知页。');
       if(job.status === 'succeeded') {
         const data = await api('/api/presentations/' + job.run_id);
         if(token === session) drawDeck(data);
@@ -284,7 +284,7 @@ openButton.onclick = async () => {
   source = {id:lastResult.id, revision_number:lastResult.revision_number || 0};
   working = false; $('ppt-submit').disabled = false; resetPreview();
   $('ppt-source').textContent = `依据当前阅读的版本：${version(source.revision_number)}。`;
-  message('先设置大致页数，再生成课件。程序按所选模板排版，实际页数可能相差两三页。');
+  message('先设置大致页数，再生成课件。按所选模板排版，实际页数可能相差两三页。');
   $('ppt-history').replaceChildren();
   const designed = Boolean(lastResult.context?.lesson_design);
   showDesign(designed ? source.id : null);
@@ -300,7 +300,7 @@ $('ppt-form').onsubmit = async e => {
   e.preventDefault(); if(working || !source) return;
   working = true; $('ppt-submit').disabled = true; resetPreview();
   const token = ++session, frozen = {...source};
-  message('正在固定讲义版本并提交课件任务…');
+  message('正在提交课件任务…');
   try {
     const job = await api(`/api/lectures/${frozen.id}/presentations`, {method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({base_revision:frozen.revision_number, slide_count:Number($('ppt-count').value), instruction:$('ppt-instruction').value, template_id:$('ppt-template').value})});
