@@ -31,9 +31,11 @@ _ABOUT = re.compile(r'对应(?:学习)?目标\s*\d+|(?:与|和)[^。，；]{0,12
                     r'|本题(?:主要)?考查|讲义(?:要点|第\s*\d+)|课堂第\s*\d+\s*环节|(?:需|需要|请)(?:教师)?(?:复核|核对)|仅供参考')
 _SENTENCE = re.compile(r'[^。！？\n]+[。！？]?|\n')
 # A model correcting itself in the answer or analysis (「等等，重新核验……调整数值……」): the stem, options and
-# answer it wrote do not agree, so the question goes back rather than to the teacher.
+# answer it wrote do not agree, so the question goes back rather than to the teacher. 「不匹配」 alone is ordinary
+# subject wording (「序号与期望的不匹配」 in networking); only a mismatch with the options, answer or stem counts.
 _SCRATCH = re.compile(r'(?:^|[。！？\n…])\s*等等[，,]|重新(?:核验|审视|审题)|需(?:要)?修正|上面(?:的)?答案|调整(?:数值|数据)'
-                      r'|选项中(?:没有|无)|题目设计|不匹配|这也不整')
+                      r'|选项中(?:没有|无)|题目设计|这也不整'
+                      r'|(?:选项|答案|题干|题目)(?:都|均)?不匹配|与[^。，；]{0,4}(?:选项|答案|题干|题目)[^。，；]{0,6}不匹配')
 
 
 class QuizError(ValueError):
@@ -842,7 +844,7 @@ def register_quizzes(app, db, queue, catalog, context_builder, model, answer_che
             rows = conn.execute('''SELECT id,status,created_at,options,error_message,topic_key,context->'topic'->>'title' AS title,
                 context->'student'->>'name' AS student_name,(context->'lecture'->>'id')::bigint AS lecture_id,
                 (context->'lecture'->>'revision')::int AS lecture_revision,
-                context ? 'lecture' AND NOT EXISTS (SELECT 1 FROM lectures l WHERE l.id::text=context->'lecture'->>'id')
+                context ? 'lecture' AND NOT EXISTS (SELECT 1 FROM lectures l WHERE l.id::text=quiz_jobs.context->'lecture'->>'id')
                     AS lecture_deleted FROM quiz_jobs
                 WHERE %s='' OR context->'lecture'->>'id'=%s ORDER BY created_at DESC LIMIT 50''',
                 (lecture, lecture)).fetchall()
