@@ -2,7 +2,7 @@
 (() => {
   const labels = {reading:'正在提取题目与作答…', grading:'正在逐题批改…', checking:'正在逐题核对…', completed:'阅卷完成 · 建议评分需教师复核', failed:'阅卷失败'};
   const BUSY = ['reading', 'grading', 'checking'];
-  // What the 阅卷 Agent did with one question (agents/grading.py ACTIONS), in the words of the 处理 line.
+  // What the 阅卷复查 Agent did with one question (agents/grading.py ACTIONS), in the words of the 处理 line.
   function reviewText(review, q) {
     const points = value => value === null ? '待核对' : `${value} 分`;
     switch (review.action) {
@@ -19,14 +19,14 @@
     if (!agent.ran) return agent.reason || '';
     const done = agent.questions || [], count = action => done.filter(e => e.action === action).length;
     // Records from before the whole-paper read have no triage.
-    if (!agent.selected?.length) return agent.triage ? '阅卷 Agent 通读了整份，没有需要复查的题。' : '阅卷 Agent：第一遍没有需要复查的题。';
+    if (!agent.selected?.length) return agent.triage ? '阅卷复查 Agent 通读了整份，没有需要复查的题。' : '阅卷复查 Agent：第一遍没有需要复查的题。';
     const parts = [['changed', '题已改分'], ['escalated', '题交教师'], ['unfinished', '题未核对完']]
       .filter(([action]) => count(action)).map(([action, words]) => count(action) + ' ' + words);
     const added = agent.selected.filter(s => s.by === 'agent').length;
     const program = agent.selected.length - added;
     const who = !agent.triage ? '' : !added ? '（均由自动检查挑出，Agent 通读后未另行增加）'
       : !program ? '（均为 Agent 通读后挑出）' : `（自动检查挑出 ${program} 题，Agent 通读后另挑 ${added} 题）`;
-    return `阅卷 Agent 复查了 ${agent.selected.length} 题${who}` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
+    return `阅卷复查 Agent 核对了 ${agent.selected.length} 题${who}` + (parts.length ? `：${parts.join('，')}。` : '，分数都不变。')
       + (agent.triage?.note ? agent.triage.note : '') + (agent.note ? agent.note : '');
   }
   let activeId, timer;

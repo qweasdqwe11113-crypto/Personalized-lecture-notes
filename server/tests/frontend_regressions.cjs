@@ -297,7 +297,7 @@ async function duplicatesOpenAfterTheCheckAndSendEachDecision() {
   e.load('knowledge.js'); await flush();
   await e.context.courseKnowledge.review('u1');
   await e.$('knowledge-dialog-form').onsubmit({preventDefault() {}}); await flush();
-  assert.match(e.$('upload-status').textContent, /正在后台查重/);
+  assert.match(e.$('upload-status').textContent, /正在后台检查是否重复/);
   assert.equal(e.$('duplicates-dialog').open, false, 'nothing to show while the check runs');
   // The check finishes; the next look at the library opens the dialog by itself.
   state = {checking: false, pending: 2};
@@ -942,8 +942,8 @@ async function pageChangeDoesNotReplayEntryAnimations() {
 async function agentSwitchesSaveAndRevert() {
   const calls = [];
   let fail = false;
-  const state = grading => ({agents: [{key: 'grading', label: '阅卷 Agent', enabled: grading},
-      {key: 'retrieval', label: '学情检索 Agent', enabled: true}, {key: 'quiz', label: '出题核对 Agent', enabled: true}],
+  const state = grading => ({agents: [{key: 'grading', label: '阅卷复查 Agent', enabled: grading},
+      {key: 'retrieval', label: '学情检索 Agent', enabled: true}, {key: 'quiz', label: '答案核对 Agent', enabled: true}],
     tools: {model: 'm', status: 'supported', message: '工具调用可用，可以使用 Agent。', checked_at: null}});
   const e = environment(async (url, options) => {
     calls.push([url, options && JSON.parse(options.body)]);
@@ -1006,7 +1006,7 @@ async function gradingShowsWhatTheAgentDid() {
   e.load('agent-trace.js'); e.load('grading.js');
   for (let i = 0; i < 5; i++) await flush();
   const [note, first, second] = e.$('grading-results').children;
-  assert.equal(note.textContent, '阅卷 Agent 复查了 1 题：1 题已改分。');
+  assert.equal(note.textContent, '阅卷复查 Agent 核对了 1 题：1 题已改分。');
   const line = card => card.children.find(c => c.className === 'grading-review');
   assert.equal(line(first).children[1].textContent, '沿用第一遍');
   assert.equal(line(second).children[1].textContent, '已改分（原 待核对 → 10 分）');
@@ -1021,12 +1021,12 @@ async function gradingShowsWhatTheAgentDid() {
   await e.$('grading-form').onsubmit({preventDefault() {}});
   assert.deepEqual(sent[0].find(([key]) => key === 'student_id'), ['student_id', '7'], 'whose paper it is travels with the upload');
   assert.equal(e.$('grading-status').textContent, '正在逐题核对（2/2）…');
-  shown = {...row, agent: {version: 'grading-agent-v1', ran: false, reason: '阅卷 Agent 已在设置里关闭。'},
+  shown = {...row, agent: {version: 'grading-agent-v1', ran: false, reason: '阅卷复查 Agent 已在设置里关闭。'},
            result: {...row.result, questions: row.result.questions.map(({review, ...q}) => q)}};
   await e.$('grading-form').onsubmit({preventDefault() {}});
   for (let i = 0; i < 3; i++) await flush();
   const plain = e.$('grading-results').children;
-  assert.equal(plain[0].textContent, '阅卷 Agent 已在设置里关闭。');
+  assert.equal(plain[0].textContent, '阅卷复查 Agent 已在设置里关闭。');
   assert.ok(!plain[1].children.some(c => c.className === 'grading-review'), 'without the agent there is no 处理 line');
   // The whole-paper read: its own status, who picked what, its steps, and why a question it picked was checked.
   shown = {...row, status: 'checking', result: null, agent: {ran: true, selected: [{number: '2', by: 'program'}], triage: null, questions: []}};
@@ -1038,7 +1038,7 @@ async function gradingShowsWhatTheAgentDid() {
   await e.$('grading-form').onsubmit({preventDefault() {}});
   for (let i = 0; i < 3; i++) await flush();
   const read = e.$('grading-results').children;
-  assert.equal(read[0].textContent, '阅卷 Agent 复查了 2 题（自动检查挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
+  assert.equal(read[0].textContent, '阅卷复查 Agent 核对了 2 题（自动检查挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
   assert.equal(read[1].children[0].children[0].textContent, '通读过程（1 步）');
   assert.equal(line(read[2]).children[1].textContent, '沿用第一遍（Agent 通读后挑出：作答 6 与参考答案 5 不同）');
   assert.equal(line(read[3]).children[1].textContent, '已改分（原 待核对 → 10 分）', 'a question the program picked keeps its line');
@@ -1047,7 +1047,7 @@ async function gradingShowsWhatTheAgentDid() {
     shown = {...row, agent: {...row.agent, selected, questions: [], triage: {added: [], note: '', agent: {status: 'finished', trace: []}}}};
     await e.$('grading-form').onsubmit({preventDefault() {}});
     for (let i = 0; i < 3; i++) await flush();
-    assert.equal(e.$('grading-results').children[0].textContent, `阅卷 Agent 复查了 1 题${words}，分数都不变。`);
+    assert.equal(e.$('grading-results').children[0].textContent, `阅卷复查 Agent 核对了 1 题${words}，分数都不变。`);
   }
   // A question handed to the teacher says why on its 处理 line.
   shown = {...row, agent: {...row.agent, triage: null}, result: {...row.result, questions: [{...row.result.questions[1], status: 'needs_review',

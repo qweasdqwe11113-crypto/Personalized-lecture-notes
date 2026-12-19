@@ -393,13 +393,13 @@ CREATE TABLE IF NOT EXISTS knowledge_drafts (
  confirmed_at timestamptz
 );
 -- Long material is recognized in segments, one model call each (segments: their unit ranges, request
---   digests and whether the model or the heading rules gave their points); the 补漏 Agent then checks
+--   digests and whether the model or the heading rules gave their points); the 补全 Agent then checks
 --   the pages no point covers (agent: its gaps, actions and steps). progress names the running step.
 ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS progress text NOT NULL DEFAULT '';
 ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS segments jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE knowledge_drafts ADD COLUMN IF NOT EXISTS agent jsonb;
 
--- After each confirmation the 知识点查重 Agent looks for new points that mean the same as another point
+-- After each confirmation the 知识点去重 Agent looks for new points that mean the same as another point
 --   of the library under a different name (same names are already filed together by confirm). A check
 --   covers the points that confirmation created (point_ids); agent keeps its steps.
 CREATE TABLE IF NOT EXISTS knowledge_checks (

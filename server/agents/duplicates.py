@@ -1,4 +1,4 @@
-"""知识点查重 Agent: after a batch of points is confirmed into a course library, find the new points that
+"""知识点去重 Agent: after a batch of points is confirmed into a course library, find the new points that
 mean the same as another point under a different name — 「因特网校验和」 in the transport chapter and
 「检验和（Internet Checksum）」 in the link-layer chapter.
 
@@ -179,9 +179,9 @@ class Review:
                          'reason': {'type': 'string', 'description': f'不超过 {REASON_LIMIT} 字：为什么是同一个知识点（写名称，不写编号）'}},
                      'required': ['point_id', 'other_id', 'reason']}}}, 'required': ['pairs']}, self.flag,
                  summary=lambda a, r: self.flagged(a)),
-            Tool('finish', '完成查重', '所有新知识点都看过后调用，结束查重。',
+            Tool('finish', '完成去重检查', '所有新知识点都看过后调用，结束查重。',
                  {'type': 'object', 'properties': {'note': {'type': 'string', 'description': '可选：给教师的一句说明'}}},
-                 self.finish, final=True, summary=lambda a, r: a.get('note') or f'查重完成，标出 {r["flagged"]} 组'),
+                 self.finish, final=True, summary=lambda a, r: a.get('note') or f'去重检查完成，标出 {r["flagged"]} 组'),
         ]
 
 
@@ -207,7 +207,7 @@ def check(new, others, dismissed, read, course, *, call_model, gate, model, read
         record = dict(base, status=outcome.status, note=note, record=outcome.record())
         if outcome.finished or pairs:
             return pairs, record
-        reason = f'知识点查重 Agent 没有完成（{outcome.note}）。'
+        reason = f'知识点去重 Agent 没有完成（{outcome.note}）。'
     found = guesses(new, others, dismissed)
     note = reason + ('' if found else '按名称也没有找到相近的知识点。')   # the dialog says the guesses come unticked
     return [dict(p, suggested=False) for p in found], dict(base, status='skipped', note=note, guesses=len(found),

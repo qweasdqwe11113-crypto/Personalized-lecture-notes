@@ -1,6 +1,6 @@
 /* 知识点库 (#materials/knowledge): the course's points grouped by chapter, the recognition drafts of
    its uploads, and the dialog where the teacher renames, merges, deletes and adds points before
-   confirming them into the library, and the dialog of suspected duplicates the 知识点查重 Agent finds
+   confirming them into the library, and the dialog of suspected duplicates the 知识点去重 Agent finds
    after each confirmation. uploads.js shows each upload's recognition status through
    window.courseKnowledge; the lesson editor (course-manager.js) reads the library from it too. */
 (() => {
@@ -89,7 +89,7 @@
       name.setAttribute('aria-label', `第 ${index + 1} 条知识点名称`);
       const known = el('span', '库中已有：合并资料', 'knowledge-badge done'); known.hidden = !shelf.has(nameKey(item.name));
       name.oninput = () => { item.name = name.value; known.hidden = !shelf.has(nameKey(name.value)); summary(); };
-      const found = item.note ? el('span', item.source === 'agent' ? '补漏新增' : '补漏延伸', 'knowledge-badge agent') : null;
+      const found = item.note ? el('span', item.source === 'agent' ? '补全新增' : '补全延伸', 'knowledge-badge agent') : null;
       if (found) found.title = item.note;
       const range = el('span', undefined, 'knowledge-range');
       const bound = (value, label, apply) => {
@@ -129,7 +129,7 @@
     $('knowledge-dialog-summary').textContent = `共 ${items.length} 条：新增 ${items.length - reused}，合并到已有 ${reused}`;
     $('knowledge-dialog-submit').disabled = !items.length;
   }
-  // What the 知识点补漏 Agent did with the pages no point covered, and its steps.
+  // What the 知识点补全 Agent did with the pages no point covered, and its steps.
   function drawAgent(agent, units) {
     const box = $('knowledge-dialog-agent');
     box.replaceChildren(); box.hidden = !agent;
@@ -158,7 +158,7 @@
       for (const a of skipped) { const li = el('li', undefined, 'agent-trace-step'); li.append(el('strong', where(a.units)), el('span', a.reason)); list.append(li); }
       fold.append(head, list); box.append(fold);
     }
-    const trace = window.agentTrace?.render(agent.record, {title: '知识点补漏 Agent 处理过程'});
+    const trace = window.agentTrace?.render(agent.record, {title: '知识点补全 Agent 处理过程'});
     if (trace) box.append(trace);
   }
   async function review(uploadId) {
@@ -204,7 +204,7 @@
       const d = await api(`/api/knowledge/drafts/${uploadId}/confirm`, json('POST', {items, version: review_.version}));
       if (d.check != null) watching = d.check;
       dialog.close();
-      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。${d.check != null ? '正在后台查重，查完会提示。' : ''}`);
+      say(`已加入知识点库：新增 ${d.created} 个，合并到已有 ${d.reused} 个。${d.check != null ? '正在后台检查是否重复，完成后会提示。' : ''}`);
       window.ui?.toast(`已加入知识点库：新增 ${d.created} 个，合并 ${d.reused} 个`);
       await refresh();
       // The points just confirmed do not have to be ticked again.
@@ -337,17 +337,17 @@
   function duplicateRows() {
     const d = library.duplicates, rows = [];
     const row = (text, badge, ...actions) => { const r = el('div', undefined, 'knowledge-draft'); r.append(el('span', text, badge), ...actions); return r; };
-    if (d.checking) rows.push(row('正在为新知识点查重…', 'knowledge-badge running'));
+    if (d.checking) rows.push(row('正在检查新知识点是否重复…', 'knowledge-badge running'));
     if (d.pending) rows.push(row(`有 ${d.pending} 组疑似重复的知识点`, '', button('处理', () => openPairs(), 'primary')));
-    if (d.failed && !d.checking) rows.push(row(`一批新知识点查重未完成：${d.failed.error}`, '', button('重新检查', () => retryCheck(d.failed.id))));
+    if (d.failed && !d.checking) rows.push(row(`一批新知识点的去重检查未完成：${d.failed.error}`, '', button('重新检查', () => retryCheck(d.failed.id))));
     return rows;
   }
   // A check this page started has finished: say what it found and show the pairs.
   function checked() {
     const d = library.duplicates;
     if (d.pending) { offer = true; window.ui?.toast(`发现 ${d.pending} 组疑似重复的知识点`); offerPairs(); }
-    else if (d.failed) window.ui?.toast('知识点查重没有完成，可在「知识点库」重新检查');
-    else window.ui?.toast('知识点查重完成，没有发现重复');
+    else if (d.failed) window.ui?.toast('知识点去重检查没有完成，可在「知识点库」重新检查');
+    else window.ui?.toast('知识点去重检查完成，没有发现重复');
   }
   // Not on top of another open dialog (the next draft under review, say): wait until it closes.
   function offerPairs() {
@@ -358,7 +358,7 @@
   async function retryCheck(id) {
     try {
       await api(`/api/knowledge/checks/${id}/retry`, {method: 'POST'});
-      watching = id; say('已重新开始查重…');
+      watching = id; say('已重新开始检查…');
       await refresh();
     } catch (e) { say(e.message, true); }
   }
@@ -411,8 +411,8 @@
     box.replaceChildren(); box.hidden = !agent;
     if (!agent) return;
     if (agent.status === 'skipped') box.append(el('p', agent.note, 'helper'));
-    else if (agent.note) box.append(el('p', '知识点查重 Agent：' + agent.note, 'helper'));
-    const trace = window.agentTrace?.render(agent.record, {title: '知识点查重 Agent 处理过程'});
+    else if (agent.note) box.append(el('p', '知识点去重 Agent：' + agent.note, 'helper'));
+    const trace = window.agentTrace?.render(agent.record, {title: '知识点去重 Agent 处理过程'});
     if (trace) box.append(trace);
   }
   async function openPairs() {
@@ -425,7 +425,7 @@
       pairs_ = {courseId, items: d.pairs.map(p => ({...p, checked: p.suggested, keep: 'other'}))};
       const flagged = d.pairs.filter(p => p.suggested).length, guessed = d.pairs.length - flagged;
       $('duplicates-meta').textContent = [
-        flagged ? `知识点查重 Agent 标出 ${flagged} 组意思相同、名称不同的知识点，默认勾选。` : '',
+        flagged ? `知识点去重 Agent 标出 ${flagged} 组意思相同、名称不同的知识点，默认勾选。` : '',
         guessed ? `${flagged ? '另有' : '共'} ${guessed} 组只是名称相近、没有经过 Agent 判断，默认不勾选。` : '',
         '请逐组核对。'].join('');
       drawCheck(d.check);
