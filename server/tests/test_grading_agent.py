@@ -1,4 +1,4 @@
-"""The 阅卷 Agent: which questions it takes, its tools, and the grading records it leaves; scripted models only."""
+"""The 阅卷复查 Agent: which questions it takes, its tools, and the grading records it leaves; scripted models only."""
 from contextlib import closing
 from hashlib import sha256
 from io import BytesIO
@@ -196,10 +196,10 @@ class GradingAgentTests(Fixture):
         self.assertIn('处理：已改分（原 待核对）', text)
 
     def test_with_the_agent_off_the_first_pass_is_the_result(self):
-        self.ready = (False, '阅卷 Agent 已在设置里关闭。')
+        self.ready = (False, '阅卷复查 Agent 已在设置里关闭。')
         row = self.wait(self.submit())
         self.assertEqual(len(self.model.bodies), 1)
-        self.assertEqual(row['agent'], dict(version=agent.VERSION, ran=False, reason='阅卷 Agent 已在设置里关闭。'))
+        self.assertEqual(row['agent'], dict(version=agent.VERSION, ran=False, reason='阅卷复查 Agent 已在设置里关闭。'))
         self.assertNotIn('review', row['result']['questions'][1])
         self.assertEqual(row['result']['pending'], 1)
         self.assertIsNone(self.stored(row['id'])['agent_version'])

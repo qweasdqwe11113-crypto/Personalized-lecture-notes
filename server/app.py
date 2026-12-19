@@ -609,7 +609,7 @@ register_roster_import(app, lambda: db())
 
 
 def check_quiz(context, options, result, generate, progress):
-    """The 出题核对 Agent's pass over a finished set (agents/quizcheck.py). The blind solves need no tools and
+    """The 答案核对 Agent's pass over a finished set (agents/quizcheck.py). The blind solves need no tools and
     run whenever the check is on; the agent itself only where the model calls tools."""
     return quizcheck.check_set(context, options, result, call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
                                gate=GENERATION_LOCK, model=MODEL, agent=AGENTS.ready('quiz'), generate=generate,
@@ -627,13 +627,13 @@ QUIZZES = QuizQueue(lambda: db(), lambda prepared, attempted: call_qwen(prepared
                     check=check_quiz)
 register_quizzes(app, lambda: db(), lambda: QUIZZES, topic_catalog, get_context, lambda: MODEL, answer_check=quiz_check_on)
 def check_knowledge_gaps(units, items, toc, title):
-    """The 知识点补漏 Agent's look at the pages a recognized draft leaves out (agents/knowledgegap.py)."""
+    """The 知识点补全 Agent's look at the pages a recognized draft leaves out (agents/knowledgegap.py)."""
     return knowledgegap.check(units, items, toc, title, call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
                               gate=GENERATION_LOCK, model=MODEL, ready=lambda: AGENTS.ready('knowledge'))
 
 
 def check_duplicates(new, others, dismissed, read, course):
-    """The 知识点查重 Agent's look for new library points that repeat another under a different name."""
+    """The 知识点去重 Agent's look for new library points that repeat another under a different name."""
     return duplicate_agent.check(new, others, dismissed, read, course,
                                  call_model=lambda prepared, attempted: call_qwen(prepared, attempted),
                                  gate=GENERATION_LOCK, model=MODEL, ready=lambda: AGENTS.ready('duplicates'))

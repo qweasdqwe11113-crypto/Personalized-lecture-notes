@@ -1,6 +1,6 @@
 """Duplicate points in a course library (知识点库 → 疑似重复).
 
-Each confirmation that creates points starts a check: the 知识点查重 Agent (agents/duplicates.py)
+Each confirmation that creates points starts a check: the 知识点去重 Agent (agents/duplicates.py)
 compares the new points with the rest of the library and flags the ones that mean the same as another
 point under a different name. The teacher sees the pairs in a dialog, ticked when the agent flagged
 them, and merges each pair or says the two differ. A merge moves everything that hangs on the point
@@ -17,7 +17,7 @@ from agents.duplicates import pair_key
 from course.classes import LIBRARY, name_key
 from course.knowledge import KnowledgeError, rename_in_lessons, renumber
 
-FAILED = '查重没有完成，可以点「重新检查」再试。'
+FAILED = '去重检查没有完成，可以点「重新检查」再试。'
 SOURCES = 4    # sources listed per point in the dialog
 
 
@@ -318,6 +318,6 @@ def register_duplicates(app, db, checks):
             row = conn.execute("UPDATE knowledge_checks SET status='queued',error='',updated_at=now() WHERE id=%s "
                                "AND status='failed' RETURNING id", (check_id,)).fetchone()
         if row is None:
-            raise KnowledgeError('这次查重已完成或不存在。', 409)
+            raise KnowledgeError('这次去重检查已完成或不存在。', 409)
         checks().submit(check_id)
         return jsonify(id=check_id, status='queued'), 202

@@ -1,4 +1,4 @@
-"""出题核对 Agent: every generated question is solved again before the teacher sees the set.
+"""答案核对 Agent: every generated question is solved again before the teacher sees the set.
 
 A model that writes a question, its answer and its analysis in one pass also checks itself in that pass,
 so a wrong answer usually arrives with an analysis that agrees with it. The program therefore has each
@@ -374,7 +374,7 @@ def check_set(context, options, result, *, call_model, gate, model, agent, gener
               workers=WORKERS):
     """Check every question of result that carries no verification yet.
 
-    agent: (ready, reason) of the 出题核对 Agent; when not ready a flagged question goes to the teacher with
+    agent: (ready, reason) of the 答案核对 Agent; when not ready a flagged question goes to the teacher with
     the reason. generate(ctx, prepared) -> (result, usage): the queue's own generation with its repair.
     Returns (result, trace, requests): questions with their verification, the record for the page, and
     every request body sent, in order."""

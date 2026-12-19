@@ -1,4 +1,4 @@
-"""阅卷 Agent: after the one-shot first pass, the questions the program picks are checked one at a time.
+"""阅卷复查 Agent: after the one-shot first pass, the questions the program picks are checked one at a time.
 
 The first pass (GRADE_PROMPT, one model call) still grades the whole paper and stays the result whenever
 the agent is off or cannot run. The program then picks the questions worth a second look: the first
