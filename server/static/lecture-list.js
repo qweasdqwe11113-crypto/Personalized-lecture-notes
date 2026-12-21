@@ -1,4 +1,4 @@
-/* The list column of the 备课 page: the current course's lessons by chapter, and the saved
+/* The 备课列表 bookmark: the current course's lessons by chapter, and the saved
    lectures of the open lesson. A lesson opens its newest lecture, or its editor when it has none
    (course-manager.js). Reads the same state as app.js (topics, lastResult, busy). */
 (() => {
@@ -105,7 +105,7 @@
 
   function chooseLesson(key) {
     if (busy) return;
-    window.closePane?.();
+    window.closeHandoff?.(true);
     const latest = lecturesOf(key)[0];
     if (latest) { window.openLecture(latest.id); return; }
     location.hash = 'lesson/' + key;
@@ -118,13 +118,13 @@
   lectures.addEventListener('click', event => {
     const button = event.target.closest?.('button[data-lecture-id]');
     if (!button || busy) return;
-    window.closePane?.();
+    window.closeHandoff?.(true);
     window.openLecture(Number(button.dataset.lectureId));
   });
   // 新讲义: back to this lesson's editor, where 生成讲义 makes another one.
   $('pane-new-lecture').onclick = () => {
     if (busy) return;
-    window.closePane?.();
+    window.closeHandoff?.(true);
     location.hash = 'lesson/' + ($('topic').value || 'new');
     $('doc-scroll').scrollTo?.({top: 0});
   };
