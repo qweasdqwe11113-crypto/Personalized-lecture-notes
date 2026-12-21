@@ -149,23 +149,36 @@
   $('rewrite-dialog-confirm').onclick = () => { closeRewrite(); if (!busy) submit(); };
   $('rewrite-dialog-settings').onclick = () => { closeRewrite(); openDrawer($('regenerate')); };
 
-  // ---- The review column and the lesson list as panels on narrower windows ----
-  const toggle = $('handoff-toggle');
-  function closeHandoff(restore = false) {
-    if (!page.classList.contains('handoff-open')) return;
-    page.classList.remove('handoff-open');
-    toggle.setAttribute('aria-expanded', 'false');
-    if (restore) toggle.focus({preventScroll: true});
+  // ---- The lecture bookmarks and the lesson list ----
+  const bookmarks = ['review', 'evaluation', 'plan', 'version'];
+  let openBookmark = null;
+  function setHandoff(name) {
+    openBookmark = name;
+    page.classList.toggle('handoff-open', Boolean(name));
+    const panel = $('handoff-panel');
+    panel.hidden = !name;
+    for (const bookmark of bookmarks) {
+      const expanded = bookmark === name;
+      $(`handoff-bookmark-${bookmark}`).setAttribute('aria-expanded', String(expanded));
+      $(`handoff-${bookmark}-section`).hidden = !expanded;
+    }
+    if (name) panel.scrollTo?.({top: 0});
   }
-  toggle.onclick = () => {
-    if (page.classList.contains('handoff-open')) return closeHandoff();
+  function closeHandoff(restore = false) {
+    if (!openBookmark) return;
+    const previous = openBookmark;
+    setHandoff(null);
+    if (restore) $(`handoff-bookmark-${previous}`).focus({preventScroll: true});
+  }
+  function openHandoff(name) {
     closeDrawer(false); setPane(false);
-    page.classList.add('handoff-open');
-    toggle.setAttribute('aria-expanded', 'true');
-    $('close-handoff').focus({preventScroll: true});
-  };
+    setHandoff(name);
+  }
+  for (const bookmark of bookmarks) {
+    $(`handoff-bookmark-${bookmark}`).onclick = () => openBookmark === bookmark ? closeHandoff() : openHandoff(bookmark);
+  }
   $('close-handoff').onclick = () => closeHandoff(true);
-  window.closeHandoff = closeHandoff;
+  Object.assign(window, {closeHandoff, openHandoff});
 
   const paneToggle = $('pane-toggle');
   function setPane(open) {
@@ -198,6 +211,7 @@
     $('regenerate-label').textContent = lastResult ? '按新设置再写一份' : '生成讲义';
     drawStrip();
     if ((lastResult?.id ?? null) !== shownId) {
+      closeHandoff();
       shownId = lastResult?.id ?? null;
       baseline = lastResult ? settingsKey() : null;
       selectTab('lecture');
