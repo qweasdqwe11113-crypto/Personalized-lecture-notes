@@ -119,7 +119,7 @@ body:is([data-page="settings"], [data-page="records"]) .context-bar { display: n
   .menu.theme-menu, .menu.app-menu { inset: calc(var(--top-h) - 4px) 10px auto auto; margin: 0; }
 }
 .menu.theme-menu:popover-open, .menu.app-menu:popover-open { display: block; }
-.menu.theme-menu { inline-size: 272px; }
+.menu.theme-menu { inline-size: min(272px, calc(100vw - 20px)); }
 .menu.app-menu { inline-size: 248px; padding: 6px; }
 .menu-label { margin: 0 0 8px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
 .menu.theme-menu .appearance-options { display: grid; grid-template-columns: repeat(3, 1fr); inline-size: 100%; }
@@ -138,13 +138,8 @@ body:is([data-page="settings"], [data-page="records"]) .context-bar { display: n
 .menu-zoom button:nth-child(2) { flex: 2; }
 
 /* Preset colours, shown as dots (the title bar's menu and 设置 → 外观). */
-.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-block-end: 14px; }
-.swatch { --dot: #0b7a6e; position: relative; display: grid; justify-items: center; gap: 5px; margin: 0; padding: 4px 0; border-radius: 10px; font-size: var(--fs-12); font-weight: 400; color: var(--fg-2); cursor: pointer; }
-.swatch[data-swatch="blue"] { --dot: #2563c4; }
-.swatch[data-swatch="violet"] { --dot: #6a4bd1; }
-.swatch[data-swatch="rose"] { --dot: #bd3a66; }
-.swatch[data-swatch="amber"] { --dot: #a9550f; }
-.swatch[data-swatch="graphite"] { --dot: #414a5a; }
+.swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; margin-block-end: 14px; }
+.swatch { --dot: var(--base); position: relative; display: grid; justify-items: center; gap: 5px; margin: 0; padding: 4px 0; border-radius: 10px; font-size: var(--fs-12); font-weight: 400; color: var(--fg-2); cursor: pointer; }
 .swatch input { position: absolute; opacity: 0; pointer-events: none; }
 .swatch i { inline-size: 26px; block-size: 26px; border-radius: 50%; background: linear-gradient(140deg, color-mix(in srgb, var(--dot) 65%, #fff), var(--dot)); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); transition: transform var(--d-2) var(--ease-spring), box-shadow var(--d-2); }
 .swatch:hover i { transform: scale(1.12); }
