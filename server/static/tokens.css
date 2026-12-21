@@ -172,8 +172,15 @@
 :root[data-text="larger"] { --fs-12: 14px; --fs-13: 15px; --fs-14: 16px; --fs-16: 18px; --fs-18: 20px; --fs-22: 24px; --fs-28: 28px; }
 
 /* The preset colours. Each one is a single value; the ramp above follows. */
-:root[data-accent="blue"] { --base: #2563c4; }
-:root[data-accent="violet"] { --base: #6a4bd1; }
-:root[data-accent="rose"] { --base: #bd3a66; }
-:root[data-accent="amber"] { --base: #a9550f; }
-:root[data-accent="graphite"] { --base: #414a5a; }
+:root[data-accent="blue"], .swatch[data-swatch="blue"] { --base: #2563c4; }
+:root[data-accent="violet"], .swatch[data-swatch="violet"] { --base: #6a4bd1; }
+:root[data-accent="rose"], .swatch[data-swatch="rose"] { --base: #bd3a66; }
+:root[data-accent="amber"], .swatch[data-swatch="amber"] { --base: #a9550f; }
+:root[data-accent="graphite"], .swatch[data-swatch="graphite"] { --base: #414a5a; }
+.swatch[data-swatch="teal"] { --base: #0b7a6e; }
+:root[data-accent="pine"], .swatch[data-swatch="pine"] { --base: #346f40; }
+:root[data-accent="olive"], .swatch[data-swatch="olive"] { --base: #617326; }
+:root[data-accent="ochre"], .swatch[data-swatch="ochre"] { --base: #87620e; }
+:root[data-accent="vermilion"], .swatch[data-swatch="vermilion"] { --base: #ab3734; }
+:root[data-accent="plum"], .swatch[data-swatch="plum"] { --base: #843e86; }
+:root[data-accent="navy"], .swatch[data-swatch="navy"] { --base: #334b85; }

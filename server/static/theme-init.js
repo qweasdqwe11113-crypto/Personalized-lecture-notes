@@ -6,7 +6,7 @@
   const KEYS = {mode: 'zhiye-theme', accent: 'zhiye-accent', side: 'zhiye-side', text: 'zhiye-text', reading: 'zhiye-reading', motion: 'zhiye-motion'};
   // Each further choice and its values; the first is the default and leaves no mark on <html>.
   const CHOICES = {text: ['standard', 'large', 'larger'], reading: ['sans', 'serif'], motion: ['standard', 'reduce']};
-  const ACCENTS = ['teal', 'blue', 'violet', 'rose', 'amber', 'graphite'];
+  const ACCENTS = ['teal', 'blue', 'violet', 'rose', 'amber', 'graphite', 'pine', 'olive', 'ochre', 'vermilion', 'plum', 'navy'];
   const media = matchMedia('(prefers-color-scheme: dark)');
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const keep = (key, value) => { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* private mode: this window only */ } };

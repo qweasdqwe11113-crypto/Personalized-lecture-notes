@@ -45,7 +45,7 @@ const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen'])
 const MENU_ACTIONS = Object.freeze(['backup', 'restore', 'open-data', 'change-data', 'zoom-out', 'zoom-reset', 'zoom-in',
   'fullscreen', 'reload', 'restart', 'browser', 'logs', 'guide', 'feedback', 'updates', 'auto-update', 'about', 'quit']);
 
-const ACCENTS = Object.freeze(['teal', 'blue', 'violet', 'rose', 'amber', 'graphite']);
+const ACCENTS = Object.freeze(['teal', 'blue', 'violet', 'rose', 'amber', 'graphite', 'pine', 'olive', 'ochre', 'vermilion', 'plum', 'navy']);
 
 /** A page's colour choice, or null when it is not one the client knows. */
 function look(accent, theme) {
