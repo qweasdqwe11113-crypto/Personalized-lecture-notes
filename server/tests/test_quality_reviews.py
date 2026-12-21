@@ -122,13 +122,26 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
             conn.execute('UPDATE lectures SET context=%s, content=%s WHERE id=%s',
                          (Jsonb(context), '测试学生的原稿 [M3] [M93001]', self.lecture_id))
         assessment = dict(usability='minor', accuracy='缺少移项依据', coverage='达到基本目标',
-                          citations='M93001 未提供节选', adaptation='补一例等式变形', improvements='说明同减依据')
+                          citations='M93001 未提供节选', adaptation='补一例等式变形', improvements='说明同减依据',
+                          findings=[
+                              dict(priority='low', category='citations', issue='引用缺少节选', action='补读原始资料',
+                                   line=2, quote='未出现的内容'),
+                              dict(priority='high', category='accuracy', issue='缺少移项依据', action='说明同减依据',
+                                   line=1, quote='该生的原稿'),
+                              dict(priority='medium', category='coverage', issue='没有检查目标', action='增加一道辨析题',
+                                   line=None, quote=None),
+                          ])
+        expected_report = {**assessment, 'usability': 'major', 'findings': [
+            {**assessment['findings'][1], 'location': 'matched'},
+            {**assessment['findings'][2], 'location': 'whole'},
+            {**assessment['findings'][0], 'location': 'unverified', 'line': None, 'quote': None},
+        ]}
 
         def evaluate(prepared, on_attempt):
             on_attempt()
             body = json.loads(prepared.body)
             draft_input = json.loads(body['messages'][1]['content'])
-            self.assertEqual(draft_input['draft'], '该生的原稿 [M3] [M93001]')
+            self.assertEqual(draft_input['draft'], '1 | 该生的原稿 [M3] [M93001]')
             self.assertNotIn('测试学生', body['messages'][1]['content'])
             self.assertIn('M93001', draft_input['citations_without_excerpts'])
             return module.ModelResult(json.dumps(assessment), metadata={'response_model': 'review-fixture'})
@@ -137,16 +150,19 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
             saved = self.client.post(endpoint + '/ai-evaluation')
         self.assertEqual(saved.status_code, 200)
         record = saved.json['ai_evaluation']
-        self.assertEqual((record['report'], record['evaluator_model']), (assessment, 'review-fixture'))
+        self.assertEqual((record['report'], record['evaluator_model']), (expected_report, 'review-fixture'))
         self.assertEqual(self.bundle()['ai_evaluation'], record)
         self.assertEqual(self.bundle()['evaluation'], teacher)
         self.assertEqual(self.bundle()['revisions'][0]['status'], 'draft')
         with patch.object(module, 'call_qwen', return_value=module.ModelResult('{}')):
             self.assertEqual(self.client.post(endpoint + '/ai-evaluation').status_code, 502)
+        invalid = {**assessment, 'findings': [{'priority': 'unknown'}]}
+        with patch.object(module, 'call_qwen', return_value=module.ModelResult(json.dumps(invalid))):
+            self.assertEqual(self.client.post(endpoint + '/ai-evaluation').status_code, 502)
         self.assertEqual(self.bundle()['ai_evaluation'], record)
         exported = self.client.get('/api/lecture-evaluations/export').json
         self.assertEqual(exported['evaluations'][0]['usability'], 'unusable')
-        self.assertEqual(exported['ai_evaluations'][0]['report'], assessment)
+        self.assertEqual(exported['ai_evaluations'][0]['report'], expected_report)
         self.assertEqual(self.client.post(endpoint + '/delete').status_code, 200)
         self.assertEqual(self.client.get('/api/lecture-evaluations/export').json['ai_evaluations'], [])
 

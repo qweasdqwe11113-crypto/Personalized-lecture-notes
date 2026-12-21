@@ -748,6 +748,20 @@ async function lectureEvaluationStaysWithItsLecture() {
   assert.equal(e.$('lecture-evaluation-report').open, true);
   assert.equal(e.$('lecture-evaluation-summary').textContent, 'AI 判断 · 小改可用');
   assert.equal(e.$('lecture-evaluation-content').children[1].textContent, '核对第二段推导');
+  const findingsPanel = e.$('lecture-evaluation-findings');
+  assert.equal(findingsPanel.hidden, true, 'old reports still render without a checklist');
+  record.report.findings = [
+    {priority: 'high', category: 'accuracy', issue: '推导缺依据', action: '补充条件',
+      location: 'matched', line: 2, quote: '原稿短引文'},
+    {priority: 'medium', category: 'citations', issue: '核查引用', action: '对照教材',
+      location: 'unverified', line: null, quote: null},
+  ];
+  await button.onclick();
+  assert.equal(findingsPanel.hidden, false);
+  const [first, second] = findingsPanel.children[1].children;
+  assert.equal(first.children[0].textContent, '授课前必查 · 内容正确性');
+  assert.equal(first.children[1].textContent, '原稿第 2 行「原稿短引文」');
+  assert.equal(second.children[1].textContent, '引文未能定位，请核查原稿。');
 }
 
 async function reviewItemsTickOneAtATime() {

@@ -153,7 +153,7 @@ $('lecture-version').onchange=()=>showReviewVersion(Number($('lecture-version').
 const evaluatingLectures=new Set();
 const evaluationLabels={ready:'可直接使用',minor:'小改可用',major:'需大改',unusable:'暂不可用'};
 const evaluationFields={accuracy:'内容正确性',coverage:'目标覆盖',citations:'引用支持',
-  adaptation:'学情适配',improvements:'优先修改'};
+  adaptation:'学情适配',improvements:'整体修改方向'};
 
 function evaluationStatus(message){
   const status=$('lecture-evaluation-status');
@@ -167,6 +167,32 @@ function resetLectureEvaluation(){
   evaluationStatus('');
 }
 
+const evaluationPriorities={high:'授课前必查',medium:'建议修改',low:'细节改进'};
+
+function drawEvaluationFindings(report){
+  const section=$('lecture-evaluation-findings');
+  const findings=report.findings;
+  section.hidden=!Array.isArray(findings);
+  if(section.hidden){section.replaceChildren();return;}
+  if(!findings.length){
+    section.replaceChildren(el('p','AI 未列出具体修改项。','helper'));
+    return;
+  }
+  const list=el('ol',undefined,'evaluation-findings');
+  for(const finding of findings){
+    const item=el('li');
+    item.append(el('strong',evaluationPriorities[finding.priority]+' · '+evaluationFields[finding.category]));
+    if(finding.location==='matched'){
+      item.append(el('p',`原稿第 ${finding.line} 行「${finding.quote}」`,'helper'));
+    }else if(finding.location==='unverified'){
+      item.append(el('p','引文未能定位，请核查原稿。','helper'));
+    }
+    item.append(el('p',finding.issue),el('p','建议：'+finding.action));
+    list.append(item);
+  }
+  section.replaceChildren(el('h3','优先修改清单'),list);
+}
+
 function drawLectureEvaluation(){
   const record=lectureReviewData.ai_evaluation;
   const button=$('run-lecture-evaluation');
@@ -175,6 +201,7 @@ function drawLectureEvaluation(){
   $('lecture-evaluation-report').hidden=!record;
   if(record){
     $('lecture-evaluation-summary').textContent='AI 判断 · '+evaluationLabels[record.report.usability];
+    drawEvaluationFindings(record.report);
     const items=Object.entries(evaluationFields).flatMap(([key,label])=>[el('dt',label),el('dd',record.report[key])]);
     items.push(el('dt','评估模型'),el('dd',record.evaluator_model));
     $('lecture-evaluation-content').replaceChildren(...items);

@@ -1194,7 +1194,7 @@ def lecture_ai_evaluation(lecture_id):
         model = MODEL
         prepared = ai_evaluation.prepare(lecture, model)
         result = call_qwen(prepared, lambda: None)
-        report = ai_evaluation.report_from_output(result.content)
+        report = ai_evaluation.report_from_output(result.content, lecture)
         with db() as conn:
             lecture_row(conn, lecture_id, True)
             row = ai_evaluation.save(conn, lecture_id, report, result.metadata.get('response_model') or model)

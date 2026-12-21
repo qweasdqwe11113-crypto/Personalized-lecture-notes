@@ -332,6 +332,10 @@
 .lecture-evaluation { margin-block-start: 12px; }
 .lecture-evaluation > button { inline-size: 100%; }
 .lecture-evaluation > p { margin-block: 6px; }
+#lecture-evaluation-findings h3 { margin-block: 10px 6px; font-size: 1rem; }
+.evaluation-findings { margin: 0; padding-inline-start: 1.35em; }
+.evaluation-findings > li { margin-block: 0 10px; padding-inline-start: .2em; overflow-wrap: anywhere; }
+.evaluation-findings p { margin-block: 3px; }
 #lecture-evaluation-content dt { font-weight: 600; margin-block-start: 8px; }
 #lecture-evaluation-content dd { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .handoff-tick-all { justify-self: center; min-block-size: 24px; padding: 0 6px; font-size: var(--fs-12); text-decoration: none; }
