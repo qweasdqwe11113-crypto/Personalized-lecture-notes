@@ -124,11 +124,12 @@ async function jobsPanelClearsAfterLastTask() {
   await flush();
   assert.equal(e.$('jobs-panel').hidden, true);
 
-  jobs = [job, {...job, id: 'job-2', status: 'running'}];
+  jobs = [job, {...job, id: 'job-2', status: 'running'}, {...job, id: 'job-3', status: 'running', ppt_generation: true}];
   poll();
   await flush();
   assert.equal(e.$('jobs-panel').hidden, false);
-  assert.deepEqual(e.$('jobs-list').children.map(row => row.children.length), [2, 1]);
+  assert.deepEqual(e.$('jobs-list').children.map(row => row.children.length), [2, 2, 1]);
+  assert.equal(e.$('jobs-list').children[1].children[1].textContent, '停止生成');
 
   jobs = [];
   poll();
@@ -153,6 +154,37 @@ async function acceptedJobSurvivesHistoryFailure() {
   e.load('jobs.js'); await flush();
   await e.$('generate-form').onsubmit({preventDefault() {}});
   assert.equal(observed, true, 'an accepted generation must still be watched when history refresh fails');
+}
+
+async function teacherStopsWritingLecture() {
+  let status = 'running', poll, requests = 0, previewClosed = false;
+  const e = environment(async (url, options) => {
+    if (url === '/api/jobs?active=1') return {jobs: []};
+    if (url === '/api/health') return {};
+    if (url === '/api/jobs/writing/cancel' && options?.method === 'POST') {
+      requests++;
+      return {status: status = 'cancelled'};
+    }
+    if (url === '/api/jobs/writing') return {status, created_at: new Date().toISOString()};
+    throw new Error('unexpected request: ' + url);
+  });
+  e.context.setTimeout = fn => { poll = fn; };
+  e.context.liveLecture = {start() {}, active: () => true, stop() { previewClosed = true; }};
+  e.load('jobs.js');
+  const watch = e.context.watchLectureJob('writing');
+  await flush();
+  const button = e.$('stop-generation');
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, '停止生成');
+  await button.click();
+  assert.equal(button.disabled, true);
+  assert.equal(requests, 1);
+  poll();
+  await watch;
+  assert.equal(button.hidden, true);
+  assert.equal(e.context.busy, false);
+  assert.equal(previewClosed, true);
+  assert.equal(e.$('progress').textContent, '已停止生成。');
 }
 
 async function backgroundCompletionPreservesPage() {
@@ -1147,6 +1179,7 @@ async function splittersKeepLimits() {
 }
 
 const cases = {splittersKeepLimits, jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lectureEvaluationStaysWithItsLecture, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+cases.teacherStopsWritingLecture = teacherStopsWritingLecture;
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

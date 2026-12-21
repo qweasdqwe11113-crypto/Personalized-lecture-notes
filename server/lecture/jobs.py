@@ -4,7 +4,7 @@ from threading import Condition, Thread
 from uuid import uuid4
 
 from lecture.prompts import PreparedRequest
-from llm.qwen import ModelError
+from llm.qwen import ModelError, StopSignal
 from lecture.runs import DESIGN_FOLLOW_UP, create_run, fail_run, run_detail
 
 
@@ -18,14 +18,18 @@ class JobQueue:
     def __init__(self, db, execute, capacity=4, workers=1, bulk_capacity=80):
         self.db, self.execute, self.capacity = db, execute, capacity
         self.workers, self.bulk_capacity = max(1, workers), max(capacity, bulk_capacity)
-        self.pending, self.active_ids = deque(), set()
+        self.pending, self.active_signals = deque(), {}
         self.condition = Condition()
         self.threads = []
         self.stopping = False
 
     @property
     def active(self):
-        return bool(self.active_ids)
+        return bool(self.active_signals)
+
+    def stop_signal(self, job_id):
+        with self.condition:
+            return self.active_signals.get(job_id)
 
     def recover(self):
         """Called once before starting a new server; never replay old requests."""
@@ -43,7 +47,7 @@ class JobQueue:
         with self.condition:
             if self.stopping:
                 raise JobError('服务正在停止，请稍后重试。', 503)
-            waiting = len(self.pending) + len(self.active_ids)
+            waiting = len(self.pending) + len(self.active_signals)
             if waiting >= (self.bulk_capacity if bulk else self.capacity):
                 raise JobError(f'本地队列已满（最多 {self.bulk_capacity if bulk else self.capacity} 个任务），请等待后再提交。', 429)
             job_id = uuid4().hex
@@ -73,15 +77,25 @@ class JobQueue:
     def cancel(self, job_id):
         with self.condition:
             with self.db() as conn:
-                row = conn.execute('SELECT * FROM generation_jobs WHERE id=%s FOR UPDATE', (job_id,)).fetchone()
+                row = conn.execute('''SELECT j.*, NOT (r.context ?| ARRAY['section_edit', 'ppt_export']) AS is_lecture,
+                    COALESCE(EXTRACT(EPOCH FROM now() - j.started_at), 0)::float AS elapsed
+                    FROM generation_jobs j JOIN generation_runs r ON r.id=j.run_id
+                    WHERE j.id=%s FOR UPDATE OF j''', (job_id,)).fetchone()
                 if not row:
                     raise JobError('任务不存在。',404)
                 if row['status'] == 'cancelled':
                     return {'id':job_id,'status':'cancelled'}
-                if row['status'] != 'queued':
-                    raise JobError('只能取消尚未开始的任务；已开始的任务需等待完成。',409)
-                fail_run(conn,row['run_id'],ModelError('cancelled','教师已取消排队任务，未调用模型。','queue'),0)
+                if row['status'] == 'queued':
+                    message = '教师已取消排队任务，未调用模型。'
+                elif row['status'] == 'running' and row['is_lecture']:
+                    message = '已停止生成，未保存讲义。'
+                else:
+                    raise JobError('当前任务无法停止，可能已结束。', 409)
+                fail_run(conn, row['run_id'], ModelError('cancelled', message, 'queue'), round(row['elapsed'], 2))
                 conn.execute("UPDATE generation_jobs SET status='cancelled',finished_at=now() WHERE id=%s", (job_id,))
+            signal = self.active_signals.get(job_id)
+            if signal:
+                signal.cancel()
             self.pending = deque(item for item in self.pending if item[0] != job_id)
             self.condition.notify_all()
         return self.detail(job_id)
@@ -98,7 +112,7 @@ class JobQueue:
                 raise JobError('任务不存在。', 404)
             row['queue_position'] = conn.execute("SELECT count(*) AS n FROM generation_jobs WHERE status='queued' AND created_at<=%s", (row['created_at'],)).fetchone()['n'] if row['status'] == 'queued' else 0
         with self.condition:
-            owned = job_id in self.active_ids or any(item[0] == job_id for item in self.pending)
+            owned = job_id in self.active_signals or any(item[0] == job_id for item in self.pending)
         row['confirmation_pending'] = row['status'] in ('queued', 'running') and not owned
         return row
 
@@ -121,13 +135,16 @@ class JobQueue:
                 if self.stopping and not self.pending:
                     return
                 item = self.pending.popleft()
-                self.active_ids.add(item[0])
+                self.active_signals[item[0]] = StopSignal()
             try:
                 self.execute(*item)
             except Exception:
                 # Attempt a safe terminal state without logging raw credentials.
                 try:
                     with self.db() as conn:
+                        job = conn.execute('SELECT status FROM generation_jobs WHERE id=%s FOR UPDATE', (item[0],)).fetchone()
+                        if not job or job['status'] not in ('queued', 'running'):
+                            continue
                         run = run_detail(conn, item[1])
                         status = 'succeeded' if run['status'] == 'succeeded' else 'failed'
                         if run['status'] == 'running':
@@ -137,12 +154,12 @@ class JobQueue:
                     pass  # Missing final confirmation remains visible, recovered on restart.
             finally:
                 with self.condition:
-                    self.active_ids.discard(item[0])
+                    self.active_signals.pop(item[0], None)
                     self.condition.notify_all()
 
     def wait_idle(self, timeout=5):
         with self.condition:
-            return self.condition.wait_for(lambda: not self.active_ids and not self.pending, timeout)
+            return self.condition.wait_for(lambda: not self.active_signals and not self.pending, timeout)
 
     def close(self):
         with self.condition:

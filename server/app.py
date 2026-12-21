@@ -16,7 +16,7 @@ from flask import Flask, Response, jsonify, render_template, request, g, has_req
 from course.profiles import CLASS_STRATEGIES, ProfileError, compare_lecture_profile, decorate_states, evidence_history, register_profiles
 from lecture.prompts import prepare_request, without_name
 from retrieval.vision import selected_evidence
-from llm.qwen import ModelError, ModelResult, call_qwen, config_flags, stream_to, visible_text
+from llm.qwen import ModelError, ModelResult, call_qwen, config_flags, stop_with, stream_to, visible_text
 from llm.progress import HUB
 from render import figures
 from lecture import sectioned
@@ -425,18 +425,23 @@ def payload_too_large(_exc):
 
 
 
+def finish_running_job(conn, job_id, status):
+    return conn.execute('''UPDATE generation_jobs SET status=%s,finished_at=now()
+        WHERE id=%s AND status='running' RETURNING id''', (status, job_id)).fetchone()
+
+
 def persist_failure(run_id, error, elapsed, check, job_id=None):
     if run_id is None:
         return False
     try:
         with db() as conn:
+            if job_id and not finish_running_job(conn, job_id, 'failed'):
+                return True  # Cancellation already finalized the run.
             if error.partial.content and 'quality_report' not in check:
                 run = run_detail(conn, run_id)
                 if run:
                     check['quality_report'] = check_output(error.partial.content, run['context'], run['goal'])
             fail_run(conn, run_id, error, elapsed, check)
-            if job_id:
-                conn.execute("UPDATE generation_jobs SET status='failed',finished_at=now() WHERE id=%s", (job_id,))
         return True
     except (psycopg.Error, RuntimeError):
         app.logger.error('Could not finalize generation record #%s.', run_id)
@@ -472,10 +477,22 @@ def generate():
 
 
 def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=None, run_id=None,
-                    job_id=None, retrieval_mode='sql', visual_evidence=None, learner_note='', teaching_options=None, plan_overrides=None):
+                    job_id=None, retrieval_mode='sql', visual_evidence=None, learner_note='', teaching_options=None,
+                    plan_overrides=None, stop_signal=None):
     # Caller owns GENERATION_LOCK; release it for every result and exception.
     output, check, stage = ModelResult(''), {}, 'preparation'
     start = time.monotonic()
+
+    def call_model(request, attempted):
+        if stop_signal is None:
+            return call_qwen(request, attempted)
+        with stop_with(stop_signal):
+            return call_qwen(request, attempted)
+
+    def finish_job(conn):
+        if job_id and not finish_running_job(conn, job_id, 'succeeded'):
+            raise ModelError('cancelled', '已停止生成，未保存讲义。', 'queue')
+
     try:
         ctx = frozen or get_context(sid, topic_key, mode, retrieval_mode, goal, learner_note)
         if not ctx:
@@ -499,7 +516,7 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
         stage = 'model'
         if ctx.get('generation_mode') == designed.MODE:
             HUB.start(run_id, [('design', '课堂设计')])
-            output = designed.generate(lambda request, attempted: call_qwen(request, attempted), GENERATION_LOCK,
+            output = designed.generate(call_model, GENERATION_LOCK,
                                        prepared, ctx, goal, on_attempt,
                                        publish=lambda key, text, state: HUB.write(run_id, key, text, state),
                                        announce=lambda label: HUB.stage(run_id, label),
@@ -508,15 +525,14 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
                 # A design waiting for the teacher: a finished run, but not a lecture yet.
                 stage = 'storage'
                 with db() as conn:
+                    finish_job(conn)
                     save_candidate(conn, run_id, output, round(time.monotonic() - start, 2))
-                    if job_id:
-                        conn.execute("UPDATE generation_jobs SET status='succeeded',finished_at=now() WHERE id=%s", (job_id,))
                 return dict(design=output.metadata['design'], generation_run_id=run_id), 200
             # Saved with the lecture, so every later document is derived from the same design.
             ctx = {**ctx, 'lesson_design': output.metadata['design']}
         elif ctx.get('generation_mode') == sectioned.MODE:
             HUB.start(run_id, [(q['title'], q['title']) for q in ctx['sectioned']['quotas']])
-            output = sectioned.generate(lambda request, attempted: call_qwen(request, attempted), GENERATION_LOCK,
+            output = sectioned.generate(call_model, GENERATION_LOCK,
                                         prepared, ctx, goal, on_attempt,
                                         publish=lambda key, text, state: HUB.write(run_id, key, text, state),
                                         announce=lambda label: HUB.stage(run_id, label))
@@ -529,7 +545,7 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
                 pieces.append(text)
                 HUB.write(run_id, 'body', visible_text(''.join(pieces)))
             with stream_to(on_piece):
-                output = call_qwen(prepared, on_attempt)
+                output = call_model(prepared, on_attempt)
         stage = 'output'
         cited = set(re.findall(r'\[M(\d+)\]', output.content))
         available = {str(m['id']) for m in ctx['materials']}
@@ -543,9 +559,8 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
         elapsed = round(time.monotonic() - start, 2)
         stage = 'storage'
         with db() as conn:
+            finish_job(conn)
             row = save_success(conn, run_id, sid, goal, ctx, prepared, output, elapsed, check)
-            if job_id:
-                conn.execute("UPDATE generation_jobs SET status='succeeded',finished_at=now() WHERE id=%s", (job_id,))
         return dict(**row, content=output.content, context=ctx, model=json.loads(prepared.body)['model'], elapsed_seconds=elapsed,
                     citation_check=check, usage=output.usage, goal=goal, generation_run_id=run_id), 200
     except LectureInputError as exc:
@@ -574,7 +589,10 @@ def generate_locked(sid, topic_key, goal, mode='profile', frozen=None, prepared=
 
 
 def execute_job(job_id, run_id, sid, topic, goal, context, prepared):
-    GENERATION_LOCK.acquire()
+    signal = TASKS.stop_signal(job_id)
+    while not GENERATION_LOCK.acquire(timeout=0.25):
+        if signal and signal.event.is_set():
+            return
     try:
         with db() as conn:
             row = conn.execute("UPDATE generation_jobs SET status='running',started_at=now() WHERE id=%s AND status='queued' RETURNING id", (job_id,)).fetchone()
@@ -598,7 +616,7 @@ def execute_job(job_id, run_id, sid, topic, goal, context, prepared):
             GENERATION_LOCK.release()
         return
     return generate_locked(sid, topic, goal, context.get('personalization_mode', 'profile'),
-                           context, prepared, run_id, job_id)
+                           context, prepared, run_id, job_id, stop_signal=signal)
 
 
 TASKS = JobQueue(lambda: db(), execute_job, capacity=GENERATION_LOCK.limit + 3, workers=GENERATION_LOCK.limit)

@@ -3,6 +3,10 @@ const labels={queued:'排队中',running:'生成中',succeeded:'已保存',faile
 // A design waits for the teacher until it is confirmed (its lecture is being written or is written) or redone.
 const designWords={confirmed:'已确认',revised:'已按意见重做'},designWord=job=>designWords[job.design_follow_up]||'待确认';
 let watchSession=0;
+const stopButton=$('stop-generation');
+const isActive=job=>['queued','running'].includes(job.status);
+const canStop=job=>job.status==='queued'||(job.status==='running'&&!job.ppt_generation&&!job.section_rewrite);
+const stopJob=id=>api('/api/jobs/'+encodeURIComponent(id)+'/cancel',{method:'POST'});
 // A note a submission adds to its own job's progress line, e.g. that the 学情补充 was not found yet.
 const jobNotes={};
 let jobsRequest=0, renderedJobsRequest=0, jobsTimer;
@@ -22,12 +26,12 @@ async function refreshJobs(){
   const row=el('div',undefined,'job-row');
   row.dataset.jobId=job.id;
   row.append(b);
-  if(job.status==='queued'){
-   const cancel=el('button','取消排队','secondary');
+  if(canStop(job)){
+   const cancel=el('button',job.status==='queued'?'取消排队':'停止生成','secondary');
    cancel.type='button';
    cancel.onclick=async()=>{
     cancel.disabled=true;
-    try{await api('/api/jobs/'+job.id+'/cancel',{method:'POST'});}
+    try{await stopJob(job.id);}
     catch(e){error(e.message);cancel.disabled=false;}
     await refreshJobs().catch(()=>{});
    };
@@ -60,17 +64,28 @@ window.generationPayload=()=>({topic:$('topic').value,goal:$('goal').value,perso
 async function watchJob(id){
  if(typeof openWorkspacePage==="function")openWorkspacePage("workbench");
  const session=++watchSession;let saved=0;
+ let stopping=false;
+ stopButton.hidden=true;stopButton.disabled=false;
+ stopButton.onclick=async()=>{
+   stopping=true;stopButton.disabled=true;
+   stopButton.textContent='正在停止…';
+   try { await stopJob(id); }
+   catch(e){if(session===watchSession&&!stopButton.hidden){error(e.message);stopping=false;stopButton.disabled=false;}}
+ };
  setBusy(true);error('');clearResult();$('empty').hidden=true;$('loading').hidden=false;
  window.liveLecture?.start(id);
  try{
   while(session===watchSession){
    const job=await api('/api/jobs/'+id);
+   if(session!==watchSession)break;
+   stopButton.hidden=!canStop(job);
+   stopButton.textContent=stopping?'正在停止…':job.status==='queued'?'取消排队':'停止生成';
    if(job.ppt_generation){$('loading').hidden=true;setBusy(false);await window.watchPresentationJob(id);break;}
    if(job.section_rewrite){$('loading').hidden=true;setBusy(false);await window.watchSectionJob(id);break;}
    const wait=Math.max(0,Math.floor((Date.now()-new Date(job.created_at).getTime())/1000));
    $('progress').textContent=`${labels[job.status]} · 已等待 ${wait} 秒`+(job.status==='queued'?` · 等待位置 ${job.queue_position}`:'');
    if(job.status==='running')$('progress').textContent+=window.liveLecture?.active()?' · 以下为实时预览，保存前会自动检查':' · 正在等待模型响应';
-   if(jobNotes[id]&&['queued','running'].includes(job.status))$('progress').textContent+=jobNotes[id];
+   if(jobNotes[id]&&isActive(job))$('progress').textContent+=jobNotes[id];
    if(job.confirmation_pending)throw new Error('任务结束状态未能确认，请到「记录 → 讲义记录 → 生成历史」查看，必要时重启知页。');
    if(job.status==='succeeded'&&job.design_review){
      // A design is not a lecture yet: the teacher confirms or edits it, and that starts the writing job.
@@ -88,14 +103,18 @@ async function watchJob(id){
      window.zhiyeDesktop?.notify?.('讲义已生成',job.topic);
      await refreshHistory();break;
    }
-   if(['failed','interrupted','cancelled'].includes(job.status)){
+   if(job.status==='cancelled'){
+     $('progress').textContent=job.error_message||'已停止生成。';$('empty').hidden=false;
+     refreshRuns().catch(()=>{});break;
+   }
+   if(['failed','interrupted'].includes(job.status)){
      error(job.error_message||'任务未完成，请到「记录 → 讲义记录 → 生成历史」查看。');$('empty').hidden=false;window.zhiyeDesktop?.notify?.('讲义没有生成完成',job.error_message||'请到「记录 → 讲义记录 → 生成历史」查看。');
      showFailedTrace(job.run_id);await refreshRuns();break;
    }
    await new Promise(resolve=>setTimeout(resolve,1000));
   }
  }catch(e){error(e.message+' 可到「记录 → 讲义记录」查看任务进度或生成历史。');$('empty').hidden=false;}
- finally{if(session===watchSession){window.liveLecture?.stop();$('loading').hidden=true;setBusy(false);if(saved)window.ui?.done($('generate'),'已保存');refreshJobs().catch(()=>{});}}
+ finally{delete jobNotes[id];if(session===watchSession){stopButton.hidden=true;stopButton.onclick=null;window.liveLecture?.stop();$('loading').hidden=true;setBusy(false);if(saved)window.ui?.done($('generate'),'已保存');refreshJobs().catch(()=>{});}}
 }
 $('generate-form').onsubmit=async e=>{
  e.preventDefault();if(busy||!current)return;
