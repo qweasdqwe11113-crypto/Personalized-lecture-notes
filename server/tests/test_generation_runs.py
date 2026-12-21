@@ -1,8 +1,11 @@
 """Generation trace tests: real PostgreSQL, stubbed HTTP, no real model traffic."""
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import hashlib
 import json
 import os
+from threading import Event, Thread
 from unittest.mock import patch
 import urllib.error
 
@@ -259,6 +262,55 @@ class TransportRetryTests(unittest.TestCase):
 
     class Prepared:
         body = '{"model": "fixture", "messages": []}'
+
+    def test_stop_interrupts_model_socket_before_headers_and_during_stream(self):
+        for streaming in (False, True):
+            arrived, release, piece = Event(), Event(), Event()
+            sends = []
+
+            class ModelHandler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    sends.append(self.rfile.read(int(self.headers['Content-Length'])))
+                    if streaming:
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'text/event-stream')
+                        self.end_headers()
+                        self.wfile.write(b'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n')
+                        self.wfile.flush()
+                    arrived.set()
+                    release.wait(5)
+
+                def log_message(self, *_args):
+                    pass
+
+            signal = qwen.StopSignal()
+
+            def call():
+                with qwen.stop_with(signal), qwen.stream_to(lambda _: piece.set()):
+                    qwen.call_qwen(self.Prepared(), lambda: None)
+
+            with self.subTest(streaming=streaming), ThreadingHTTPServer(('127.0.0.1', 0), ModelHandler) as server:
+                worker = Thread(target=server.serve_forever, daemon=True)
+                worker.start()
+                environment = {'QWEN_BASE_URL': f'http://127.0.0.1:{server.server_port}/v1',
+                               'QWEN_API_KEY': '', 'MODEL_RETRIES': '2', 'NO_PROXY': '127.0.0.1'}
+                try:
+                    with patch.dict(os.environ, environment), ThreadPoolExecutor(max_workers=1) as pool:
+                        pending = pool.submit(call)
+                        try:
+                            self.assertTrue(arrived.wait(3))
+                            if streaming:
+                                self.assertTrue(piece.wait(3))
+                            signal.cancel()
+                            with self.assertRaises(qwen.ModelError) as stopped:
+                                pending.result(timeout=2)
+                            self.assertEqual(stopped.exception.code, 'cancelled')
+                            self.assertEqual(len(sends), 1)
+                        finally:
+                            release.set()
+                finally:
+                    server.shutdown()
+                    worker.join(3)
 
     def call(self, effects, retries=None):
         sent, attempts = [], []

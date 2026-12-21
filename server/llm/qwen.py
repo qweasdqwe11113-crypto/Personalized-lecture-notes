@@ -2,9 +2,11 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
+import http.client
 import json
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -103,6 +105,83 @@ def clean_content(content):
 
 
 _STREAM = threading.local()
+_STOP = threading.local()
+
+
+class StopSignal:
+    """Interrupt established model connections and prevent further sends for one job."""
+
+    def __init__(self):
+        self.event = threading.Event()
+        self.lock = threading.Lock()
+        self.sockets = set()
+
+    def check(self):
+        if self.event.is_set():
+            raise ModelError('cancelled', '已停止生成，未保存讲义。', 'queue')
+
+    def cancel(self):
+        with self.lock:
+            self.event.set()
+            for connection in self.sockets:
+                try:
+                    socket.socket.shutdown(connection, socket.SHUT_RDWR)
+                except OSError:
+                    pass  # The response may have closed its socket already.
+                # HTTPResponse keeps a file reference to the socket. Close the handle so
+                # Windows wakes a blocked read even while that reference is alive.
+                handle = socket.socket.detach(connection)
+                if handle != -1:
+                    socket.close(handle)
+
+
+@contextmanager
+def stop_with(signal):
+    previous = getattr(_STOP, 'signal', None)
+    _STOP.signal = signal
+    try:
+        signal.check()
+        yield
+    finally:
+        _STOP.signal = previous
+        signal.check()
+
+
+@contextmanager
+def _open_until_stopped(req, signal):
+    connected = []
+
+    class InterruptibleConnection:
+        def connect(self):
+            signal.check()
+            super().connect()
+            with signal.lock:
+                signal.check()
+                connected.append(self.sock)
+                signal.sockets.add(self.sock)
+
+    class HTTPConnection(InterruptibleConnection, http.client.HTTPConnection):
+        pass
+
+    class HTTPSConnection(InterruptibleConnection, http.client.HTTPSConnection):
+        pass
+
+    class HTTPHandler(urllib.request.HTTPHandler):
+        def http_open(self, request):
+            return self.do_open(HTTPConnection, request)
+
+    class HTTPSHandler(urllib.request.HTTPSHandler):
+        def https_open(self, request):
+            return self.do_open(HTTPSConnection, request, context=self._context)
+
+    opener = urllib.request.build_opener(HTTPHandler(), HTTPSHandler())
+    try:
+        with opener.open(req, timeout=request_timeout()) as response:
+            signal.check()
+            yield response
+    finally:
+        with signal.lock:
+            signal.sockets.difference_update(connected)
 
 
 @contextmanager
@@ -184,6 +263,7 @@ def _read_stream(response):
 
 
 def call_qwen(prepared, on_attempt):
+    signal = getattr(_STOP, 'signal', None)
     key = os.environ.get('QWEN_API_KEY', '')
     base = os.environ.get('QWEN_BASE_URL', '').rstrip('/')
     try:
@@ -204,13 +284,21 @@ def call_qwen(prepared, on_attempt):
     retries = model_retries()
     for attempt in range(retries + 1):
         try:
+            if signal:
+                signal.check()
             result = _exchange(req)
             break
         except ModelError as exc:
+            if signal:
+                signal.check()
             if not exc.retryable or attempt == retries:
                 raise
             hinted = exc.partial.metadata.get('retry_after')
-            time.sleep(min(hinted, RETRY_AFTER_LIMIT) if hinted is not None else RETRY_WAITS[attempt])
+            wait = min(hinted, RETRY_AFTER_LIMIT) if hinted is not None else RETRY_WAITS[attempt]
+            if signal:
+                signal.event.wait(wait)
+            else:
+                time.sleep(wait)
     output = _reply(result)
     if attempt:
         output.metadata['transport_retries'] = attempt
@@ -220,7 +308,9 @@ def call_qwen(prepared, on_attempt):
 def _exchange(req):
     """One send of the request: the decoded reply, or a ModelError that says whether sending again may help."""
     try:
-        with urllib.request.urlopen(req, timeout=request_timeout()) as response:
+        signal = getattr(_STOP, 'signal', None)
+        connection = _open_until_stopped(req, signal) if signal else urllib.request.urlopen(req, timeout=request_timeout())
+        with connection as response:
             # The frozen body decides the transport; old saved requests stay non-streaming.
             headers = getattr(response, 'headers', None)
             if 'text/event-stream' in ((headers.get('Content-Type') if headers else '') or ''):

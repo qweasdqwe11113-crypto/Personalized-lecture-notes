@@ -131,8 +131,10 @@
 .need-card .primary { inline-size: auto; min-height: 34px; margin: 0; padding-block: 4px; }
 .design-need { margin: 0 24px 18px; }
 #empty[hidden] + .design-need { display: none; }
-.progress-line { max-inline-size: var(--doc-w); margin: 0 auto; padding: 14px 40px 0; font-size: var(--fs-13); color: var(--muted); }
-.progress-line:empty, #result-paper:has(#lecture:not([hidden])) .progress-line { display: none; }
+.progress-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-inline-size: var(--doc-w); margin: 0 auto; padding: 14px 40px 0; font-size: var(--fs-13); color: var(--muted); }
+.progress-line p { margin: 0; }
+.progress-line:has(#stop-generation:not([hidden])) { position: sticky; inset-block-start: 0; z-index: 2; padding-block-end: 8px; background: var(--surface); }
+.progress-line:has(p:empty + button[hidden]), #result-paper:has(#lecture:not([hidden])) .progress-line { display: none; }
 
 /* ---- While it is being written ---- */
 .loading-head { display: flex; align-items: center; gap: 16px; margin-block-end: 22px; }

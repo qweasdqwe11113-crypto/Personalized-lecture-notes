@@ -69,6 +69,9 @@ class FrontendTests(unittest.TestCase):
     def test_background_jobs_panel_clears_after_the_last_task(self):
         self.run_case('jobsPanelClearsAfterLastTask')
 
+    def test_teacher_can_stop_a_running_lecture_from_the_progress_panel(self):
+        self.run_case('teacherStopsWritingLecture')
+
     def test_accepted_job_is_watched_even_if_history_refresh_fails(self):
         self.run_case('acceptedJobSurvivesHistoryFailure')
 

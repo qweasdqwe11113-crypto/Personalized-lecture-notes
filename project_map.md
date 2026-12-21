@@ -1,6 +1,6 @@
 # 项目模块关联图
 
-更新日期：2026-12-07
+更新日期：2026-12-21
 
 知页以 Flask 提供本地网页与 API，桌面客户端负责启动本机服务和数据库。源码启动入口见 [README](README.md)。
 
@@ -18,3 +18,4 @@
 
 - 「记录 → 讲义记录」由 `server/templates/index.html` 提供面板，`server/static/jobs.js` 在该标签页定时请求 `GET /api/jobs?active=1`。接口在 `server/app.py` 注册，由 `server/lecture/jobs.py` 从 `generation_jobs` 读取全部运行中和排队中的任务。空结果会清空并隐藏面板，`server/static/pages.css` 重排剩余栏目。
 - `GET /api/jobs` 仍返回最近 12 条任务。生成历史由 `server/static/traces.js` 通过 `GET /api/generation-runs` 读取，独立于后台任务面板。
+- 备课页的进度栏和后台任务面板通过 `POST /api/jobs/<job_id>/cancel` 取消排队或停止进行中的讲义生成。队列将任务记为已取消，同时在生成历史保留原输入和停止原因。讲义完成与停止共用任务行锁，先写入结果的一方生效。`server/llm/qwen.py` 响应停止信号，中断已建立的模型连接并停止后续请求。
