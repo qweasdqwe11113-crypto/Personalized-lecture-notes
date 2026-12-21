@@ -153,7 +153,7 @@ def visual_appendix(context):
     evidence = context.get('visual_evidence', [])
     if not evidence:
         return ''
-    lines = ['\n\n## 图片解析依据（生成时快照，需核对）']
+    lines = ['\n\n## 图片解析依据（生成时，需核对）']
     for item in evidence:
         lines.extend(['', f'### [{item["citation_id"]}] {item.get("label", "图片")}',
                       item['content'],

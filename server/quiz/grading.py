@@ -1,7 +1,7 @@
 """Bounded local grading tasks with persistent, reviewable suggestions.
 
 A paper is read (text, or each page through the image model), graded once by GRADE_PROMPT, and then,
-when the 阅卷 Agent can run, the questions the program picks are checked one by one
+when the 阅卷复查 Agent can run, the questions the program picks are checked one by one
 (agents/grading.py). The first pass is kept beside the result; page images are kept for re-reading.
 """
 from contextlib import closing
@@ -58,7 +58,7 @@ def parse_result(content):
             raise ValueError('阅卷题目格式无效。')
         for key in ('number', 'stem', 'student_answer', 'reference_answer', 'feedback'):
             if not isinstance(q.get(key), str) or len(q[key]) > 8000:
-                raise ValueError('阅卷结果字段缺失或过长。')
+                raise ValueError('阅卷结果不完整，请重试。')
         if not q['number'].strip() or q['number'] in seen or not q['stem'].strip():
             raise ValueError('阅卷结果题号重复或题干缺失。')
         seen.add(q['number'])
@@ -144,13 +144,13 @@ def read_document(raw, filename, pages=None):
 
 
 def read_region(image, prompt, max_tokens):
-    """One re-read for the 阅卷 Agent, taking the image-model lock like the first reading."""
+    """One re-read for the 阅卷复查 Agent, taking the image-model lock like the first reading."""
     with VLM_LOCK:
         return analyse(image, prompt=prompt, max_tokens=max_tokens)
 
 
 def review_text(review):
-    """「已改分（原 6 分 → 8 分）」: what the 阅卷 Agent did with one question, for the download."""
+    """「已改分（原 6 分 → 8 分）」: what the 阅卷复查 Agent did with one question, for the download."""
     words = agent.ACTIONS.get(review['action'], review['action'])
     if review['action'] == 'changed':
         before = '待核对' if review['from_score'] is None else f"{review['from_score']} 分"
@@ -239,7 +239,7 @@ COLUMNS = {'quiz_reference': 'TEXT', 'student_id': 'INTEGER', 'first_pass': 'TEX
 
 
 def register_grading(app, root, call_model, generation_lock, quiz_reference=None, hooks=None):
-    """hooks (agents.grading.Hooks): whether the 阅卷 Agent may run, the students a paper can belong to,
+    """hooks (agents.grading.Hooks): whether the 阅卷复查 Agent may run, the students a paper can belong to,
     and their recent evidence. Without hooks every paper is graded by the first pass alone."""
     path = Path(root) / '.runtime' / 'grading.sqlite3'
     admission = Lock()
@@ -266,7 +266,7 @@ def register_grading(app, root, call_model, generation_lock, quiz_reference=None
 
     def recover():
         with closing(connect()) as conn, conn:
-            conn.execute("UPDATE grading_jobs SET status='failed',error='服务重启，阅卷已中断，请重新上传。' WHERE status IN ('reading','grading','checking')")
+            conn.execute("UPDATE grading_jobs SET status='failed',error='知页已重启，阅卷已中断，请重新上传。' WHERE status IN ('reading','grading','checking')")
 
     def update(identity, **values):
         with closing(connect()) as conn, conn:
@@ -281,12 +281,12 @@ def register_grading(app, root, call_model, generation_lock, quiz_reference=None
         return {'raw': row['raw'], 'normalized_sha256': row['sha256']}
 
     def review(identity, result, answer, note, linked, student, kind, model):
-        """The first pass with the 阅卷 Agent's checks merged in, or as it is when the agent cannot run."""
+        """The first pass with the 阅卷复查 Agent's checks merged in, or as it is when the agent cannot run."""
         try:
             ready, reason = hooks.ready()
         except Exception:
             app.logger.exception('Grading agent readiness failed: %s', identity)
-            ready, reason = False, '暂时无法确认阅卷 Agent 能否运行，这次没有用 Agent。'
+            ready, reason = False, '暂时无法确认阅卷复查 Agent 能否运行，本次未使用 Agent。'
         if not ready:
             return result, agent.not_run(reason), None
         with closing(connect()) as conn:
@@ -304,7 +304,7 @@ def register_grading(app, root, call_model, generation_lock, quiz_reference=None
                                      progress=lambda record: update(identity, agent_trace=json.dumps(record, ensure_ascii=False)))
         except Exception:
             app.logger.exception('Grading agent failed: %s', identity)
-            return result, agent.not_run('阅卷 Agent 处理出错，已沿用第一遍结果。'), None
+            return result, agent.not_run('阅卷复查 Agent 处理出错，已沿用第一遍结果。'), None
 
     def work(identity, paper, reference, note, quiz_text='', linked=None, student=None):
         try:

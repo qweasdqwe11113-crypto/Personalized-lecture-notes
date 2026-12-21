@@ -23,6 +23,12 @@
 :root[data-accent="rose"] { --base: #bd3a66; }
 :root[data-accent="amber"] { --base: #a9550f; }
 :root[data-accent="graphite"] { --base: #414a5a; }
+:root[data-accent="pine"] { --base: #346f40; }
+:root[data-accent="olive"] { --base: #617326; }
+:root[data-accent="ochre"] { --base: #87620e; }
+:root[data-accent="vermilion"] { --base: #ab3734; }
+:root[data-accent="plum"] { --base: #843e86; }
+:root[data-accent="navy"] { --base: #334b85; }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --accent: color-mix(in srgb, var(--base) 52%, #fff);

@@ -129,7 +129,7 @@ class NameIsNotSent(unittest.TestCase):
         paper = agent.Paper(note=f'{NAME}这次是补考', student={'id': 7, 'name': NAME}, number_key=str,
                             points={'1': {'knowledge_id': 1, 'knowledge_name': '等式的性质'}},
                             history=lambda sid, kid: [{'performance': f'{NAME}写成 2x=7+3'}])
-        outcome, _ = agent.check_question(question, ['拿了部分分'], paper, call_model=model, gate=Lock(), model='m',
+        outcome, _ = agent.check_question(question, ['得了部分分'], paper, call_model=model, gate=Lock(), model='m',
                                           validate=parse_result, steps=6)
         self.assertTrue(outcome.finished)
         self.assertEqual(len(bodies), 2)

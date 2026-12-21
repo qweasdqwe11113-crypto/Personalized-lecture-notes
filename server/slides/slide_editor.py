@@ -252,7 +252,7 @@ def feedback_candidate(conn, run_id):
     if not run or not run['context'].get('slide_feedback'):
         raise ReviewError('修改记录不存在。', 404)
     if run['status'] != 'succeeded' or not run['integrity_valid']:
-        raise ReviewError('这次修改尚未完成或输入校验不一致。', 409)
+        raise ReviewError('这次修改尚未完成，或记录已被改动。', 409)
     return run, run['context']['slide_feedback'], json.loads(run['content'])['edits']
 
 

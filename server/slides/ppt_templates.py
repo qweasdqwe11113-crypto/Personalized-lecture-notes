@@ -73,7 +73,7 @@ def template_record(identity, *, mapping_version=None):
     payload = path.read_bytes()
     sha = hashlib.sha256(payload).hexdigest()
     if sha != record['sha256']:
-        raise ValueError('课件模板文件与转换清单指纹不一致，请先核对模板资产。')
+        raise ValueError('课件模板文件已损坏或被改动，请重新安装知页。')
     semantic = mapping_version != MAPPING_VERSION
     semantic_version = f'semantic-{identity}-v1'
     if semantic and mapping_version not in (None, semantic_version):

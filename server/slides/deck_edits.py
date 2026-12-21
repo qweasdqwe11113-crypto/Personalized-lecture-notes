@@ -311,9 +311,9 @@ def changes(base, edits):
     for identity in edits['items']:
         found.setdefault(owner[identity], []).append(f'{label.get(identity, identity)} 的文字')
     for item in edits['added']:
-        found.setdefault(item['segment'], []).append('新加的题')
+        found.setdefault(item['segment'], []).append('新增题目')
     for identity in edits['removed_items']:
-        found.setdefault(owner[identity], []).append('删掉的题')
+        found.setdefault(owner[identity], []).append('删除的题目')
     kept = [identity for identity in (entry['id'] for entry in original) if identity in edits['order']]
     return dict(segments={identity: list(dict.fromkeys(values)) for identity, values in found.items()},
                 titles=titles, removed=removed(base, edits), moved=kept != edits['order'], hidden=list(edits['hidden']))

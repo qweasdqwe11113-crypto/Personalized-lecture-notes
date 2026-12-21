@@ -91,7 +91,7 @@
        why: '在「备课」页打开这节课，点「生成讲义」；本次目标已按知识点填好，可以改。',
        action: '去生成讲义', run: go('workbench'), page: 'workbench'},
       {key: 'review', phase: 'write', title: '复核讲义', done: reviewed,
-       why: '对照资料逐项看过，每看一项勾一项，最后点「完成复核」。',
+       why: '对照资料逐项核对并勾选，全部完成后点「完成复核」。',
        action: '打开待复核讲义', run: () => openLecture(pending?.id ?? lectures[0]?.id), page: 'workbench'},
       {key: 'quiz', phase: 'class', title: '配套练习', done: quizzes.some(q => q.status === 'succeeded'),
        why: '按本节内容出一套练习，学生版不含答案。', action: '去出题', run: go('quizzes'), page: 'quizzes'},
@@ -268,7 +268,7 @@
     } catch (error) {
       if (token !== version) return;
       latest = null;
-      byId('home-next-title').textContent = '暂时读不到备课进度';
+      byId('home-next-title').textContent = '备课进度读取失败';
       byId('home-next-text').textContent = error.message;
     }
     drawPill();

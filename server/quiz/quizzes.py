@@ -31,9 +31,11 @@ _ABOUT = re.compile(r'对应(?:学习)?目标\s*\d+|(?:与|和)[^。，；]{0,12
                     r'|本题(?:主要)?考查|讲义(?:要点|第\s*\d+)|课堂第\s*\d+\s*环节|(?:需|需要|请)(?:教师)?(?:复核|核对)|仅供参考')
 _SENTENCE = re.compile(r'[^。！？\n]+[。！？]?|\n')
 # A model correcting itself in the answer or analysis (「等等，重新核验……调整数值……」): the stem, options and
-# answer it wrote do not agree, so the question goes back rather than to the teacher.
+# answer it wrote do not agree, so the question goes back rather than to the teacher. 「不匹配」 alone is ordinary
+# subject wording (「序号与期望的不匹配」 in networking); only a mismatch with the options, answer or stem counts.
 _SCRATCH = re.compile(r'(?:^|[。！？\n…])\s*等等[，,]|重新(?:核验|审视|审题)|需(?:要)?修正|上面(?:的)?答案|调整(?:数值|数据)'
-                      r'|选项中(?:没有|无)|题目设计|不匹配|这也不整')
+                      r'|选项中(?:没有|无)|题目设计|这也不整'
+                      r'|(?:选项|答案|题干|题目)(?:都|均)?不匹配|与[^。，；]{0,4}(?:选项|答案|题干|题目)[^。，；]{0,6}不匹配')
 
 
 class QuizError(ValueError):
@@ -339,14 +341,14 @@ def parse_questions(content, context):
     try:
         result = json.loads(text)
     except (json.JSONDecodeError, TypeError):
-        invalid('模型未返回有效题目 JSON，请重试。')
+        invalid('模型未返回有效的题目，请重试。')
     plan = context['question_plan']
     design = (context.get('lecture') or {}).get('design')
     if design:
         from lecture import design as D
         result = D._restore(result)   # "\frac" written with one backslash arrives as a form feed plus "rac"
     if not isinstance(result, dict) or set(result) != {'questions'} or not isinstance(result['questions'], list) or len(result['questions']) != len(plan):
-        invalid('模型返回题数与出题计划不符，未保存为完整题组。')
+        invalid('返回的题数与出题计划不符，题组未保存，请重试。')
     sources = {f'M{m["id"]}' for m in context['materials']}
     seen = set()
     fields = {'number', 'type', 'difficulty', 'knowledge_id', 'stem', 'options', 'answer', 'analysis', 'common_mistake', 'source_ids'}
@@ -354,7 +356,7 @@ def parse_questions(content, context):
     replace = context.get('replace')
     for q, expected in zip(result['questions'], plan):
         if not isinstance(q, dict) or set(q) != fields:
-            invalid('题目字段不完整，未保存为完整题组。')
+            invalid('题目内容不完整，题组未保存，请重试。')
         if any(type(q[k]) is not type(v) or q[k] != v for k, v in expected.items()):
             invalid('模型未遵守约定的题型、难度、知识点或学习目标分配，请重试。')
         for field, maximum in [('stem', 3000), ('answer', 2500), ('analysis', 5000), ('common_mistake', 1500)]:
@@ -473,7 +475,7 @@ class QuizQueue:
 
     def recover(self):
         with self.db() as conn:
-            conn.execute("UPDATE quiz_jobs SET status='interrupted',finished_at=now(),error_message='本地服务已重启，可按原设置重试。' WHERE status IN ('queued','running')")
+            conn.execute("UPDATE quiz_jobs SET status='interrupted',finished_at=now(),error_message='知页已重启，可按原设置重试。' WHERE status IN ('queued','running')")
 
     def detail(self, job_id, full=True):
         with self.db() as conn:
@@ -523,7 +525,7 @@ class QuizQueue:
         if row['status'] not in ('failed', 'interrupted'):
             raise QuizError('仅失败或中断的题组可以按原输入重试。', 409)
         if not row['integrity_valid']:
-            raise QuizError('原输入校验不一致，不能重试。', 409)
+            raise QuizError('原始输入已被改动，无法按原输入重试。', 409)
         prepared = PreparedRequest(row['request_body'], row['request_sha256'], *quiz_versions(row['context']))
         return self.submit(row['topic_key'], row['student_id'], row['context'], row['options'], prepared, job_id)
 
@@ -549,7 +551,7 @@ class QuizQueue:
                         finished_at=now() WHERE id=%s''', (Jsonb(result), Jsonb(usage), None if trace is None else Jsonb(trace),
                                                           None if requests is None else Jsonb(requests), job_id))
             except Exception as exc:
-                message = str(exc) if isinstance(exc, ModelError) else '出题未完成，请检查本地服务后重试。'
+                message = str(exc) if isinstance(exc, ModelError) else '出题未完成，请重试。'
                 try:
                     with self.db() as conn:
                         conn.execute("UPDATE quiz_jobs SET status='failed',error_message=%s,finished_at=now() WHERE id=%s", (message, job_id))
@@ -673,7 +675,7 @@ def plain_math(text):
 def grading_reference(row):
     """Teacher answers of a finished quiz, plus the question → knowledge point map used for evidence drafts."""
     if row['status'] != 'succeeded' or not row['integrity_valid']:
-        raise QuizError('参考题组尚未生成成功或输入校验不一致，不能作为阅卷答案。', 409)
+        raise QuizError('参考题组尚未生成成功，或记录已被改动，不能作为阅卷答案。', 409)
     names = {**{str(s['id']): s['name'] for s in row['context'].get('states', [])}, **row['context'].get('knowledge_names', {})}
     objectives = objective_names(row['context'])
     return dict(quiz_id=row['id'], topic_key=row['topic_key'], title=row['context']['topic']['title'],
@@ -790,7 +792,7 @@ def register_quizzes(app, db, queue, catalog, context_builder, model, answer_che
     def finished(job_id):
         row = queue().detail(job_id, True)
         if row['status'] != 'succeeded' or not row['integrity_valid']:
-            raise QuizError('只有已生成且输入校验一致的题组可以换题或修改。', 409)
+            raise QuizError('只有已生成且未被改动的题组可以换题或修改。', 409)
         return row
 
     def question_of(row, number):
@@ -828,7 +830,7 @@ def register_quizzes(app, db, queue, catalog, context_builder, model, answer_che
         new = {**old, **{k: data[k] for k in ('stem', 'options', 'answer', 'analysis', 'common_mistake') if k in data}}
         check_edited(new)
         if 'verification' in old:
-            new['verification'] = dict(status='edited', problems=[], note='教师修改过，没有再核对。')
+            new['verification'] = dict(status='edited', problems=[], note='教师修改过，未再核对。')
         questions = [new if i == index else q for i, q in enumerate(row['result']['questions'])]
         context = {**row['context'], 'edits': row['context'].get('edits', []) + [dict(quiz_id=job_id, number=number)]}
         return jsonify(queue().save_edit(row, context, {'questions': questions})), 201
@@ -842,7 +844,7 @@ def register_quizzes(app, db, queue, catalog, context_builder, model, answer_che
             rows = conn.execute('''SELECT id,status,created_at,options,error_message,topic_key,context->'topic'->>'title' AS title,
                 context->'student'->>'name' AS student_name,(context->'lecture'->>'id')::bigint AS lecture_id,
                 (context->'lecture'->>'revision')::int AS lecture_revision,
-                context ? 'lecture' AND NOT EXISTS (SELECT 1 FROM lectures l WHERE l.id::text=context->'lecture'->>'id')
+                context ? 'lecture' AND NOT EXISTS (SELECT 1 FROM lectures l WHERE l.id::text=quiz_jobs.context->'lecture'->>'id')
                     AS lecture_deleted FROM quiz_jobs
                 WHERE %s='' OR context->'lecture'->>'id'=%s ORDER BY created_at DESC LIMIT 50''',
                 (lecture, lecture)).fetchall()
@@ -860,7 +862,7 @@ def register_quizzes(app, db, queue, catalog, context_builder, model, answer_che
     def download_quiz(job_id):
         row = queue().detail(job_id, False)
         if row['status'] != 'succeeded' or not row['integrity_valid']:
-            raise QuizError('题组尚未完成或输入校验失败，暂不能下载。', 409)
+            raise QuizError('题组尚未完成，或记录已被改动，暂不能下载。', 409)
         version, fmt = request.args.get('version', 'student'), request.args.get('format', 'docx')
         if version not in ('student', 'teacher') or fmt not in ('md', 'txt', 'html', 'docx'):
             raise QuizError('请选择有效的导出版本与格式。')

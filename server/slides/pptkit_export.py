@@ -166,14 +166,14 @@ def build_pptx(deck, source, context, *, classroom=False):
             template = template_record(source['template_id'], mapping_version=source.get('template_mapping_version'))
             if (source.get('template_sha256') != template['sha256']
                     or source.get('template_mapping_version') != template['mapping_version']):
-                raise ValueError('模板版本与任务提交时不一致，请核对模板资产。')
+                raise ValueError('课件模板与提交任务时的版本不一致，请重新生成课件。')
         except ValueError as exc:
             from lecture.reviews import ReviewError
             raise ReviewError(str(exc), 409) from exc
     native_template = template and template['asset_kind'] == 'pptx'
     if template and template['asset_kind'] == 'design' and not classroom:
         from lecture.reviews import ReviewError
-        raise ReviewError('课件设计与渲染版本不匹配。', 409)
+        raise ReviewError('课件设计与排版版本不一致，请重新生成课件。', 409)
     prs = Presentation(template['path']) if native_template else Presentation()
     if native_template:
         # Remove sample slides and their relationships, preserving all masters,
@@ -244,12 +244,12 @@ def build_pptx(deck, source, context, *, classroom=False):
             region = profile.get('cover_region', profile['region']) if index == 1 else profile['region']
             fit_template_shapes(slide, prs.slide_width / 12700, prs.slide_height / 12700, region,
                                 zones=classroom and profile.get('zones', False))
-        notes = (content['notes'] + '\n\n本页材料依据（仅编号有效性经过程序检查，支持关系需人工核对）：\n'
+        notes = (content['notes'] + '\n\n本页资料依据（只自动核对了编号是否有效，是否支持表述需教师核对）：\n'
                  + source_notes(content, context)
                  + f'\n\n讲义 #{source["lecture_id"]} / {revision}；源版本保存时状态：{source["source_status"]}'
-                 + '\n课件为独立 AI 改编稿，源版本审核状态不代表课件已审核。'
+                 + '\n课件为单独的 AI 改编稿，讲义的复核状态不代表课件已复核。'
                  + f'\n源正文 SHA-256：{source["content_sha256"]}'
-                 + f'\n生成记录：{source.get("run_id", "见网页生成记录")}'
+                 + f'\n生成记录：{source.get("run_id", "见知页中的生成记录")}'
                  + f'\n渲染器：{DESIGN_VERSION if classroom else EXPORT_VERSION}')
         if classroom:
             actual_layout = 'reading' if repaired and layout_used != 'table' else layout_used

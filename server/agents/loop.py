@@ -167,7 +167,7 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
             outcome.trace.append(dict(step=step, request_sha256=digest, tool=None, label='模型回复',
                                       summary=_clip(reply.content or '（空）', SUMMARY_LIMIT), tokens=tokens, ms=ms))
             if nudged:
-                return stop('no_tool', '模型没有调用工具')
+                return stop('no_tool', '模型未调用工具')
             nudged = True
             messages.append({'role': 'assistant', 'content': reply.content or ''})
             messages.append({'role': 'user', 'content': NUDGE.format(final=finals)})
@@ -232,4 +232,4 @@ def run_agent(*, call_model, gate, model, system, user, tools, version, limits=L
             messages.append({'role': 'tool', 'tool_call_id': call['id'], 'content': scrub(text) if scrub else text})
         if ended:
             return stop('finished')
-    return stop('limit', f'用完了 {limits.steps} 步')
+    return stop('limit', f'已用完 {limits.steps} 步')

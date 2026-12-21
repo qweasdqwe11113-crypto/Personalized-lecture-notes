@@ -74,7 +74,7 @@ def load_quiz(conn, identity, lecture_id, topic_key):
     if not row:
         raise ReviewError('题组不存在。', 404)
     if row['status'] != 'succeeded' or sha256(row['request_body'].encode()).hexdigest() != row['request_sha256']:
-        raise ReviewError('题组尚未生成成功或输入校验不一致，不能加入授课包。', 409)
+        raise ReviewError('题组尚未生成成功，或记录已被改动，不能加入授课包。', 409)
     linked = row['context'].get('lecture')
     if linked and linked['id'] != lecture_id:
         raise ReviewError('该题组配套的是另一份讲义，请重新选择。')
@@ -162,7 +162,7 @@ def overview(parts):
 
 def learner_section(parts):
     ctx = parts['lecture']['context']
-    lines = ['## 二、学生档案与本次讲解安排（生成时快照）', '']
+    lines = ['## 二、学生档案与本次讲解安排（生成时）', '']
     if ctx.get('personalization_mode', 'profile') == 'none' or not ctx.get('states'):
         lines.append('这份讲义为无画像对照或未使用个体诊断，模型输入不含学生信息。')
         note = (ctx.get('teaching_options') or {}).get('requirements')
@@ -171,7 +171,7 @@ def learner_section(parts):
         return lines
     student = ctx['student']
     lines.extend([f"**{student['name']}** · {student.get('subtitle', '')}", '', student.get('profile', ''), '',
-                  '> 以下为生成讲义时的画像快照，仅供教师备课参考，请勿分发给学生；当前画像可能已更新。', ''])
+                  '> 以下为生成讲义时的画像，仅供教师备课参考，请勿分发给学生；当前画像可能已更新。', ''])
     plans = {p['knowledge_id']: p for p in ctx.get('personalization_plan', [])}
     lines.extend(['| 知识点 | 掌握状态 | 诊断依据 | 本次讲解安排 |', '| --- | --- | --- | --- |'])
     for state in ctx['states']:
@@ -225,14 +225,14 @@ def quiz_section(parts):
 
 def sources_section(parts):
     ctx = parts['lecture']['context']
-    lines = [PAGE_BREAK, '## 五、课程材料与来源（生成时快照）', '']
+    lines = [PAGE_BREAK, '## 五、课程材料与来源（生成时）', '']
     retrieval = ctx.get('retrieval') or {}
     if retrieval.get('mode') == 'vector':
         lines.extend([f"向量检索问句：{retrieval.get('query')}；排序：{retrieval.get('backend')}；嵌入模型：{retrieval.get('embed_model')}。"
                       '相似度不等于内容支持。', ''])
     budget = ctx.get('input_budget') or {}
     if budget.get('omitted_material_ids'):
-        lines.extend(['因字符预算未纳入的材料：' + '、'.join(f'M{i}' for i in budget['omitted_material_ids']), ''])
+        lines.extend(['因字数上限未纳入的资料：' + '、'.join(f'M{i}' for i in budget['omitted_material_ids']), ''])
     if not ctx.get('materials'):
         lines.append('本次未提供课程参考材料，讲义来源不足，需教师补充核对。')
     if ctx.get('reference_examples'):
@@ -256,7 +256,7 @@ def sources_section(parts):
 def review_section(parts):
     report, bundle, version = parts['report'], parts['bundle'], parts['version']
     lines = ['## 六、审核状态与待处理事项', '',
-             f"本版本审核状态：{VERSION_STATUS.get(version['status'], version['status'])}。程序检查（{parts['report_origin']}）：", '']
+             f"本版本审核状态：{VERSION_STATUS.get(version['status'], version['status'])}。自动检查（{parts['report_origin']}）：", '']
     for check in report.get('automatic', []):
         lines.append(f"- {'通过' if check['status'] == 'pass' else '提醒'} · {check['label']}：{check['detail']}")
     pending = [i for i in bundle['issues'] if i['id'] in set(bundle['pending_issue_ids'])]
@@ -269,7 +269,7 @@ def review_section(parts):
         lines.append('- [ ] 配套练习的题意、答案、难度与材料依据')
     if parts['deck']:
         lines.append('- [ ] 课件公式、答案是否提前泄露及来源')
-    lines.extend(['', '说明：本手册汇总已保存记录，不重新生成内容；程序检查只核对结构、篇幅与编号，'
+    lines.extend(['', '说明：本手册汇总已保存记录，不重新生成内容；自动检查只核对结构、篇幅与编号，'
                   '不能证明学科正确性、来源支持或教学效果。学生均为虚拟数据时不代表真实学习结果。'])
     return lines
 
@@ -367,8 +367,8 @@ def record_markdown(parts):
     lines = [f'# {title} · 生成记录与核对', '',
              f"授课包版本 {DESIGNED_VERSION} · 汇总时间 {datetime.now(timezone.utc).astimezone():%Y-%m-%d %H:%M}", '',
              '> 这份文件说明教师用书和学生学案是依据什么生成的，以及授课前要核对什么。学生档案部分仅供教师参考。', '',
-             '> 教师用书、学案、课件和课后检测由 AI 生成，程序只核对了结构、时间、数量和编号；'
-             '授课前请核对重点取舍、推导和答案。教师用书、含答案的学案和课后检测教师版含答案，不要发给学生。', '']
+             '> 教师用书、学案、课件和课后检测由 AI 生成，自动检查只核对了结构、时间、数量和编号；'
+             '授课前请核对重点取舍、推导和答案。教师用书、含答案的学案和课后检测教师版含答案，请勿发给学生。', '']
     for section in (overview, learner_section, sources_section, review_section):
         block = [line for line in section(parts) if line != PAGE_BREAK]
         if block:
@@ -550,7 +550,7 @@ def build_package(parts):
                            template=deck['run']['context']['ppt_export'].get('template_id')) if deck else None),
         files=[dict(name=name, bytes=len(data), sha256=sha256(data).hexdigest()) for name, data in files],
         note='所有内容读取自已保存记录；AI 生成内容须教师复核。'
-             + ('学生学案与教师用书由同一份课堂设计排版，题目逐字相同；「含答案」的学案、教师用书和课后检测教师版不要发给学生。'
+             + ('学生学案与教师用书由同一份课堂设计排版，题目逐字相同；「含答案」的学案、教师用书和课后检测教师版请勿发给学生。'
                 '课后检测学生版不含答案与学生信息。' if designed(parts) else '学生练习不含答案与学生信息。')
              + f'Markdown 版和本清单在「{ATTACHED.rstrip("/")}」文件夹里。')
     stream = BytesIO()

@@ -286,7 +286,7 @@ def delete_grading(root, identity):
     with closing(store):
         with store:
             store.execute('DELETE FROM grading_jobs WHERE id=?', (identity,))
-            if _table(store, 'grading_pages'):   # the page images kept for the 阅卷 Agent's re-reading
+            if _table(store, 'grading_pages'):   # the page images kept for the 阅卷复查 Agent's re-reading
                 store.execute('DELETE FROM grading_pages WHERE job_id=?', (identity,))
         store.execute('VACUUM')   # the read-out answers and page images leave the file
     return preview
@@ -314,7 +314,7 @@ def register_deletion(app, db, root):
         if data is None:
             return {}
         if not isinstance(data, dict):
-            raise DeletionError('请求格式必须是 JSON 对象。')
+            raise DeletionError('提交的内容格式有误，请刷新页面后重试。')
         return data
 
     @app.get('/api/uploads/<upload_id>/delete-preview')

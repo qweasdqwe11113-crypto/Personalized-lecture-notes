@@ -41,8 +41,8 @@ CHUNK_OVERLAP = 80
 # solution is not separated from its problem.
 BLOCK_LIMIT = 900
 MODES = ('sql', 'vector', 'hybrid', 'anchored', 'none')
-MODE_LABELS = {'sql': '精确 SQL（所选知识点的全部资料）', 'vector': '向量检索（所选知识点内按目标选片段）',
-               'hybrid': '整门课检索（关键词与语义融合）', 'anchored': '本课知识点的全部资料 + 整门课补充',
+MODE_LABELS = {'sql': '所选知识点的全部资料', 'vector': '从所选知识点的资料中按目标选取片段',
+               'hybrid': '整门课检索（关键词与语义结合）', 'anchored': '本课知识点的全部资料 + 整门课补充',
                'none': '不提供课程资料（对照）'}
 HYBRID_VERSION = 'hybrid-v1'
 # v2: passages the 学情检索 Agent proposed (agents/retrieval.py) carry the role 学情补充 and their reason.
@@ -383,7 +383,7 @@ def search(conn, embedder, query, knowledge_ids, limit=6, engine=None, class_id=
     engine = engine or select_backend(conn)
     items = engine.search(conn, embedder.embed([query])[0], knowledge_ids, limit, class_id=class_id)
     if not items:
-        raise RetrievalError('no_chunks', '所选知识点还没有建立向量索引，请先建立索引或改用精确 SQL 取材料。')
+        raise RetrievalError('no_chunks', '所选知识点的资料尚未建立索引，请稍后重试，或改用「只用本课知识点的全部资料」。')
     models = {item['embed_model'] for item in items}
     return {'mode': 'vector', 'backend': engine.name, 'embed_model': embedder.model,
             'query': query, 'knowledge_ids': list(knowledge_ids), 'limit': limit,
@@ -472,7 +472,7 @@ def _prepare(conn, embedder, pieces, plan, vector_note=None):
             except EmbeddingError as exc:
                 vector_note = str(exc)
         else:
-            vector_note = vector_note or '资料片段还没有向量，本次只按关键词排序。'
+            vector_note = vector_note or '资料尚未建立语义索引，本次只按关键词排序。'
     return lexical, vectors, query_vectors, vector_note
 
 

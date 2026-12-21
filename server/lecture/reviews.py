@@ -45,7 +45,7 @@ def version_row(conn, lecture, number):
 
 def check_event(lecture, data):
     if not isinstance(data, dict):
-        raise ReviewError('请求格式必须是 JSON 对象。')
+        raise ReviewError('提交的内容格式有误，请刷新页面后重试。')
     if type(data.get('expected_revision')) is not int:
         raise ReviewError('缺少审核记录版本，请重新读取。')
     if lecture['review_revision'] != data['expected_revision']:
@@ -154,7 +154,7 @@ def save_revision(conn, lecture_id, data, *, preserve_whitespace=False, reason='
 def tick_item(conn, lecture_id, data):
     """Tick or untick one review item of one version. Returns every version's ticks."""
     if not isinstance(data, dict):
-        raise ReviewError('请求格式必须是 JSON 对象。')
+        raise ReviewError('提交的内容格式有误，请刷新页面后重试。')
     code, checked = data.get('code'), data.get('checked')
     codes = list(REVIEW_ITEMS) if code == '*' else [code]
     if not all(isinstance(c, str) and c in REVIEW_ITEMS for c in codes) or type(checked) is not bool:

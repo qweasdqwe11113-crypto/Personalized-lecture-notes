@@ -147,7 +147,7 @@ def register_sections(app, db, queue, model):
     def rewrite_section(lecture_id):
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            raise ReviewError('请求格式必须是 JSON 对象。')
+            raise ReviewError('提交的内容格式有误，请刷新页面后重试。')
         with db() as conn:
             conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
             lecture = lecture_row(conn, lecture_id)
@@ -187,7 +187,7 @@ def register_sections(app, db, queue, model):
             if not run or not run['context'].get('section_edit'):
                 raise ReviewError('章节修改记录不存在。', 404)
             if run['status'] != 'succeeded' or not run['integrity_valid']:
-                raise ReviewError('本次候选尚未完成或输入校验不一致，不能保存。', 409)
+                raise ReviewError('本次候选尚未完成，或记录已被改动，无法保存。', 409)
             edit = run['context']['section_edit']
             saved = run['response_metadata'].get('saved_revision')
             if saved is None:

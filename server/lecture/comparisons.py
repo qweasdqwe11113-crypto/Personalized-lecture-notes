@@ -147,10 +147,10 @@ def compare_lectures(conn, lecture_id, other_id, left_revision=0, right_revision
     controls = []
     for code, label, before, after in (
         ('scope', '知识范围', knowledge_scope(left['context']), knowledge_scope(right['context'])),
-        ('materials', '课程材料快照', a['materials'], b['materials']),
-        ('model', '请求模型', a['model'], b['model']),
-        ('prompt', '提示版本与实际系统消息', prompt_a, prompt_b),
-        ('parameters', '实际生成参数', params_a, params_b),
+        ('materials', '课程资料', a['materials'], b['materials']),
+        ('model', '生成模型', a['model'], b['model']),
+        ('prompt', '提示词版本与系统提示词', prompt_a, prompt_b),
+        ('parameters', '生成参数', params_a, params_b),
         ('examples', '固定例题', left['context'].get('reference_examples'), right['context'].get('reference_examples')),
     ):
         status = 'unavailable' if before is None or after is None else 'same' if before == after else 'different'

@@ -12,8 +12,8 @@ from threading import Lock
 
 from flask import jsonify, request
 
-KINDS = {'grading': '阅卷 Agent', 'retrieval': '学情检索 Agent', 'quiz': '出题核对 Agent',
-         'knowledge': '知识点补漏 Agent', 'duplicates': '知识点查重 Agent'}
+KINDS = {'grading': '阅卷复查 Agent', 'retrieval': '学情检索 Agent', 'quiz': '答案核对 Agent',
+         'knowledge': '知识点补全 Agent', 'duplicates': '知识点去重 Agent'}
 SETTING = 'agents'
 REMEMBERED = 4     # tool answers kept, for the models tried most recently
 
@@ -85,9 +85,9 @@ class AgentSettings:
             if state['tools']['status'] == 'unknown':
                 state = self.check()
         except self.unavailable:
-            return False, '暂时无法确认当前模型能否调用工具，这次没有用 Agent。'
+            return False, '暂时无法确认当前模型是否支持工具调用，本次未使用 Agent。'
         if state['tools']['status'] != 'supported':
-            return False, '当前模型不支持工具调用，这次没有用 Agent。'
+            return False, '当前模型不支持工具调用，本次未使用 Agent。'
         return True, ''
 
 

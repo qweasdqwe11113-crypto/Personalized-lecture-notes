@@ -20,7 +20,7 @@ function build(button) {
   const id = button.textContent.replace(/[[\]]/g, '');
   const source = sourceOf(id);
   const head = el('div', undefined, 'cite-card-head');
-  head.append(el('span', id, 'cite-card-id'), el('strong', source ? source.title || '来源' : '不在来源快照中'));
+  head.append(el('span', id, 'cite-card-id'), el('strong', source ? source.title || '来源' : '不在这份讲义的资料中'));
   const parts = [head];
   if (source) {
     const text = String(source.text || '').replace(/\s+/g, ' ').trim();

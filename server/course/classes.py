@@ -419,7 +419,7 @@ def register_classes(app, db, catalog):
     def body():
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            raise ClassError('请求格式必须是 JSON 对象。')
+            raise ClassError('提交的内容格式有误，请刷新页面后重试。')
         return data
 
     @app.get('/api/courses')

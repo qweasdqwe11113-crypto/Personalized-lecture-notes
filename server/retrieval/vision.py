@@ -167,7 +167,7 @@ def analyse(image, prompt=PROMPT, max_tokens=2048):
         raise VisionError('请先在「设置 → 视觉模型」填写服务地址和模型名称。') from None
     raw = bytes(image['raw'])
     if hashlib.sha256(raw).hexdigest() != image['normalized_sha256']:
-        raise VisionError('图片指纹不匹配，请重新上传资料。')
+        raise VisionError('图片已变化，请重新上传资料。')
     body = json.dumps({'model': model, 'messages': [
         {'role': 'system', 'content': prompt},
         {'role': 'user', 'content': [
@@ -199,7 +199,7 @@ def analyse(image, prompt=PROMPT, max_tokens=2048):
         exc.close()
         raise VisionError(f'视觉模型服务返回 HTTP {code}，请检查「设置 → 视觉模型」。') from None
     except (urllib.error.URLError, OSError):
-        raise VisionError('无法连接图片识别服务或请求超时，请检查本机 Ollama。') from None
+        raise VisionError('无法连接图片识别服务或请求超时，请在「设置 → 视觉模型」检查服务地址。') from None
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise VisionError('图片识别服务返回的格式无效。') from None
 
@@ -219,7 +219,7 @@ def selected_evidence(root, ids):
             if row is None:
                 raise VisionError('选中的图片解析不存在，请刷新列表。')
             if hashlib.sha256(row['request_body'].encode('utf-8')).hexdigest() != row['request_sha256']:
-                raise VisionError('图片解析请求指纹不匹配，请重新解析。')
+                raise VisionError('图片解析记录已变化，请重新解析。')
             item = {k: row[k] for k in ('id', 'image_id', 'upload_id', 'label', 'page_no',
                 'normalized_sha256', 'source_sha256', 'width', 'height', 'model', 'response_model',
                 'content', 'request_sha256', 'prompt_version', 'created_at')}

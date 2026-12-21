@@ -92,7 +92,7 @@ async function loadEditor(preserveDraft) {
     const data = await api(`/api/students/${editorStudentId}/profile${editorCourseQuery()}`);
     if (session !== editorSession) return;
     drawEditor(data, !preserveDraft);
-    $('profile-status').textContent = preserveDraft ? '已读取当前版本，输入已保留。请对照当前依据，重新确认后保存。' : '诊断来自当前数据库；每次判断都需要教师确认。';
+    $('profile-status').textContent = preserveDraft ? '已读取当前版本，输入已保留。请对照当前依据，重新确认后保存。' : '每次判断都需要教师确认。';
   } catch (err) { if (session === editorSession) profileError(err.message); }
   finally { if (session === editorSession) setEditorBusy(false); }
 }

@@ -1,4 +1,4 @@
-"""知识点查重: the agent's tools and fallback, the check a confirmation starts, merging two points, and
+"""知识点去重: the agent's tools and fallback, the check a confirmation starts, merging two points, and
 deleting a point nothing uses."""
 import json
 from threading import Lock
@@ -99,9 +99,9 @@ class AgentTests(unittest.TestCase):
                          ([10, 11], [1, 2, 3], 3))
         self.assertIn('宁缺毋滥', model.bodies[0]['messages'][0]['content'])
         # Switched off: the program's guesses, unticked, and the reason why.
-        pairs, record = self.check(Scripted(), ready=(False, '知识点查重 Agent已在设置里关闭。'))
+        pairs, record = self.check(Scripted(), ready=(False, '知识点去重 Agent已在设置里关闭。'))
         self.assertEqual([(p['point_id'], p['other_id'], p['suggested']) for p in pairs], [(10, 1, False), (11, 2, False)])
-        self.assertEqual((record['status'], record['note']), ('skipped', '知识点查重 Agent已在设置里关闭。'))
+        self.assertEqual((record['status'], record['note']), ('skipped', '知识点去重 Agent已在设置里关闭。'))
         # A model that does not call tools: the guesses as well, with what went wrong.
         pairs, record = self.check(Scripted('我觉得没有重复。', '确实没有。'))
         self.assertEqual((len(pairs), record['status']), (2, 'skipped'))

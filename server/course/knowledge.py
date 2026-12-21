@@ -7,7 +7,7 @@ repeated page furniture and find numbered section headings; the model then propo
 fine-grained points, each tied to a unit range. Material longer than one model call reads is
 split into segments (at section headings where there are any, otherwise in windows that overlap by
 two units); each segment is one call that is told what the earlier ones found, and the program
-merges the points by name. There is no limit on how many points a material yields. Where the 补漏
+merges the points by name. There is no limit on how many points a material yields. Where the 补全
 Agent is on, it then checks the pages no point covers (agents/knowledgegap.py). The result is a
 draft: nothing enters the library until the teacher edits and confirms it. Confirming files each kept point (reusing a
 same-named one) and stores its unit range as material of that point.
@@ -46,7 +46,7 @@ NUMBERED = re.compile(r'^\s*(\d{1,2}(?:\.\d{1,2}){1,3})\.?\s*([A-Za-z一-鿿][^\
 CHINESE = re.compile(r'^\s*(第[一二三四五六七八九十百零\d]{1,4}[章节])\s*([^\s\d][^\n]{0,40}?)\s*$')
 MARKDOWN = re.compile(r'^\s*(#{1,4})\s+(\S[^\n]{0,78}?)\s*#*\s*$')
 LISTED = re.compile(r'^\s*[•·\-\*]?\s*\d{1,2}(?:\.\d{1,2}){1,3}\.?\s+[A-Za-z一-鿿]')
-FAILED = '识别未完成，请检查本地模型服务后重试。'
+FAILED = '识别未完成，请检查模型设置后重试。'
 
 
 class KnowledgeError(ValueError):
@@ -197,7 +197,7 @@ def plan_segments(units, sections=()):
 def merge_points(items, found):
     """Add one segment's points to those found so far. A name already there (same name_key) widens that
     point when the two ranges touch or lie within NEAR units; a far mention of the same name keeps the
-    first range, and its pages are left for the 补漏 check."""
+    first range, and its pages are left for the 补全 check."""
     index = {name_key(item['name']): item for item in items}
     for item in found:
         same = index.get(name_key(item['name']))
@@ -281,7 +281,7 @@ def numbered(items):
 class KnowledgeQueue:
     """One background worker; recognition shares the model gate with every other model call.
 
-    gap_check(units, items, toc, title) -> (items, record) runs the 补漏 Agent over a finished draft
+    gap_check(units, items, toc, title) -> (items, record) runs the 补全 Agent over a finished draft
     (agents/knowledgegap.check); None leaves the draft as recognition gave it."""
 
     def __init__(self, db, root, call_model, gate, model, gap_check=None):
@@ -292,7 +292,7 @@ class KnowledgeQueue:
     def recover(self):
         with self.db() as conn:
             conn.execute('''UPDATE knowledge_drafts SET status='failed',updated_at=now(),
-                error='本地服务已重启，识别未完成，可重新识别。' WHERE status IN ('queued','running')''')
+                error='知页已重启，识别未完成，请重新识别。' WHERE status IN ('queued','running')''')
 
     def submit(self, upload_id):
         with self.condition:
@@ -354,7 +354,7 @@ class KnowledgeQueue:
             entry = dict(units=list(span), request_sha256=prepared.sha256)
             try:
                 if failed_in_a_row >= 2:
-                    raise ModelError('skipped', '连续两部分没有识别成功，后面的部分不再调用模型')
+                    raise ModelError('skipped', '连续两部分识别失败，其余部分未再识别')
                 with self.gate:
                     output = self.call_model(prepared, lambda: None)
                 named_here, found = parse_points(output.content, span[1], span[0], allow_empty=len(plan) > 1)
@@ -381,7 +381,7 @@ class KnowledgeQueue:
             item['chapter'] = item['chapter'] or chapter
         agent = None
         if self.gap_check and method != 'rules':
-            self.progress(upload_id, '补漏检查：查看没有被知识点覆盖的页')
+            self.progress(upload_id, '补全检查：查看没有被知识点覆盖的页')
             items, agent = self.gap_check(units, items, toc, record['title'])
         digest = (segments[0]['request_sha256'] if len(segments) == 1 else
                   sha256('\n'.join(s['request_sha256'] for s in segments).encode()).hexdigest())

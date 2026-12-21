@@ -35,7 +35,7 @@ class JobQueue:
                 run = run_detail(conn, row['run_id'])
                 status = 'succeeded' if run['status'] == 'succeeded' else 'interrupted'
                 if run['status'] == 'running':
-                    fail_run(conn, run['id'], ModelError('process_interrupted', '本地服务进程已中断，请核查输入后重试。', 'process'), 0)
+                    fail_run(conn, run['id'], ModelError('process_interrupted', '知页在生成过程中重启，任务已中断，请重试。', 'process'), 0)
                 conn.execute('UPDATE generation_jobs SET status=%s,finished_at=now() WHERE id=%s', (status, row['id']))
 
     def submit(self, sid, topic, goal, context, prepared, parent=None, bulk=False):
@@ -66,7 +66,7 @@ class JobQueue:
         if run['status'] != 'failed':
             raise JobError('只能重试已失败记录。', 409)
         if not run['integrity_valid'] or not run['request_payload']:
-            raise JobError('原输入校验不一致，不能重试。', 409)
+            raise JobError('原始输入已被改动，无法按原输入重试。', 409)
         prepared = PreparedRequest(run['request_body'], run['request_sha256'], run['prompt_version'], run['input_version'])
         return self.submit(run['student_id'], run['topic_key'], run['goal'], run['context'], prepared, parent=run_id, bulk=bulk)
 
@@ -79,7 +79,7 @@ class JobQueue:
                 if row['status'] == 'cancelled':
                     return {'id':job_id,'status':'cancelled'}
                 if row['status'] != 'queued':
-                    raise JobError('仅可取消尚未开始的排队任务；已发送的模型调用仍需等待完成。',409)
+                    raise JobError('只能取消尚未开始的任务；已开始的任务需等待完成。',409)
                 fail_run(conn,row['run_id'],ModelError('cancelled','教师已取消排队任务，未调用模型。','queue'),0)
                 conn.execute("UPDATE generation_jobs SET status='cancelled',finished_at=now() WHERE id=%s", (job_id,))
             self.pending = deque(item for item in self.pending if item[0] != job_id)
@@ -131,7 +131,7 @@ class JobQueue:
                         run = run_detail(conn, item[1])
                         status = 'succeeded' if run['status'] == 'succeeded' else 'failed'
                         if run['status'] == 'running':
-                            fail_run(conn, run['id'], ModelError('worker_error', '任务处理异常，请检查本地服务后重试。', 'process'), 0)
+                            fail_run(conn, run['id'], ModelError('worker_error', '任务处理出错，请重试；仍失败时请重启知页。', 'process'), 0)
                         conn.execute('UPDATE generation_jobs SET status=%s,finished_at=now() WHERE id=%s', (status, item[0]))
                 except Exception:
                     pass  # Missing final confirmation remains visible, recovered on restart.

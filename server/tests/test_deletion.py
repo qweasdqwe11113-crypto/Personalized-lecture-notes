@@ -140,6 +140,8 @@ class DeletionTests(base.CourseJobTests):
             conn.execute('''INSERT INTO quiz_jobs (id,status,topic_key,student_id,context,options,request_body,request_sha256)
                 VALUES ('quiz-linked','failed','probability_advanced',12,%s,'{"count": 3, "difficulty": "basic"}','{}','x')''',
                          (Jsonb({'lecture': {'id': lecture, 'revision': 0}, 'topic': {'title': '概率'}}),))
+        quiz = next(q for q in self.client.get('/api/quizzes').json['quizzes'] if q['id'] == 'quiz-linked')
+        self.assertEqual((quiz['lecture_id'], quiz['lecture_deleted']), (lecture, False))
         preview = self.client.get(f'/api/lectures/{lecture}/delete-preview').json
         self.assertEqual((preview['runs'], preview['issues'], preview['quizzes_kept']), (2, 1, 1))
         self.assertEqual(self.client.post(f'/api/lectures/{lecture}/delete').status_code, 409)   # the slides job is queued

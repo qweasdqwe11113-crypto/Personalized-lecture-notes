@@ -214,10 +214,10 @@ def register_exports(app, db):
         note = '\n'.join([f'导出版本：教师修订稿，讲义 #{lecture_id} / R{number}',
                           f'保存时审核状态：{STATUS_LABELS[revision["status"]]}',
                           f'保存时间：{revision["created_at"].isoformat()}', *recorded]) + '\n\n'
-        content = (note + revision['content'] + '\n\n## 参考材料（原生成时快照）\n\n' + sources
+        content = (note + revision['content'] + '\n\n## 参考材料（生成时的原文）\n\n' + sources
                    + '\n\n说明：' + ('' if release() else '虚拟学生演示；')
-                   + '审核状态为该版本保存时的教师记录，不是程序质量认证。\n')
+                   + '审核状态是教师保存该版本时的记录，不代表质量认证。\n')
         export_row = {**lecture, 'content': revision['content'],
-                      'source_heading': '参考材料（原生成时快照）',
-                      'citation_check': {'review_warning': '审核状态为该版本保存时的教师记录，不是程序质量认证。'}}
+                      'source_heading': '参考材料（生成时的原文）',
+                      'citation_check': {'review_warning': '审核状态是教师保存该版本时的记录，不代表质量认证。'}}
         return export_response(export_row, content, note, f'lecture-{lecture_id}-R{number}')

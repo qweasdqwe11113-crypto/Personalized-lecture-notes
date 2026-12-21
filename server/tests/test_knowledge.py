@@ -144,7 +144,7 @@ class RuleTests(ProfileDatabaseFixture):
         self.assertEqual([r['units'] for r in runs], [[4, 4], [6, 8], [13, 13], [15, 15], [17, 20]])
         # Switched off (or no tool calls): the draft stays as it is and says which pages no point covers.
         same, record = knowledgegap.check(units, items, [14], '讲义', call_model=None, gate=Lock(), model='m',
-                                          ready=lambda: (False, '知识点补漏 Agent已在设置里关闭。'))
+                                          ready=lambda: (False, '知识点补全 Agent已在设置里关闭。'))
         self.assertIs(same, items)
         self.assertEqual((record['status'], record['gaps'][0], record['actions']), ('skipped', [4, 4], []))
         clean = knowledgegap.check(units[:3], items[:1], [], '讲义', call_model=None, gate=Lock(), model='m', ready=None)[1]
@@ -182,7 +182,7 @@ class RuleTests(ProfileDatabaseFixture):
         # A gap that only repeats an earlier page (18 is slide 6 again, 22 the roadmap of slide 2) is left out by the
         # program with the page it repeats; 12 repeats too, but 11 beside it is new, so that gap goes to the agent.
         kept, record = knowledgegap.check(units, items, [], '讲义', call_model=None, gate=Lock(), model='m',
-                                          ready=lambda: (False, '知识点补漏 Agent已在设置里关闭。'))
+                                          ready=lambda: (False, '知识点补全 Agent已在设置里关闭。'))
         self.assertIs(kept, items)
         self.assertEqual([(a['units'], a['reason'], a['auto']) for a in record['actions']],
                          [([18, 18], '和第 6 页的内容相同', True), ([22, 22], '和第 2 页的内容相同', True)])
@@ -230,8 +230,8 @@ class RecognitionFixture(ProfileDatabaseFixture):
         self.queue_patch.start()
         self.offline = patch.object(module, 'call_qwen', side_effect=module.ModelError('test', '隔离测试，不调用模型。'))
         self.offline.start()
-        # Each confirmation that creates points queues a duplicate check; the 查重 Agent is off unless a test scripts it.
-        self.duplicate_ready, self.duplicate_replies, self.duplicate_calls = (False, '测试中不运行知识点查重 Agent。'), [], []
+        # Each confirmation that creates points queues a duplicate check; the 去重 Agent is off unless a test scripts it.
+        self.duplicate_ready, self.duplicate_replies, self.duplicate_calls = (False, '测试中不运行知识点去重 Agent。'), [], []
         self.checks = DuplicateChecks(lambda: module.db(), lambda new, others, dismissed, read, course: duplicates.check(
             new, others, dismissed, read, course, call_model=self.duplicate_model, gate=Lock(), model='fixture-model',
             ready=lambda: self.duplicate_ready))
@@ -426,7 +426,7 @@ class LibraryTests(RecognitionFixture):
 
 
 class SegmentedRecognitionTests(RecognitionFixture):
-    """A 50-slide deck: two segments, a hole the model leaves on slides 21—25, and the 补漏 Agent."""
+    """A 50-slide deck: two segments, a hole the model leaves on slides 21—25, and the 补全 Agent."""
 
     def setUp(self):
         super().setUp()
@@ -493,7 +493,7 @@ class SegmentedRecognitionTests(RecognitionFixture):
         self.assertEqual(result['created'], 10)
 
     def test_with_the_agent_off_the_draft_lists_the_uncovered_pages(self):
-        self.ready = (False, '知识点补漏 Agent已在设置里关闭。')
+        self.ready = (False, '知识点补全 Agent已在设置里关闭。')
         draft = self.recognize()['draft']
         self.assertNotIn('知识点4', [i['name'] for i in draft['items']])
         self.assertEqual((draft['agent']['status'], draft['agent']['gaps']), ('skipped', [[21, 25]]))

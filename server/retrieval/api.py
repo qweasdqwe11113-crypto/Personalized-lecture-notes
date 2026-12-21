@@ -20,7 +20,7 @@ def register_retrieval(app, db, topics, embedder, folder):
             with db() as conn:
                 return jsonify(retrieval_status(conn, embedder(), topics()[topic_key]['knowledge_ids']))
         except psycopg.Error:
-            return jsonify(error='数据库暂不可用，请检查本机 PostgreSQL。'), 503
+            return jsonify(error='数据库暂不可用，请重启知页后重试。'), 503
 
 
     @app.post('/api/retrieval/index')
@@ -46,7 +46,7 @@ def register_retrieval(app, db, topics, embedder, folder):
         """Adopt a stored upload as a course material of one knowledge point, then index it."""
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            return jsonify(error='请求格式必须是 JSON 对象。'), 400
+            return jsonify(error='提交的内容格式有误，请刷新页面后重试。'), 400
         upload_id, knowledge_id = data.get('upload_id'), data.get('knowledge_id')
         if not isinstance(upload_id, str) or type(knowledge_id) is not int:
             return jsonify(error='请选择要收录的资料和知识点。'), 400
@@ -55,7 +55,7 @@ def register_retrieval(app, db, topics, embedder, folder):
                 if not conn.execute('SELECT 1 FROM knowledge_points WHERE id=%s', (knowledge_id,)).fetchone():
                     return jsonify(error='知识点不存在。'), 400
         except psycopg.Error:
-            return jsonify(error='数据库暂不可用，请检查本机 PostgreSQL。'), 503
+            return jsonify(error='数据库暂不可用，请重启知页后重试。'), 503
         record = read_upload(folder(), upload_id)
         if record is None:
             return jsonify(error='资料不存在。'), 404

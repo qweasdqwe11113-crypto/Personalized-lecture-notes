@@ -1,4 +1,4 @@
-"""出题核对 Agent (agents/quizcheck.py): the blind solve, the program's comparison, the agent's three endings,
+"""答案核对 Agent (agents/quizcheck.py): the blind solve, the program's comparison, the agent's three endings,
 a rewrite through the 换一道 path, and the set as the quiz page receives it."""
 import json
 from threading import Lock

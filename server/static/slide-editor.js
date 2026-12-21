@@ -148,7 +148,7 @@ function rendered(tag, text) {
 function sideOf(title, segments, names) {
   const box = el('section'); box.append(el('h4', title));
   const body = el('div', undefined, 'ppt-edit-preview');
-  if(!segments.length) body.append(el('p', '（删掉了）'));
+  if(!segments.length) body.append(el('p', '（已删除）'));
   segments.forEach(segment => { const part = el('div'); lines(segment, names).forEach((text, n) => part.append(rendered(n ? 'p' : 'h5', text))); body.append(part); });
   box.append(body); return box;
 }
@@ -204,13 +204,13 @@ function stepRow(step, list) {
 }
 function itemBox(item, names, segment) {
   const box = el('fieldset', undefined, 'ppt-editor-item');
-  box.append(el('legend', item.id ? (names[item.id] || item.id) : '新加的题'));
+  box.append(el('legend', item.id ? (names[item.id] || item.id) : '新增题目'));
   const title = field('题目名（选填）', item.title, false, deck.limits.item_title);
   const stem = field('题干', item.stem, true, deck.limits.stem);
   const steps = el('div', undefined, 'ppt-editor-steps'); steps.append(el('span', '解答步骤' + (item.role === 'example' ? '' : '（选填）')));
   const list = el('div'); steps.append(list);
   item.steps.forEach(step => stepRow(step, list));
-  steps.append(button('加一步', () => stepRow({}, list)));
+  steps.append(button('添加步骤', () => stepRow({}, list)));
   const answer = field('答案', item.answer, false, deck.limits.answer);
   const check = field('检验（选填）', item.check, false, deck.limits.check);
   const mistake = field('易错（选填）', item.mistake, false, deck.limits.mistake);
@@ -219,7 +219,7 @@ function itemBox(item, names, segment) {
   const levelWrap = el('label', undefined, 'ppt-editor-field'); levelWrap.append(el('span', '难度'), level);
   box.append(title, stem, steps, answer, check, mistake);
   if(['practice', 'homework', 'warmup'].includes(item.role || segment.kind)) box.append(levelWrap);
-  box.append(button('删掉这道题', () => box.remove()));
+  box.append(button('删除这道题', () => box.remove()));
   box.read = () => ({id:item.id || '', role:item.role, level:level.value, title:title.input.value, stem:stem.input.value,
     steps:[...list.children].map(row => row.read()).filter(step => step.do.trim()), answer:answer.input.value,
     check:check.input.value, mistake:mistake.input.value});
@@ -229,7 +229,7 @@ function noteBox(note, list) {
   const row = el('div', undefined, 'ppt-editor-note');
   const text = field('笔记（用 ____ 表示学生要填的空）', note.text, true, deck.limits.note);
   const answer = field('空里的答案（几个空用「；」隔开）', note.answer, false, deck.limits.note_answer);
-  row.append(text, answer, button('删掉这条笔记', () => row.remove()));
+  row.append(text, answer, button('删除这条笔记', () => row.remove()));
   row.read = () => ({text:text.input.value, answer:answer.input.value});
   list.append(row); return row;
 }
@@ -250,9 +250,9 @@ function editor(segment, index, host) {
   form.append(items);
   if(segment.items.length || ['warmup', 'practice', 'homework', 'example'].includes(segment.kind)) {
     const role = segment.items[0]?.role || {warmup:'warmup', example:'example', homework:'homework'}[segment.kind] || 'practice';
-    form.append(button('加一道题', () => items.append(itemBox({id:'', role, level:'basic', title:'', stem:'', steps:role === 'example' ? [{do:'', why:''}] : [], answer:'', check:'', mistake:''}, deck.names, segment))));
+    form.append(button('添加题目', () => items.append(itemBox({id:'', role, level:'basic', title:'', stem:'', steps:role === 'example' ? [{do:'', why:''}] : [], answer:'', check:'', mistake:''}, deck.names, segment))));
   }
-  form.append(el('p', '公式写在 $…$ 里，例如 $\\frac{1}{2}$、$P(A\\mid B)$。保存后程序重新排版，页数可能变化。', 'helper'));
+  form.append(el('p', '公式写在 $…$ 里，例如 $\\frac{1}{2}$、$P(A\\mid B)$。保存后会重新排版，页数可能变化。', 'helper'));
   const actions = el('div', undefined, 'ppt-editor-actions');
   const submit = el('button', '保存这一段', 'primary'); submit.type = 'submit';
   actions.append(submit, button('取消', () => { form.remove(); host.classList.remove('is-editing'); }));
@@ -275,9 +275,9 @@ function askBox(segment, host) {
   const text = field(`对「${segment.title}」的修改意见`, '', true, 1500);
   text.input.placeholder = '例如：换一道数据更简单的练习；把第 2 步的依据写清楚；要点压成三条。';
   const actions = el('div', undefined, 'ppt-editor-actions');
-  const submit = el('button', '让模型按意见改这一段', 'primary'); submit.type = 'submit';
+  const submit = el('button', '让模型按意见修改这一段', 'primary'); submit.type = 'submit';
   actions.append(submit, button('取消', () => { form.remove(); host.classList.remove('is-editing'); }));
-  form.append(text, el('p', '模型只改这一段，其他段不动；改完先对比，再决定是否采用。', 'helper'), actions);
+  form.append(text, el('p', '模型只修改这一段，其他部分不变；修改后先对比，再决定是否采用。', 'helper'), actions);
   form.onsubmit = event => { event.preventDefault(); feedback(segment.id, text.input.value); };
   return form;
 }
@@ -296,8 +296,8 @@ function pagesOf(segment) {
 function fitText() {
   const fit = deck.fit;
   let text = `现在放映 ${deck.visible} 页（共 ${deck.pages.length} 页）。`;
-  if(fit.fewest && fit.fewest < fit.most) text += `按内容排 ${fit.most} 页，最少能压到 ${fit.fewest} 页。`;
-  if(deck.target && deck.visible > deck.target) text += `目标约 ${deck.target} 页还压不到，可以再删段或把一些段设成放映时跳过。`;
+  if(fit.fewest && fit.fewest < fit.most) text += `按内容排 ${fit.most} 页，最少可压缩到 ${fit.fewest} 页。`;
+  if(deck.target && deck.visible > deck.target) text += `目标约 ${deck.target} 页仍无法达到，可删除部分环节，或设为放映时跳过。`;
   return text;
 }
 function draw(data) {
@@ -306,13 +306,13 @@ function draw(data) {
   const target = el('select'); target.setAttribute('aria-label', '目标页数');
   const unlimited = el('option', '页数不限（按内容排）'); unlimited.value = ''; target.append(unlimited);
   const low = Math.max(3, Math.min(data.fit.fewest || data.visible, data.target || 99)), high = Math.max(data.fit.most, data.visible);
-  for(let n = low; n <= high; n++) { const option = el('option', `压到约 ${n} 页`); option.value = String(n); target.append(option); }
+  for(let n = low; n <= high; n++) { const option = el('option', `压缩到约 ${n} 页`); option.value = String(n); target.append(option); }
   target.value = data.target ? String(data.target) : '';
   target.onchange = () => save(segmentsNow(), target.value ? Number(target.value) : null,
-    target.value ? `已按约 ${target.value} 页重新排版。` : '已按内容重新排版。', target.value ? `压到约 ${target.value} 页` : '页数不限');
+    target.value ? `已按约 ${target.value} 页重新排版。` : '已按内容重新排版。', target.value ? `压缩到约 ${target.value} 页` : '页数不限');
   const pages = el('label', undefined, 'ppt-editor-target'); pages.append(el('span', '页数'), target);
   bar.append(pages, el('span', fitText(), 'helper ppt-editor-fit'));
-  if(data.fit.steps.length) bar.append(el('p', '为了压页数：' + data.fit.steps.join('；') + '。', 'helper ppt-editor-steps-taken'));
+  if(data.fit.steps.length) bar.append(el('p', '为压缩页数：' + data.fit.steps.join('；') + '。', 'helper ppt-editor-steps-taken'));
   const history = el('div', undefined, 'ppt-editor-history');
   if(data.versions.length) {
     const versions = el('select'); versions.setAttribute('aria-label', '历史版本');
@@ -322,11 +322,11 @@ function draw(data) {
     });
     history.append(versions, button('恢复所选版本', () => { if(Number(versions.value) !== data.version?.id) restore(Number(versions.value)); else status('所选的就是当前版本。'); }),
                    button('恢复原稿', () => restore(0)));
-  } else history.append(el('span', data.handout ? '还没有改过：课件和学案、教师用书逐字一致。' : '还没有改过。', 'helper'));
+  } else history.append(el('span', data.handout ? '尚未修改：课件与学案、教师用书完全一致。' : '尚未修改。', 'helper'));
   const whole = el('form', undefined, 'ppt-editor-whole');
   const text = el('textarea'); text.rows = 2; text.maxLength = 1500; text.setAttribute('aria-label', '对整份课件的修改意见');
   text.placeholder = '对整份课件的意见，例如：练习太多，留两道；导入换成生活中的例子；每页文字再少一些。';
-  const ask = el('button', '让模型按意见改整份课件', 'secondary'); ask.type = 'submit';
+  const ask = el('button', '让模型按意见修改整份课件', 'secondary'); ask.type = 'submit';
   whole.append(text, ask);
   whole.onsubmit = event => { event.preventDefault(); feedback(null, text.value); };
   const candidatePanel = el('section', undefined, 'ppt-editor-candidate'); candidatePanel.hidden = true;
@@ -347,14 +347,14 @@ function draw(data) {
     tools.append(up, down, button(segment.hidden ? '恢复放映' : '放映时跳过', () => toggleHidden(index)),
                  button('删除', () => remove(index)),
                  button('编辑', () => openForm(item, editor(segment, index, item))),
-                 button('让模型改', () => openForm(item, askBox(segment, item))));
+                 button('交给模型修改', () => openForm(item, askBox(segment, item))));
     head.append(tools); item.append(head);
     const row = el('div', undefined, 'ppt-editor-pages');
     const shown = pagesOf(segment);
     if(shown.length) shown.forEach(page => row.append(picture(page)));
     else row.append(el('p', '这一段没有放到页面上的内容。', 'helper'));
     item.append(row);
-    if(changed) item.append(el('p', (data.handout ? '与学案不同：' : '改过：') + changed.join('、'), 'helper ppt-editor-changed'));
+    if(changed) item.append(el('p', (data.handout ? '与学案不同：' : '已修改：') + changed.join('、'), 'helper ppt-editor-changed'));
     list.append(item);
   });
   const parts = [bar, history, whole, el('p', '', 'helper ppt-editor-status'), candidatePanel, list];

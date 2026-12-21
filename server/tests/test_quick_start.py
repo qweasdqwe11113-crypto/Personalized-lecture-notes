@@ -204,11 +204,11 @@ class AnchoredModeTests(CourseFixture):
         silent = check('# 标题\n## 一\n没有引用任何材料。')
         self.assertEqual(silent['status'], 'warning')
         self.assertIn('本课知识点的资料 3 份，正文引用了其中 0 份', silent['detail'])
-        self.assertIn('请看讲义是否照顾到学情', silent['detail'])
+        self.assertIn('请确认讲义是否兼顾学情', silent['detail'])
         cited = check('# 标题\n## 一\n条件概率 [M11]，应用题 [M16]。')
         self.assertEqual(cited['status'], 'pass')
         self.assertIn('引用了其中 1 份', cited['detail'])
-        self.assertNotIn('请看讲义是否照顾到学情', cited['detail'])
+        self.assertNotIn('请确认讲义是否兼顾学情', cited['detail'])
         self.assertEqual(retrieval.MODE_LABELS['anchored'], '本课知识点的全部资料 + 整门课补充')
 
 

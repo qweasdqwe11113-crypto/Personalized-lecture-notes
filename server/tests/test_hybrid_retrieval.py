@@ -292,7 +292,7 @@ class HybridRetrievalTests(ProfileDatabaseFixture):
         self.assertEqual(check('# 标题\n## 一\n没有引用任何材料。')['status'], 'warning')
         cited = check('# 标题\n## 一\n' + ''.join(f'[M{i}]' for i in sorted(learner)))
         self.assertEqual(cited['status'], 'pass')
-        self.assertIn('针对学情取来的材料已引用', cited['detail'])
+        self.assertIn('针对学情检索的资料已引用', cited['detail'])
 
 
 if __name__ == '__main__':

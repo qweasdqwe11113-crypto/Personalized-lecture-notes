@@ -213,7 +213,7 @@ def add_figure(document, source):
         document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
         caption = document.add_paragraph()
         caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = caption.add_run(result['title'] + '（由程序按讲义中的数据绘制）')
+        run = caption.add_run(result['title'] + '（按讲义中的数据绘制）')
         run.italic = True
     else:
         document.add_paragraph(figures.describe(source))
@@ -290,7 +290,7 @@ def figure_html(source):
     warnings = ''.join(f'<p class="warning">图中数据需核对：{html.escape(w)}</p>' for w in result['warnings'])
     return (f'<figure><img alt="{html.escape(result["title"] + "：" + result["alt"])}" '
             f'src="data:image/svg+xml;base64,{data}"><figcaption>{html.escape(result["title"])}'
-            f'（由程序按讲义中的数据绘制）</figcaption></figure>{warnings}')
+            f'（按讲义中的数据绘制）</figcaption></figure>{warnings}')
 
 
 def plain_text(content):

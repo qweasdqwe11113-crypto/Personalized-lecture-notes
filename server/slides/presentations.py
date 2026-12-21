@@ -57,7 +57,7 @@ def build_pptx(deck, source, context, edits=None):
         return build_kit_pptx(deck, source, context)
     if version == DESIGN_VERSION:
         return build_kit_pptx(deck, source, context, classroom=True)
-    raise ReviewError('课件渲染版本不受支持，请核对生成记录。', 409)
+    raise ReviewError('课件排版版本不受支持，请重新生成课件。', 409)
 
 
 def prepare_slides(context, model):
@@ -71,7 +71,7 @@ def prepare_slides(context, model):
                 teaching_options=context.get('teaching_options', {}))
     user_text = json.dumps(without_name(user, learner_name(context)), ensure_ascii=False)
     if len(user_text) > 56000:
-        raise ReviewError('课件输入超过 56000 字符，请先精简讲义或关联材料。')
+        raise ReviewError('课件内容超过 56000 字，请先精简讲义或相关资料。')
     if is_beats(context):
         prompt_version, prompt = lesson_beats.PROMPT_VERSION, BEATS_PROMPT
     elif edit.get('export_version') == DESIGN_VERSION:
@@ -403,7 +403,7 @@ def completed_presentation(db, run_id):
     if not run or not run['context'].get('ppt_export') or run['context'].get('slide_feedback'):
         raise ReviewError('课件记录不存在。', 404)
     if run['status'] != 'succeeded' or not run['integrity_valid']:
-        raise ReviewError('课件尚未成功生成或输入校验不一致。', 409)
+        raise ReviewError('课件尚未生成成功，或记录已被改动。', 409)
     if run['context'].get('ppt_slide_edit') and run['response_metadata'].get('edit_state') != 'accepted':
         raise ReviewError('这份单页修改尚未采用，请先预览并确认。', 409)
     return run, parse_deck(run['content'], run['context'])
@@ -618,7 +618,7 @@ def register_presentations(app, db, queue):
         if not run or not run['context'].get('ppt_slide_edit'):
             raise ReviewError('单页修改记录不存在。', 404)
         if run['status'] != 'succeeded' or not run['integrity_valid']:
-            raise ReviewError('单页修改尚未完成或输入校验不一致。', 409)
+            raise ReviewError('单页修改尚未完成，或记录已被改动。', 409)
         edit = run['context']['ppt_slide_edit']
         parent = run_detail(conn, edit['parent_run_id'])
         if not parent or parent['status'] != 'succeeded' or not parent['integrity_valid']:

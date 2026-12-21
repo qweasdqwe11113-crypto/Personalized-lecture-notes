@@ -26,7 +26,7 @@ function anchoredOwn(r) {
 }
 
 function anchoredMore(r, snapshot) {
-  if (!r.queries?.some(q => q.role === 'learner')) return '没有学情可检索，不做整门课补充';
+  if (!r.queries?.some(q => q.role === 'learner')) return '暂无可用的学情，不从整门课补充资料';
   const later = r.boundary?.later_points ? `，不含后面章节的 ${r.boundary.later_points} 个知识点` : '';
   // The page's own list once the 学情检索 Agent has changed it; a saved lecture's frozen list otherwise.
   const s = retrievalState, live = !snapshot && s?.ctx?.retrieval === r;
@@ -112,7 +112,7 @@ function retrievalMeta(item) {
   if (item.coverage) parts.push('所选知识点的保底片段');
   if (item.rank_bm25) parts.push('关键词第 ' + item.rank_bm25);
   if (item.rank_vector) parts.push('语义第 ' + item.rank_vector);
-  if (item.score != null) parts.push('融合分 ' + Number(item.score).toFixed(4));
+  if (item.score != null) parts.push('综合得分 ' + Number(item.score).toFixed(4));
   parts.push(item.selected_point ? '本课知识点' : '本课以外的知识点');
   return parts.join(' · ');
 }
@@ -144,7 +144,7 @@ function retrievalGroup(title, rows, hint, lead) {
 
 function retrievalQueries(r) {
   const queries = el('details', undefined, 'retrieval-queries');
-  queries.append(el('summary', '本次检索用的查询'), ...(r.queries || []).map(q => el('p', `${q.label}：${q.text}`)));
+  queries.append(el('summary', '本次检索使用的查询词'), ...(r.queries || []).map(q => el('p', `${q.label}：${q.text}`)));
   return queries;
 }
 
@@ -154,10 +154,10 @@ function learnerAgentNote(s, r) {
   if (!run) return null;
   const box = el('div', undefined, 'learner-agent');
   const kept = (run.picks || []).filter(pick => pick.kept !== false).length;
-  const text = run.status === 'running' ? '学情检索 Agent 正在按学情查找补充资料，找到后会自动勾选并写明理由；现在生成就用当前勾选的片段。'
+  const text = run.status === 'running' ? '学情检索 Agent 正在按学情查找补充资料，找到后会自动勾选并写明理由；此时生成将使用当前勾选的资料。'
     : run.status === 'found' ? (s.snapshot ? `学情检索 Agent 找到 ${(run.picks || []).length} 段，生成时保留 ${kept} 段。`
-      : `学情检索 Agent 找到 ${(run.picks || []).length} 段，已勾选并写明理由${s.replaced ? '；原来按固定查询取到的片段移到了备选' : ''}。`)
-    : run.status === 'none' ? `学情检索 Agent 没有找到合适的补充：${run.note || '没有说明原因'}`
+      : `学情检索 Agent 找到 ${(run.picks || []).length} 段，已勾选并写明理由${s.replaced ? '；原先自动检索的片段已移到备选' : ''}。`)
+    : run.status === 'none' ? `学情检索 Agent 没有找到合适的补充：${run.note || '未说明原因'}`
     : run.note || '学情补充没有完成，本次只用自动检索的结果。';
   box.append(el('p', text, run.status === 'failed' || run.status === 'unfinished' ? 'helper check-warning' : 'helper'));
   const steps = run.agent && window.agentTrace?.render(run.agent);
@@ -173,7 +173,7 @@ function drawAnchored(ctx, r, snapshot) {
       : `本课知识点的 ${(base.materials || []).length} 份资料全文提供给模型，不需要勾选。`) +
     (learner ? `另按学情从整门课 ${scope.materials ?? 0} 份资料中检索补充片段` +
       (r.boundary?.later_points ? `（不含后面章节的 ${r.boundary.later_points} 个知识点）` : '') + '；取消勾选的片段不提供给模型。'
-      : '当前没有学情可检索，不做整门课补充。');
+      : '暂无可用的学情，不从整门课补充资料。');
   const groups = [];
   if (!cut) {
     const byId = Object.fromEntries((ctx.materials || []).map(m => [m.id, m])), marked = new Set(r.learner_in_lesson || []);

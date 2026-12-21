@@ -49,7 +49,7 @@ def wanted(ctx):
     if retrieval.get('mode') != 'anchored':
         return False, '只有「本课知识点的全部资料 + 整门课补充」会做学情补充。'
     if ctx.get('personalization_mode') not in ('profile', 'class'):
-        return False, '无画像的对照不做学情补充。'
+        return False, '无画像讲义不做学情补充。'
     weak = [s for s in ctx.get('states') or [] if s.get('state') in ('needs_support', 'partial') and s.get('recent_evidence')]
     if not weak and not (ctx.get('learner_note') or '').strip():
         return False, '本课知识点没有「需要补充」或「部分掌握」的证据，不做学情补充。'
@@ -106,7 +106,7 @@ def build_library(conn, embedder, *, scope_ids, lesson_ids, class_id, evidence, 
     pieces = engine.candidates(conn, [point for point in eligible if point not in lesson], class_id)
     vectors = engine.stored_vectors(conn, embedder, pieces) if embedder is not None and pieces else {}
     if embedder is not None and pieces and not vectors:
-        vector_note = vector_note or '资料片段还没有向量，本次只按关键词排序。'
+        vector_note = vector_note or '资料尚未建立语义索引，本次只按关键词排序。'
     names = {row['id']: row['name'] for row in
              conn.execute('SELECT id,name FROM knowledge_points WHERE id=ANY(%s)', (eligible,)).fetchall()}
     with_material = {piece['knowledge_id'] for piece in pieces}
@@ -304,7 +304,7 @@ class Jobs:
                 if job['key'] == key and job['status'] != 'failed':
                     return self.view(job)
             if sum(job['status'] == 'running' for job in self.jobs.values()) >= self.running:
-                return dict(status='skipped', note='正在为别的备课查找学情补充，本次只用自动检索的结果。')
+                return dict(status='skipped', note='正在为其他备课查找学情补充，本次只使用自动检索的结果。')
             job = dict(id=uuid.uuid4().hex, key=key, owner=owner, status='running', started_at=time.time())
             self.jobs[job['id']] = job
             while len(self.jobs) > self.keep:
@@ -320,7 +320,7 @@ class Jobs:
             result = work()
         except Exception:
             log.exception('Learner retrieval agent failed')
-            result = dict(status='failed', note='学情补充出错，本次只用自动检索的结果。')
+            result = dict(status='failed', note='学情补充出错，本次只使用自动检索的结果。')
         with self.lock:
             job.update(result, finished_at=time.time())
 

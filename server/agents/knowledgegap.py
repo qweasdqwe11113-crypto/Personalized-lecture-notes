@@ -1,4 +1,4 @@
-"""补漏 Agent: a look at the pages knowledge recognition left out.
+"""知识点补全 Agent: a look at the pages knowledge recognition left out.
 
 Recognition ties every point to a page range. Pages no point covers are usually the material's own
 furniture, a title page, a roadmap or a summary; sometimes they are a whole subsection the model passed
@@ -209,7 +209,7 @@ class Draft:
         near = before or after
         item = dict(name=name, chapter=near['chapter'] if near else '', section=near['section'] if near else '',
                     units=[first, last], summary=summary, source='agent',
-                    note=f'补漏 Agent 新增：{self.where(first, last)}没有被任何知识点覆盖。')
+                    note=f'知识点补全 Agent 新增：{self.where(first, last)}没有被任何知识点覆盖。')
         self.items.append(item)
         self.items.sort(key=lambda entry: entry['units'][0])
         self.settle(first, last)
@@ -231,7 +231,7 @@ class Draft:
             self.free(old[1] + 1, new[1], but=item)
         item['units'] = new
         if item.get('source') != 'agent':
-            item['note'] = f'补漏 Agent 把范围从{self.where(*old)}延伸到{self.where(*new)}。'
+            item['note'] = f'知识点补全 Agent 把范围从{self.where(*old)}延伸到{self.where(*new)}。'
         self.settle(*new)
         self.actions.append(dict(kind='extend', name=item['name'], units=new, before=old))
         return {'extended': self.brief(item), 'before': old}
@@ -295,9 +295,9 @@ class Draft:
                      'type': 'object', 'properties': {**span, 'reason': {'type': 'string', 'description': f'不超过 {REASON_LIMIT} 字的理由'}},
                      'required': ['first', 'last', 'reason']}}}, 'required': ['pages']}, self.skip,
                  summary=lambda a, r: self.skipped(a)),
-            Tool('finish', '结束补漏', '所有空缺都处理完后调用，结束补漏。',
+            Tool('finish', '结束补全', '所有空缺都处理完后调用，结束补漏。',
                  {'type': 'object', 'properties': {'note': {'type': 'string', 'description': '可选：给教师的一句说明'}}},
-                 self.finish, final=True, summary=lambda a, r: a.get('note') or '补漏完成'),
+                 self.finish, final=True, summary=lambda a, r: a.get('note') or '补全完成'),
         ]
 
 

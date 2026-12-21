@@ -197,7 +197,7 @@ async function richMarkdown() {
   assert.equal(tree.children[2].dataset.tex, 'x = \\frac{1}{2}');
   const table = tree.children[3].children[0];
   assert.deepEqual(table.children.map(row => row.children.map(cell => cell.tagName).join()), ['TH,TH', 'TD,TD']);
-  assert.match(tree.children[6].children[0].textContent, /正在写入/, 'an unfinished figure block shows a placeholder while streaming');
+  assert.match(tree.children[6].children[0].textContent, /正在准备图的数据/, 'an unfinished figure block shows a placeholder while streaming');
 }
 
 async function submissionCarriesPipelineChoices() {
@@ -297,7 +297,7 @@ async function duplicatesOpenAfterTheCheckAndSendEachDecision() {
   e.load('knowledge.js'); await flush();
   await e.context.courseKnowledge.review('u1');
   await e.$('knowledge-dialog-form').onsubmit({preventDefault() {}}); await flush();
-  assert.match(e.$('upload-status').textContent, /正在后台查重/);
+  assert.match(e.$('upload-status').textContent, /正在后台检查是否重复/);
   assert.equal(e.$('duplicates-dialog').open, false, 'nothing to show while the check runs');
   // The check finishes; the next look at the library opens the dialog by itself.
   state = {checking: false, pending: 2};
@@ -534,7 +534,7 @@ async function learnerAgentPicksJoinTheSelection() {
   assert.equal(e.$('sources-summary').textContent, '本课资料全文 1 份 + 整门课补充 1 段（含学情补充 1 段）');
   const shown = texts(e.$('retrieval-picks'));
   assert.match(shown, new RegExp('理由：' + reason));
-  assert.match(shown, /找到 1 段，已勾选并写明理由；原来按固定查询取到的片段移到了备选/);
+  assert.match(shown, /找到 1 段，已勾选并写明理由；原先自动检索的片段已移到备选/);
   assert.match(shown, /处理过程（2 步）/);
   assert.match(e.$('retrieval-note').textContent, /按学情从整门课补充 1 段，其中学情检索 Agent 找到 1 段/);
   assert.equal(vm.runInContext("retrievalState.spare.map(item => item.key).join()", e.context), 'M16#0,M14#0');
@@ -942,8 +942,8 @@ async function pageChangeDoesNotReplayEntryAnimations() {
 async function agentSwitchesSaveAndRevert() {
   const calls = [];
   let fail = false;
-  const state = grading => ({agents: [{key: 'grading', label: '阅卷 Agent', enabled: grading},
-      {key: 'retrieval', label: '学情检索 Agent', enabled: true}, {key: 'quiz', label: '出题核对 Agent', enabled: true}],
+  const state = grading => ({agents: [{key: 'grading', label: '阅卷复查 Agent', enabled: grading},
+      {key: 'retrieval', label: '学情检索 Agent', enabled: true}, {key: 'quiz', label: '答案核对 Agent', enabled: true}],
     tools: {model: 'm', status: 'supported', message: '工具调用可用，可以使用 Agent。', checked_at: null}});
   const e = environment(async (url, options) => {
     calls.push([url, options && JSON.parse(options.body)]);
@@ -971,18 +971,18 @@ function agentTraceListsEveryStep() {
   const e = environment(); e.load('agent-trace.js');
   assert.equal(e.context.agentTrace.render(null), null);
   assert.equal(e.context.agentTrace.render({status: 'finished', trace: []}), null);
-  const box = e.context.agentTrace.render({status: 'limit', note: '用完了 6 步', trace: [
+  const box = e.context.agentTrace.render({status: 'limit', note: '已用完 6 步', trace: [
     {step: 1, label: '重新识读', summary: '第 2 页下部：x = 3'},
     {step: 2, label: '提交评分', summary: '分数不能为负', error: 'refused'},
     {step: 2, label: '查参考答案', summary: '答案 x = 3'}]});
   assert.equal(box.tagName, 'DETAILS');
   const [summary, list, note] = box.children;
   assert.equal(summary.children[0].textContent, '处理过程（2 步）', 'steps are model calls, not tool calls');
-  assert.match(summary.children[1].textContent, /没做完/);
+  assert.match(summary.children[1].textContent, /未全部完成/);
   assert.equal(list.children.length, 3);
   assert.equal(list.children[1].className, 'agent-trace-step has-error');
   assert.deepEqual(list.children[0].children.map(c => c.textContent), ['重新识读', '第 2 页下部：x = 3']);
-  assert.equal(note.textContent, '用完了 6 步');
+  assert.equal(note.textContent, '已用完 6 步');
 }
 
 async function gradingShowsWhatTheAgentDid() {
@@ -1006,7 +1006,7 @@ async function gradingShowsWhatTheAgentDid() {
   e.load('agent-trace.js'); e.load('grading.js');
   for (let i = 0; i < 5; i++) await flush();
   const [note, first, second] = e.$('grading-results').children;
-  assert.equal(note.textContent, '阅卷 Agent 复查了 1 题：1 题已改分。');
+  assert.equal(note.textContent, '阅卷复查 Agent 核对了 1 题：1 题已改分。');
   const line = card => card.children.find(c => c.className === 'grading-review');
   assert.equal(line(first).children[1].textContent, '沿用第一遍');
   assert.equal(line(second).children[1].textContent, '已改分（原 待核对 → 10 分）');
@@ -1021,12 +1021,12 @@ async function gradingShowsWhatTheAgentDid() {
   await e.$('grading-form').onsubmit({preventDefault() {}});
   assert.deepEqual(sent[0].find(([key]) => key === 'student_id'), ['student_id', '7'], 'whose paper it is travels with the upload');
   assert.equal(e.$('grading-status').textContent, '正在逐题核对（2/2）…');
-  shown = {...row, agent: {version: 'grading-agent-v1', ran: false, reason: '阅卷 Agent 已在设置里关闭。'},
+  shown = {...row, agent: {version: 'grading-agent-v1', ran: false, reason: '阅卷复查 Agent 已在设置里关闭。'},
            result: {...row.result, questions: row.result.questions.map(({review, ...q}) => q)}};
   await e.$('grading-form').onsubmit({preventDefault() {}});
   for (let i = 0; i < 3; i++) await flush();
   const plain = e.$('grading-results').children;
-  assert.equal(plain[0].textContent, '阅卷 Agent 已在设置里关闭。');
+  assert.equal(plain[0].textContent, '阅卷复查 Agent 已在设置里关闭。');
   assert.ok(!plain[1].children.some(c => c.className === 'grading-review'), 'without the agent there is no 处理 line');
   // The whole-paper read: its own status, who picked what, its steps, and why a question it picked was checked.
   shown = {...row, status: 'checking', result: null, agent: {ran: true, selected: [{number: '2', by: 'program'}], triage: null, questions: []}};
@@ -1038,16 +1038,16 @@ async function gradingShowsWhatTheAgentDid() {
   await e.$('grading-form').onsubmit({preventDefault() {}});
   for (let i = 0; i < 3; i++) await flush();
   const read = e.$('grading-results').children;
-  assert.equal(read[0].textContent, '阅卷 Agent 复查了 2 题（程序挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
+  assert.equal(read[0].textContent, '阅卷复查 Agent 核对了 2 题（自动检查挑出 1 题，Agent 通读后另挑 1 题）：1 题已改分。');
   assert.equal(read[1].children[0].children[0].textContent, '通读过程（1 步）');
   assert.equal(line(read[2]).children[1].textContent, '沿用第一遍（Agent 通读后挑出：作答 6 与参考答案 5 不同）');
   assert.equal(line(read[3]).children[1].textContent, '已改分（原 待核对 → 10 分）', 'a question the program picked keeps its line');
-  for (const [selected, words] of [[[{number: '2', by: 'program'}], '（都是程序挑出的，Agent 通读后没有另挑）'],
-                                   [[{number: '1', by: 'agent'}], '（都是 Agent 通读后挑出的）']]) {
+  for (const [selected, words] of [[[{number: '2', by: 'program'}], '（均由自动检查挑出，Agent 通读后未另行增加）'],
+                                   [[{number: '1', by: 'agent'}], '（均为 Agent 通读后挑出）']]) {
     shown = {...row, agent: {...row.agent, selected, questions: [], triage: {added: [], note: '', agent: {status: 'finished', trace: []}}}};
     await e.$('grading-form').onsubmit({preventDefault() {}});
     for (let i = 0; i < 3; i++) await flush();
-    assert.equal(e.$('grading-results').children[0].textContent, `阅卷 Agent 复查了 1 题${words}，分数都不变。`);
+    assert.equal(e.$('grading-results').children[0].textContent, `阅卷复查 Agent 核对了 1 题${words}，分数都不变。`);
   }
   // A question handed to the teacher says why on its 处理 line.
   shown = {...row, agent: {...row.agent, triage: null}, result: {...row.result, questions: [{...row.result.questions[1], status: 'needs_review',

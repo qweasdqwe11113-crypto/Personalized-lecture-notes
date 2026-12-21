@@ -6,9 +6,9 @@
 const states = {waiting: '等待', writing: '写作中', repairing: '未通过检查，重写中', done: '完成'};
 // Stage names differ by writing mode; the stream's stage label tells which mode a job is in.
 const MODES = {
-  'designed-v1': ['准备材料', '课堂设计', '分环节写作', '程序检查', '保存'],
-  'sectioned-v1': ['准备材料', '规划大纲', '分章节写作', '程序检查', '保存'],
-  single: ['准备材料', '模型写作', '程序检查', '保存'],
+  'designed-v1': ['准备材料', '课堂设计', '分环节写作', '自动检查', '保存'],
+  'sectioned-v1': ['准备材料', '规划大纲', '分章节写作', '自动检查', '保存'],
+  single: ['准备材料', '模型写作', '自动检查', '保存'],
 };
 function stageOf(label) {
   if (/^(课堂设计|读取已确认的课堂设计)/.test(label)) return ['designed-v1', 1];
@@ -16,7 +16,7 @@ function stageOf(label) {
   if (label.startsWith('分环节写作')) return ['designed-v1', 2];
   if (label.startsWith('分章节写作')) return ['sectioned-v1', 2];
   if (label.startsWith('模型写作')) return ['single', 1];
-  if (label.startsWith('程序检查')) return [null, -1];
+  if (label.startsWith('自动检查')) return [null, -1];
   return [null, null];
 }
 // Redrawn several times a second: unchanged steps and chips are kept, so their entry and tick
