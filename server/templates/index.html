@@ -200,7 +200,7 @@
     <section class="paper" id="result-paper">
      <div id="empty" class="empty composer-head">{{ mark('zy-composer is-intro') }}<div><h2>生成这节课的讲义</h2><p>选好备课和对象后点「生成讲义」，逐项复核完成后即可导出。</p><ol class="mini-steps" aria-label="步骤"><li class="is-current">设置本节课</li><li>生成讲义</li><li>复核后导出</li></ol></div></div>
      <div id="design-need" class="need-card design-need" hidden></div>
-     <p id="progress" class="progress-line" role="status" aria-live="polite"></p>
+     <div class="progress-line"><p id="progress" role="status" aria-live="polite"></p><button class="secondary" id="stop-generation" type="button" hidden>停止生成</button></div>
     <ol id="gen-steps" class="gen-steps" aria-label="生成进度" hidden></ol>
     <div id="loading" class="loading-paper" hidden><div class="loading-head">{{ mark('is-busy') }}<div><strong>正在写这份讲义</strong><span>按学情和课程资料生成，完成后自动保存。</span></div></div><div class="skeleton skeleton-paper" role="status"><span class="visually-hidden">正在组织这份讲义</span><span class="skeleton-line skeleton-title"></span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line skeleton-heading"></span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line"></span></div></div>
     <div id="live-preview" class="live-preview" hidden><div class="live-head">{{ mark('zy-live is-busy') }}<strong id="live-stage">模型写作中</strong><span id="live-count" class="helper"></span></div><div id="live-sections" class="live-sections"></div><article id="live-text" class="lecture live-text"></article><p class="helper live-note">这是模型正在写的内容，尚未保存；完成后以通过自动检查并保存的版本为准。</p></div>

@@ -98,7 +98,7 @@ def pending_designs(conn, limit=20):
 
 def recent_runs(conn):
     return conn.execute(f'''SELECT r.id,r.status,r.topic,r.created_at,r.finished_at,r.elapsed_seconds,
-        r.lecture_id,r.prompt_version,r.error_message,COALESCE(s.name,c.name||'（全班）') AS name,
+        r.lecture_id,r.prompt_version,r.error_code,r.error_message,COALESCE(s.name,c.name||'（全班）') AS name,
         r.context ? 'section_edit' AS section_rewrite,r.context ? 'ppt_export' AS ppt_generation,
         COALESCE((r.context->'designed'->>'stop')::boolean,false) AS design_review,{DESIGN_FOLLOW_UP} FROM generation_runs r
         LEFT JOIN students s ON s.id=r.student_id LEFT JOIN classes c ON c.id=r.class_id

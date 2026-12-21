@@ -134,6 +134,41 @@ class CourseJobTests(ProfileDatabaseFixture):
         self.assertEqual((counts['calls'],counts['peak']),(2,1))
         self.assertEqual(self.count('lectures'),3)
 
+    def test_stopped_generation_cannot_save_a_late_model_reply(self):
+        entered, release = Event(), Event()
+        self.gates.append(release)
+        lecture_count = self.count('lectures')
+
+        def model(prepared, on_attempt):
+            on_attempt()
+            entered.set()
+            release.wait(5)
+            return self.model(prepared, lambda: None)
+
+        with patch.object(module, 'call_qwen', model):
+            job = self.post(self.payload(generation_mode='single')).get_json()
+            self.assertTrue(entered.wait(3))
+            url = '/api/jobs/' + job['id'] + '/cancel'
+            for _ in range(2):
+                response = self.client.post(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json['status'], 'cancelled')
+            self.assertEqual(self.client.get('/api/jobs?active=1').json['jobs'], [])
+            release.set()
+            self.assertTrue(self.tasks.wait_idle(5))
+
+        self.assertEqual(self.tasks.detail(job['id'])['status'], 'cancelled')
+        self.assertEqual(self.count('lectures'), lecture_count)
+        run = self.client.get(f'/api/generation-runs/{job["run_id"]}').json
+        self.assertEqual((run['error_code'], run['lecture_id'], run['content']), ('cancelled', None, ''))
+
+        with patch.object(module, 'call_qwen', self.model):
+            retried = self.client.post(f'/api/generation-runs/{job["run_id"]}/retry')
+            self.assertEqual(retried.status_code, 202)
+            self.assertTrue(self.tasks.wait_idle(5))
+        self.assertEqual(self.tasks.detail(retried.json['id'])['status'], 'succeeded')
+        self.assertEqual(self.client.post('/api/jobs/' + retried.json['id'] + '/cancel').status_code, 409)
+
     def test_failed_job_retry_preserves_exact_input_and_original_failure(self):
         def fail(prepared,on_attempt):on_attempt();raise module.ModelError('timeout','测试超时')
         with patch.object(module,'call_qwen',fail):
