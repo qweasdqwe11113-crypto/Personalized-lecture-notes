@@ -8,6 +8,7 @@ from lecture.quality import REVIEW_ITEMS, check_output
 CATEGORIES = {'math','terminology','citation_support','scope','structure','other'}
 SUPPORT = {'unreviewed','supported','unsupported','unclear'}
 STATUS_LABELS = {'draft':'草稿', 'needs_revision':'待修订', 'reviewed':'教师已复核'}
+EVALUATION_USABILITY = ('ready', 'minor', 'major', 'unusable')
 
 
 class ReviewError(ValueError):
@@ -172,6 +173,48 @@ def tick_item(conn, lecture_id, data):
     return ticks
 
 
+def save_evaluation(conn, lecture_id, data):
+    if not isinstance(data, dict) or data.get('usability') not in EVALUATION_USABILITY:
+        raise ReviewError('请选择模型原稿的课堂可用性。')
+    notes = {}
+    for key, label in (('issues', '关键问题'), ('adaptation', '学情适配')):
+        value = data.get(key, '')
+        if not isinstance(value, str) or len(value) > 2000:
+            raise ReviewError(f'{label}最多填写 2000 字。')
+        notes[key] = value.strip()
+    minutes = data.get('editing_minutes')
+    if minutes is not None and (type(minutes) is not int or not 0 <= minutes <= 1440):
+        raise ReviewError('修改用时须为 0–1440 之间的整数分钟。')
+    lecture = lecture_row(conn, lecture_id, True)
+    revised = data.get('revised_version')
+    if revised is not None:
+        if type(revised) is not int or revised < 1:
+            raise ReviewError('请选择有效的修订版。')
+        version_row(conn, lecture, revised)
+    current = conn.execute('SELECT updated_at FROM lecture_evaluations WHERE lecture_id=%s', (lecture_id,)).fetchone()
+    expected = current['updated_at'].isoformat() if current else None
+    if data.get('expected_updated_at') != expected:
+        raise ReviewError('这份评测已在别处修改，请重新打开讲义后再保存。', 409)
+    return conn.execute('''INSERT INTO lecture_evaluations
+        (lecture_id,revised_version,usability,issues,adaptation,editing_minutes)
+        VALUES (%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (lecture_id) DO UPDATE SET revised_version=EXCLUDED.revised_version,
+          usability=EXCLUDED.usability,issues=EXCLUDED.issues,adaptation=EXCLUDED.adaptation,
+          editing_minutes=EXCLUDED.editing_minutes,updated_at=clock_timestamp()
+        RETURNING *''', (lecture_id, revised, data['usability'], notes['issues'], notes['adaptation'], minutes)).fetchone()
+
+
+def evaluation_export(conn):
+    return conn.execute('''SELECT e.*, l.topic, l.model, l.elapsed_seconds::float AS generation_seconds,
+        l.context->>'personalization_mode' AS personalization_mode,
+        l.context->>'generation_mode' AS generation_mode, 0 AS original_version
+        FROM lecture_evaluations e JOIN lectures l ON l.id=e.lecture_id ORDER BY e.lecture_id''').fetchall()
+
+
+def evaluation_record(row):
+    return {**row, 'updated_at': row['updated_at'].isoformat()} if row else None
+
+
 def review_bundle(conn, lecture_id):
     lecture = lecture_row(conn, lecture_id)
     revisions = conn.execute('SELECT * FROM lecture_revisions WHERE lecture_id=%s ORDER BY revision_number DESC', (lecture_id,)).fetchall()
@@ -180,6 +223,7 @@ def review_bundle(conn, lecture_id):
     resolved = {r['issue_id'] for r in latest['resolutions']} if latest else set()
     for issue in issues:
         issue['latest_resolution'] = next((r['note'] for r in latest['resolutions'] if r['issue_id'] == issue['id']), None) if latest else None
-    return {'lecture_id':lecture_id, 'expected_revision':lecture['review_revision'],
+    evaluation = conn.execute('SELECT * FROM lecture_evaluations WHERE lecture_id=%s', (lecture_id,)).fetchone()
+    return {'lecture_id':lecture_id, 'expected_revision':lecture['review_revision'], 'evaluation':evaluation_record(evaluation),
             'original':version_row(conn, lecture, 0), 'revisions':revisions, 'issues':issues,
             'review_items':REVIEW_ITEMS, 'ticks':lecture.get('review_ticks') or {}, 'pending_issue_ids':[i['id'] for i in issues if i['id'] not in resolved]}

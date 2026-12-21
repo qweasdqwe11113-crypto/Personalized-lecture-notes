@@ -25,7 +25,8 @@ from lecture import design as lesson_design
 from lecture.runs import (create_run, fail_run, interrupted_runs, mark_attempt, recent_costs, recent_runs, run_detail, save_candidate,
                   save_success)
 from lecture.quality import assess_scope, check_output
-from lecture.reviews import ReviewError, add_issue, review_bundle, save_revision, tick_item
+from lecture.reviews import (ReviewError, add_issue, evaluation_export, evaluation_record, review_bundle, save_evaluation,
+                             save_revision, tick_item)
 from course.courses import TOPICS, REFERENCE_EXAMPLES, course_family  # noqa: F401  (the tests read app.TOPICS)
 from course.catalog import load_catalog, register_catalog
 from deletion import register_deletion
@@ -1155,6 +1156,22 @@ def lecture_review_ticks(lecture_id):
     with db() as conn:
         ticks = tick_item(conn, lecture_id, request.get_json(silent=True))
     return jsonify(ticks=ticks)
+
+
+@app.put('/api/lectures/<int:lecture_id>/evaluation')
+def lecture_evaluation(lecture_id):
+    with db() as conn:
+        row = save_evaluation(conn, lecture_id, request.get_json(silent=True))
+    return jsonify(evaluation=evaluation_record(row))
+
+
+@app.get('/api/lecture-evaluations/export')
+def lecture_evaluations_export():
+    with db() as conn:
+        rows = evaluation_export(conn)
+    response = jsonify(version=1, evaluations=[evaluation_record(row) for row in rows])
+    response.headers['Content-Disposition'] = 'attachment; filename=lecture-evaluations.json'
+    return response
 
 
 @app.errorhandler(psycopg.Error)

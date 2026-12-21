@@ -644,6 +644,38 @@ async function reopenedLectureShowsItsNewestVersion() {
   assert.equal(posts[0].base_revision, 2, '完成复核 marks the version on the page');
 }
 
+async function lectureEvaluationStaysWithItsLecture() {
+  const report = {automatic: [], teacher_review: [], citation_locations: [], version: 'v'};
+  const bundle = {original: {revision_number: 0, content: '原稿', status: 'unreviewed'},
+    issues: [], revisions: [], evaluation: null};
+  const request = deferred();
+  const calls = [];
+  const e = environment(async (url, options) => {
+    if (!options) return bundle;
+    calls.push([url, options.method, JSON.parse(options.body)]);
+    return request.promise;
+  });
+  e.context.updateDownloadLabel = () => {};
+  e.load('reviews.js');
+  const lecture = id => ({id, quality_report: report, context: {materials: []}});
+  await e.context.loadLectureReview(lecture(5));
+  assert.equal(e.$('lecture-evaluation').hidden, false);
+  e.$('lecture-evaluation-usability').value = 'minor';
+  e.$('lecture-evaluation-minutes').value = '0';
+  const saved = e.$('lecture-evaluation-form').onsubmit({preventDefault() {}});
+  assert.equal(e.$('lecture-evaluation-fields').disabled, true);
+  await e.context.loadLectureReview(lecture(6));
+  request.resolve({evaluation: {usability: 'minor', updated_at: 'saved'}});
+  await saved;
+  assert.deepEqual(calls, [['/api/lectures/5/evaluation', 'PUT', {
+    expected_updated_at: null, usability: 'minor', issues: '', adaptation: '',
+    revised_version: null, editing_minutes: 0,
+  }]]);
+  assert.equal(e.$('lecture-evaluation-usability').value, '');
+  assert.equal(e.$('lecture-evaluation-status').textContent, '');
+  assert.equal(e.$('lecture-evaluation-fields').disabled, false);
+}
+
 async function reviewItemsTickOneAtATime() {
   const report = {automatic: [], citation_locations: [], version: 'v',
     teacher_review: ['goal', 'math', 'examples'].map(code => ({code, label: code}))};
@@ -1114,7 +1146,7 @@ async function splittersKeepLimits() {
   }
 }
 
-const cases = {splittersKeepLimits, jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
+const cases = {splittersKeepLimits, jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lectureEvaluationStaysWithItsLecture, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');
