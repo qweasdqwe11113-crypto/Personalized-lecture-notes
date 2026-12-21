@@ -185,6 +185,14 @@ CREATE TABLE IF NOT EXISTS lecture_evaluations (
  FOREIGN KEY (lecture_id, revised_version) REFERENCES lecture_revisions(lecture_id,revision_number) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS lecture_ai_evaluations (
+ lecture_id bigint PRIMARY KEY REFERENCES lectures(id) ON DELETE CASCADE,
+ report jsonb NOT NULL,
+ evaluator_model text NOT NULL,
+ rubric_version text NOT NULL,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS generation_jobs (
  id text PRIMARY KEY,
  run_id bigint NOT NULL UNIQUE REFERENCES generation_runs(id),

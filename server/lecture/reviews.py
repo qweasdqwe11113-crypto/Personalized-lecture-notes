@@ -3,6 +3,7 @@ import difflib
 import hashlib
 
 from psycopg.types.json import Jsonb
+from lecture import ai_evaluation
 from lecture.quality import REVIEW_ITEMS, check_output
 
 CATEGORIES = {'math','terminology','citation_support','scope','structure','other'}
@@ -225,5 +226,6 @@ def review_bundle(conn, lecture_id):
         issue['latest_resolution'] = next((r['note'] for r in latest['resolutions'] if r['issue_id'] == issue['id']), None) if latest else None
     evaluation = conn.execute('SELECT * FROM lecture_evaluations WHERE lecture_id=%s', (lecture_id,)).fetchone()
     return {'lecture_id':lecture_id, 'expected_revision':lecture['review_revision'], 'evaluation':evaluation_record(evaluation),
+            'ai_evaluation':evaluation_record(ai_evaluation.read(conn, lecture_id)),
             'original':version_row(conn, lecture, 0), 'revisions':revisions, 'issues':issues,
             'review_items':REVIEW_ITEMS, 'ticks':lecture.get('review_ticks') or {}, 'pending_issue_ids':[i['id'] for i in issues if i['id'] not in resolved]}

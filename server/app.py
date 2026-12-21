@@ -21,12 +21,13 @@ from llm.progress import HUB
 from render import figures
 from lecture import sectioned
 from lecture import designed
+from lecture import ai_evaluation
 from lecture import design as lesson_design
 from lecture.runs import (create_run, fail_run, interrupted_runs, mark_attempt, recent_costs, recent_runs, run_detail, save_candidate,
                   save_success)
 from lecture.quality import assess_scope, check_output
-from lecture.reviews import (ReviewError, add_issue, evaluation_export, evaluation_record, review_bundle, save_evaluation,
-                             save_revision, tick_item)
+from lecture.reviews import (ReviewError, add_issue, evaluation_export, evaluation_record, lecture_row, review_bundle,
+                             save_evaluation, save_revision, tick_item)
 from course.courses import TOPICS, REFERENCE_EXAMPLES, course_family  # noqa: F401  (the tests read app.TOPICS)
 from course.catalog import load_catalog, register_catalog
 from deletion import register_deletion
@@ -1183,11 +1184,34 @@ def lecture_evaluation(lecture_id):
     return jsonify(evaluation=evaluation_record(row))
 
 
+@app.post('/api/lectures/<int:lecture_id>/ai-evaluation')
+def lecture_ai_evaluation(lecture_id):
+    with db() as conn:
+        lecture = lecture_row(conn, lecture_id)
+    if not GENERATION_LOCK.acquire(blocking=False):
+        return jsonify(error='模型正在处理其他任务，请稍后再评估。'), 429
+    try:
+        model = MODEL
+        prepared = ai_evaluation.prepare(lecture, model)
+        result = call_qwen(prepared, lambda: None)
+        report = ai_evaluation.report_from_output(result.content)
+        with db() as conn:
+            lecture_row(conn, lecture_id, True)
+            row = ai_evaluation.save(conn, lecture_id, report, result.metadata.get('response_model') or model)
+    except ModelError as exc:
+        return jsonify(error=str(exc), code=exc.code), 502
+    finally:
+        GENERATION_LOCK.release()
+    return jsonify(ai_evaluation=evaluation_record(row))
+
+
 @app.get('/api/lecture-evaluations/export')
 def lecture_evaluations_export():
     with db() as conn:
         rows = evaluation_export(conn)
-    response = jsonify(version=1, evaluations=[evaluation_record(row) for row in rows])
+        ai_rows = ai_evaluation.export(conn)
+    response = jsonify(version=1, evaluations=[evaluation_record(row) for row in rows],
+                       ai_evaluations=[evaluation_record(row) for row in ai_rows])
     response.headers['Content-Disposition'] = 'attachment; filename=lecture-evaluations.json'
     return response
 

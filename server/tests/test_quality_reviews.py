@@ -1,5 +1,6 @@
 """Text-check boundaries and real PostgreSQL review transactions, no Qwen."""
 import hashlib
+import json
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 import unittest
@@ -111,6 +112,43 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
         self.assertNotIn('content', entry)
         self.assertEqual(self.client.post(f'/api/lectures/{self.lecture_id}/delete').status_code, 200)
         self.assertEqual(self.client.get('/api/lecture-evaluations/export').json['evaluations'], [])
+
+    def test_ai_evaluation_uses_the_draft_and_keeps_manual_records_and_previous_results(self):
+        endpoint = f'/api/lectures/{self.lecture_id}'
+        teacher = self.client.put(endpoint + '/evaluation', json={'usability': 'unusable'}).json['evaluation']
+        self.assertEqual(self.post_revision().status_code, 201)
+        context = dict(self.before_context, student={'name': '测试学生'}, personalization_mode='profile')
+        with self.fixture_db() as conn:
+            conn.execute('UPDATE lectures SET context=%s, content=%s WHERE id=%s',
+                         (Jsonb(context), '测试学生的原稿 [M3] [M93001]', self.lecture_id))
+        assessment = dict(usability='minor', accuracy='缺少移项依据', coverage='达到基本目标',
+                          citations='M93001 未提供节选', adaptation='补一例等式变形', improvements='说明同减依据')
+
+        def evaluate(prepared, on_attempt):
+            on_attempt()
+            body = json.loads(prepared.body)
+            draft_input = json.loads(body['messages'][1]['content'])
+            self.assertEqual(draft_input['draft'], '该生的原稿 [M3] [M93001]')
+            self.assertNotIn('测试学生', body['messages'][1]['content'])
+            self.assertIn('M93001', draft_input['citations_without_excerpts'])
+            return module.ModelResult(json.dumps(assessment), metadata={'response_model': 'review-fixture'})
+
+        with patch.object(module, 'call_qwen', side_effect=evaluate):
+            saved = self.client.post(endpoint + '/ai-evaluation')
+        self.assertEqual(saved.status_code, 200)
+        record = saved.json['ai_evaluation']
+        self.assertEqual((record['report'], record['evaluator_model']), (assessment, 'review-fixture'))
+        self.assertEqual(self.bundle()['ai_evaluation'], record)
+        self.assertEqual(self.bundle()['evaluation'], teacher)
+        self.assertEqual(self.bundle()['revisions'][0]['status'], 'draft')
+        with patch.object(module, 'call_qwen', return_value=module.ModelResult('{}')):
+            self.assertEqual(self.client.post(endpoint + '/ai-evaluation').status_code, 502)
+        self.assertEqual(self.bundle()['ai_evaluation'], record)
+        exported = self.client.get('/api/lecture-evaluations/export').json
+        self.assertEqual(exported['evaluations'][0]['usability'], 'unusable')
+        self.assertEqual(exported['ai_evaluations'][0]['report'], assessment)
+        self.assertEqual(self.client.post(endpoint + '/delete').status_code, 200)
+        self.assertEqual(self.client.get('/api/lecture-evaluations/export').json['ai_evaluations'], [])
 
     def test_read_checks_never_rewrite_old_content_or_citation_check(self):
         with self.fixture_db() as c:
