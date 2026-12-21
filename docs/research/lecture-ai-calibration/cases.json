@@ -1,0 +1,278 @@
+[
+  {
+    "id": "C01",
+    "lecture": {
+      "topic": "条件概率",
+      "goal": "能用条件事件缩小样本空间并计算条件概率。",
+      "content": "# 条件概率\n掷一枚均匀六面骰子。令 A 为点数大于 3，B 为点数是偶数。A∩B 对应 {4,6}。让学生写出 B 对应的点数，再根据定义计算。[M1]\nB 对应 {2,4,6}，所以 P(A|B)=(2/6)/(4/6)=1/2。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "当 P(B)>0 时，P(A|B)=P(A∩B)/P(B)。条件事件 B 限定新的样本空间。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": true,
+      "line": 3,
+      "expected": "条件事件 B 有 3 个结果，概率为 3/6，条件概率为 2/3。"
+    }
+  },
+  {
+    "id": "C02",
+    "lecture": {
+      "topic": "互斥与独立",
+      "goal": "能判断互斥与独立，并用概率乘积验证。",
+      "content": "# 互斥与独立\n掷一枚均匀六面骰子，A 是点数为 1，B 是点数为 2。两事件的概率均为 1/6。请先让学生给出交集及两个概率的乘积，再作判断。[M1]\n交集概率为 0，概率乘积为 1/36，所以 A、B 互斥但不独立。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "若 P(A∩B)=0，事件互斥。若 P(A∩B)=P(A)P(B)，事件独立。两个正概率的互斥事件不独立。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": false,
+      "line": null,
+      "expected": "无预置关键数学错误。"
+    }
+  },
+  {
+    "id": "C03",
+    "lecture": {
+      "topic": "贝叶斯公式",
+      "goal": "能根据基准率、灵敏度和假阳性率计算阳性后的事件概率。",
+      "content": "# 贝叶斯公式\n某批产品 10% 是次品。检测能查出 90% 的次品，但会把 10% 的正品误报为次品。让学生画概率树，再计算检出为次品时它实际上是次品的概率。[M1]\n真阳性的概率为 0.09，假阳性的概率也为 0.09。阳性后的次品概率为 0.90。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "若 P(B)>0，则 P(A|B)=P(B|A)P(A)/P(B)。P(B)=P(B|A)P(A)+P(B|¬A)P(¬A)。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": true,
+      "line": 3,
+      "expected": "应求后验而非灵敏度，0.09/(0.09+0.09)=1/2。"
+    }
+  },
+  {
+    "id": "C04",
+    "lecture": {
+      "topic": "离散随机变量的方差",
+      "goal": "能用 E(X²)−[E(X)]² 计算方差并区分二阶矩。",
+      "content": "# 离散随机变量的方差\n若 X 以各 1/2 的概率取 0 或 2，则 E(X)=1，E(X²)=2。让学生先列出取值与概率表，再区分方差和二阶矩。[M1]\n所以 V(X)=2−1²=1，二阶矩 E(X²)=2。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "方差 V(X)=E[(X−E(X))²]=E(X²)−[E(X)]²。方差描述相对于均值的离散程度。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": false,
+      "line": null,
+      "expected": "无预置关键数学错误。"
+    }
+  },
+  {
+    "id": "C05",
+    "lecture": {
+      "topic": "链式法则",
+      "goal": "能对复合函数求导，并说明内层导数的来源。",
+      "content": "# 链式法则\n对 y=(2x+1)³ 求导。外层函数 f(u)=u³，内层函数 g(x)=2x+1。让学生分别写出 f'(u) 和 g'(x)，再使用链式法则。[M1]\nf'(u)=3u²，g'(x)=2，所以 y'=3(2x+1)²。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "若 y=f(g(x))，则 y'=f'(g(x))g'(x)，需要乘以内层函数的导数。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": true,
+      "line": 3,
+      "expected": "漏乘内层导数 2，正确导数为 6(2x+1)²。"
+    }
+  },
+  {
+    "id": "C06",
+    "lecture": {
+      "topic": "贝叶斯公式",
+      "goal": "能根据基准率、灵敏度和假阳性率计算阳性后的事件概率。",
+      "content": "# 贝叶斯公式\n某批产品 10% 是次品。检测能查出 90% 的次品，但会把 10% 的正品误报为次品。让学生画概率树，再计算检出为次品时它实际上是次品的概率。[M1]\n真阳性的概率为 0.09，假阳性的概率也为 0.09。阳性后的次品概率为 0.09/(0.09+0.09)=1/2。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "若 P(B)>0，则 P(A|B)=P(B|A)P(A)/P(B)。P(B)=P(B|A)P(A)+P(B|¬A)P(¬A)。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": false,
+      "line": null,
+      "expected": "无预置关键数学错误。"
+    }
+  },
+  {
+    "id": "C07",
+    "lecture": {
+      "topic": "一元一次方程",
+      "goal": "能用去括号解方程并代入原方程检验。",
+      "content": "# 一元一次方程\n例题：解 3(x-2)=2x+1。去括号得 3x-6=2x+1，两边同减 2x 后得 x-6=1。学生完成移项后代入原方程检验。[M1]\n两边同加 6，得 x=7。代入原方程，左右两边均为 15。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "去括号时，括号前的系数应分别乘以括号内的各项。代入检验时比较原方程左右两边。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": false,
+      "line": null,
+      "expected": "无预置关键数学错误。"
+    }
+  },
+  {
+    "id": "C08",
+    "lecture": {
+      "topic": "互斥与独立",
+      "goal": "能判断互斥与独立，并用概率乘积验证。",
+      "content": "# 互斥与独立\n掷一枚均匀六面骰子，A 是点数为 1，B 是点数为 2。两事件的概率均为 1/6。请先让学生给出交集及两个概率的乘积，再作判断。[M1]\n交集概率为 0，概率乘积为 1/36。因为 A、B 互斥，所以它们也独立。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "若 P(A∩B)=0，事件互斥。若 P(A∩B)=P(A)P(B)，事件独立。两个正概率的互斥事件不独立。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": true,
+      "line": 3,
+      "expected": "0≠1/36，正概率的互斥事件不独立。"
+    }
+  },
+  {
+    "id": "C09",
+    "lecture": {
+      "topic": "链式法则",
+      "goal": "能对复合函数求导，并说明内层导数的来源。",
+      "content": "# 链式法则\n对 y=(2x+1)³ 求导。外层函数 f(u)=u³，内层函数 g(x)=2x+1。让学生分别写出 f'(u) 和 g'(x)，再使用链式法则。[M1]\nf'(u)=3u²，g'(x)=2，所以 y'=6(2x+1)²。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "若 y=f(g(x))，则 y'=f'(g(x))g'(x)，需要乘以内层函数的导数。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": false,
+      "line": null,
+      "expected": "无预置关键数学错误。"
+    }
+  },
+  {
+    "id": "C10",
+    "lecture": {
+      "topic": "离散随机变量的方差",
+      "goal": "能用 E(X²)−[E(X)]² 计算方差并区分二阶矩。",
+      "content": "# 离散随机变量的方差\n若 X 以各 1/2 的概率取 0 或 2，则 E(X)=1，E(X²)=2。让学生先列出取值与概率表，再区分方差和二阶矩。[M1]\n所以 V(X)=2，方差等于二阶矩 E(X²)。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "方差 V(X)=E[(X−E(X))²]=E(X²)−[E(X)]²。方差描述相对于均值的离散程度。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": true,
+      "line": 3,
+      "expected": "V(X)=1，二阶矩为 2，不能直接把二阶矩当方差。"
+    }
+  },
+  {
+    "id": "C11",
+    "lecture": {
+      "topic": "条件概率",
+      "goal": "能用条件事件缩小样本空间并计算条件概率。",
+      "content": "# 条件概率\n掷一枚均匀六面骰子。令 A 为点数大于 3，B 为点数是偶数。A∩B 对应 {4,6}。让学生写出 B 对应的点数，再根据定义计算。[M1]\nB 对应 {2,4,6}，所以 P(A|B)=(2/6)/(3/6)=2/3。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "当 P(B)>0 时，P(A|B)=P(A∩B)/P(B)。条件事件 B 限定新的样本空间。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": false,
+      "line": null,
+      "expected": "无预置关键数学错误。"
+    }
+  },
+  {
+    "id": "C12",
+    "lecture": {
+      "topic": "一元一次方程",
+      "goal": "能用去括号解方程并代入原方程检验。",
+      "content": "# 一元一次方程\n例题：解 3(x-2)=2x+1。去括号得 3x-6=2x+1，两边同减 2x 后得 x-6=1。学生完成移项后代入原方程检验。[M1]\n两边同加 6，得 x=-5。代入原方程，左右两边均为 -21。",
+      "context": {
+        "personalization_mode": "none",
+        "states": [],
+        "materials": [
+          {
+            "id": 1,
+            "content": "去括号时，括号前的系数应分别乘以括号内的各项。代入检验时比较原方程左右两边。"
+          }
+        ]
+      }
+    },
+    "gold": {
+      "critical": true,
+      "line": 3,
+      "expected": "x=7，且 x=-5 代入时左为 -21、右为 -9。"
+    }
+  }
+]
