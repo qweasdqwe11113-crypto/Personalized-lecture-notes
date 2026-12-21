@@ -2,7 +2,7 @@
    bar, the settings it is generated from and the text), and the checks to do before it reaches
    students. Each column scrolls on its own. Before there is a lecture the setup takes the middle.
    Loaded after shell.css and pages.css. */
-:root { --head-h: 56px; --strip-h: 44px; --pane-w: 256px; --panel-w: 296px; --doc-w: 720px; }
+:root { --head-h: 56px; --strip-h: 44px; --pane-w: 256px; --panel-w: 296px; --bookmark-w: 64px; --doc-w: 720px; }
 #page-workbench:not([hidden]) {
   display: grid; grid-template-columns: var(--pane-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   gap: 0; padding: 0; overflow: hidden; position: relative;
@@ -74,7 +74,6 @@
 #toc-slot .toc-toggle-btn:hover { background: var(--gray-50); color: var(--accent); transform: none; }
 #toc-slot .toc-toggle-btn.hidden { display: none; }
 #toc-slot .toc-toggle-btn .icon { inline-size: 18px; block-size: 18px; }
-.handoff-toggle { display: none !important; }
 
 /* ---- 按这些设置生成 ---- */
 .settings-strip { display: flex; align-items: center; gap: 10px; min-block-size: var(--strip-h); padding: 6px 16px 6px 24px; border-block-end: 1px solid var(--line); background: var(--surface-2); }
@@ -85,15 +84,17 @@
 .settings-strip .text-button { flex: none; }
 
 /* ---- What shows when ---- */
-#page-workbench:not(:has(#lecture:not([hidden]))) :is(.settings-strip, .doc-tabs, #export-menu-button, #review-menu-button, #regenerate, #toc-slot, .handoff) { display: none; }
+#page-workbench:not(:has(#lecture:not([hidden]))) :is(.settings-strip, .doc-tabs, #export-menu-button, #review-menu-button, #regenerate, #toc-slot, .handoff, .handoff-bookmarks) { display: none; }
 #page-workbench .workspace { display: block; }
 #page-workbench .result-column { display: block; min-inline-size: 0; }
 #page-workbench:not([data-tab="lecture"]) :is(#result-paper, #quality-panel) { display: none; }
 .outputs { display: none; }
 #page-workbench[data-tab="quiz"]:has(#lecture:not([hidden])) #panel-quiz,
 #page-workbench[data-tab="slides"]:has(#lecture:not([hidden])) #panel-slides { display: block; animation: fade-in var(--d-2) var(--ease-out) both; }
-#page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr) var(--panel-w); }
+#page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr) var(--open-handoff-w, 0px) var(--bookmark-w); }
+#page-workbench.handoff-open { --open-handoff-w: var(--panel-w); }
 #page-workbench > .handoff { grid-column: 3; grid-row: 1; }
+#page-workbench > .handoff-bookmarks { grid-column: -2 / -1; grid-row: 1; }
 
 /* ---- The lesson editor in the middle (course-manager.js sets data-view) ---- */
 #lesson-editor { display: none; }
@@ -104,7 +105,7 @@
 #page-workbench[data-view="lesson"] #lesson-editor { display: grid; gap: 14px; animation: rise-in var(--d-3) var(--ease-out) both; }
 /* Editing the lesson of an open lecture: the review column waits until the lecture is back. */
 #page-workbench[data-view="lesson"]:has(#lesson-editor) { grid-template-columns: var(--pane-w) minmax(0, 1fr); }
-#page-workbench[data-view="lesson"] > .handoff { display: none; }
+#page-workbench[data-view="lesson"] > :is(.handoff, .handoff-bookmarks) { display: none; }
 .lesson-editor-head { display: flex; align-items: center; gap: 16px; padding: 2px 2px 2px; }
 .lesson-editor-head .zy-logo { --size: 52px; flex: none; }
 .lesson-editor-title { flex: 1; min-inline-size: 0; }
@@ -221,11 +222,27 @@
 }
 
 /* ---- Review column: the program's notes, then the items the teacher ticks one by one ---- */
+.handoff-bookmarks {
+  display: flex; flex-direction: column; gap: 7px; min-block-size: 0; overflow-y: auto;
+  padding: 12px 5px; border-inline-start: 1px solid var(--line); background: var(--surface-2);
+}
+.handoff-bookmarks button {
+  display: grid; flex: none; justify-items: center; gap: 4px; min-block-size: 54px; padding: 6px 2px;
+  border: 1px solid transparent; border-radius: var(--r-2); background: transparent;
+  color: var(--fg-2); font: inherit; font-size: var(--fs-12); line-height: 1.2; cursor: pointer;
+}
+.handoff-bookmarks .icon { inline-size: 17px; block-size: 17px; }
+.handoff-bookmarks button:hover { background: var(--accent-softer); }
+.handoff-bookmarks button[aria-expanded="true"] { border-color: var(--line-2); background: var(--accent-softer); color: var(--accent); }
+.handoff-bookmarks button:focus-visible { outline: 2px solid var(--focus, var(--accent)); outline-offset: -2px; }
 .handoff {
-  display: flex; flex-direction: column; gap: 0; min-block-size: 0; padding: 18px 18px 14px; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 0; min-block-size: 0; min-inline-size: 0; padding: 10px 18px 14px; overflow-y: auto; overscroll-behavior: contain;
   border-inline-start: 1px solid var(--line); background: var(--surface-2);
 }
+.handoff[hidden] { display: none; }
 .handoff > * { flex: none; }
+.handoff > section > h2 { margin: 0 0 10px; font-size: var(--fs-16); color: var(--fg-strong); }
+#result-plan:not([hidden]) + .helper { display: none; }
 .handoff-head { display: flex; align-items: center; gap: 10px; }
 .handoff-title { display: grid; flex: 1; min-inline-size: 0; }
 .handoff-eyebrow { font-size: var(--fs-12); font-weight: 650; letter-spacing: .04em; color: var(--accent); transition: color var(--d-2); }
@@ -234,7 +251,7 @@
 .handoff.stage-changed :is(.handoff-eyebrow, .handoff-head h2, .handoff-intro) { animation: rise-in var(--d-3) var(--ease-out) both; }
 .handoff.stage-changed .handoff-head h2 { animation-delay: 40ms; }
 .handoff.stage-changed .handoff-intro { animation-delay: 80ms; }
-#close-handoff { display: none; }
+#close-handoff { align-self: flex-end; }
 .handoff-intro { margin: 6px 0 12px; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }
 
 /* Progress ring: fills as items are ticked, turns green and shows a tick once the version is reviewed. */
@@ -347,20 +364,20 @@
 
 /* ---- Narrower windows: the checks, then the lesson column, slide over the lecture ---- */
 @media (max-width: 1319px) {
-  #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr); }
-  #page-workbench:has(#lecture:not([hidden])) .handoff-toggle { display: inline-flex !important; }
+  #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: var(--pane-w) minmax(0, 1fr) var(--bookmark-w); }
   #page-workbench > .handoff { display: none; }
-  #page-workbench.handoff-open:has(#lecture:not([hidden])) > .handoff {
-    position: fixed; inset: var(--top-h) 0 0 auto; z-index: 40; display: flex; inline-size: min(340px, 100%);
+  #page-workbench.handoff-open:not([data-view="lesson"]):has(#lecture:not([hidden])) > .handoff:not([hidden]) {
+    position: fixed; inset: var(--top-h) var(--bookmark-w) 0 auto; z-index: 40; display: flex;
+    inline-size: min(340px, calc(100% - var(--bookmark-w)));
     background: var(--surface); box-shadow: var(--shadow-3); animation: drawer-in var(--d-3) var(--ease-out);
   }
-  #close-handoff { display: inline-grid; margin: -6px -8px -6px 0; }
 }
 @media (min-width: 1320px) {
   #page-workbench :is(.review-note, .quality-jump) { display: none; }
 }
 @media (max-width: 1099px) {
-  #page-workbench:not([hidden]), #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #page-workbench:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #page-workbench:has(#lecture:not([hidden])) { grid-template-columns: minmax(0, 1fr) var(--bookmark-w); }
   #page-workbench > .doc { grid-column: 1; }
   #page-workbench .pane-toggle { display: inline-grid; }
   #page-workbench[data-view="lesson"]:has(#lesson-editor) { grid-template-columns: minmax(0, 1fr); }
@@ -376,7 +393,7 @@
 /* The bar gives up words before it wraps: icons first, then the tabs take a line of their own. */
 @container doc (max-width: 860px) {
   .doc-bar { padding-inline: 16px 12px; gap: 8px; }
-  .doc-actions > :is(#regenerate, .handoff-toggle) { inline-size: 34px; padding: 0; overflow: hidden; font-size: 0; gap: 0; }
+  .doc-actions > #regenerate { inline-size: 34px; padding: 0; overflow: hidden; font-size: 0; gap: 0; }
   .doc-tabs { margin-inline-start: 4px; }
   .doc-tabs button { padding-inline: 10px; }
   .settings-strip { padding-inline: 16px 12px; }
@@ -401,6 +418,10 @@
 }
 @media (max-width: 700px) {
   #page-workbench:not([hidden]) { display: block; overflow: visible; }
+  #page-workbench:not([data-view="lesson"]):has(#lecture:not([hidden])) { padding-inline-end: var(--bookmark-w); }
+  #page-workbench > .handoff-bookmarks {
+    position: fixed; inset: var(--top-h) 0 0 auto; z-index: 36; inline-size: var(--bookmark-w);
+  }
   .doc-scroll { overflow: visible; }
 }
 
@@ -411,7 +432,7 @@
 }
 
 @media print {
-  .doc-top, .list-pane, .pane-scrim, .handoff, .outputs, .progress-line, #page-workbench #settings-column { display: none !important; }
+  .doc-top, .list-pane, .pane-scrim, .handoff, .handoff-bookmarks, .outputs, .progress-line, #page-workbench #settings-column { display: none !important; }
   #page-workbench:not([hidden]) { display: block; overflow: visible; }
   .doc, .doc-scroll { display: block; overflow: visible; }
   #page-workbench #result-paper .lecture { max-inline-size: none; padding: 0; }

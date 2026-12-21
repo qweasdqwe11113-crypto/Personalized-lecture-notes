@@ -118,8 +118,7 @@ function setReviewBusy(value){$('lecture-version').disabled=value;drawActions(va
 function drawVersionControls(){
   const original=el('option','模型原稿 · 未复核');original.value='0';
   $('lecture-version').replaceChildren(original,...lectureReviewData.revisions.map(r=>{const o=el('option',`R${r.revision_number} · ${statusLabels[r.status]} · ${stamp(r.created_at)}`);o.value=r.revision_number;return o;}));
-  // With only the model draft there is nothing to choose between.
-  $('lecture-version').value=String(selectedRevision);$('version-controls').hidden=!lectureReviewData.revisions.length;
+  $('lecture-version').value=String(selectedRevision);$('version-controls').hidden=false;
   const version=currentReviewVersion();
   // The chip in the bar: which version is being read and its state when it was saved.
   const chip=$('result-status');chip.hidden=false;chip.dataset.status=version?.status||'unreviewed';

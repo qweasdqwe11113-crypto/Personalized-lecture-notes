@@ -1,6 +1,6 @@
 # 项目模块关联图
 
-更新日期：2026-12-21
+更新日期：2026-12-22
 
 知页以 Flask 提供本地网页与 API，桌面客户端负责启动本机服务和数据库。源码启动入口见 [README](README.md)。
 
@@ -20,7 +20,8 @@
 - `GET /api/jobs` 仍返回最近 12 条任务。生成历史由 `server/static/traces.js` 通过 `GET /api/generation-runs` 读取，独立于后台任务面板。
 - 备课页的进度栏和后台任务面板通过 `POST /api/jobs/<job_id>/cancel` 取消排队或停止进行中的讲义生成。队列将任务记为已取消，同时在生成历史保留原输入和停止原因。讲义完成与停止共用任务行锁，先写入结果的一方生效。`server/llm/qwen.py` 响应停止信号，中断已建立的模型连接并停止后续请求。
 
-## 讲义评测
+## 讲义书签与评测
 
-- 讲义复核栏的「AI 评估原稿」由 `server/templates/index.html` 和 `server/static/reviews.js` 提供。`POST /api/lectures/<lecture_id>/ai-evaluation` 由 `server/app.py` 调用 `server/lecture/ai_evaluation.py` 组织原稿、教学目标、引用节选和生成时的学情依据，并使用 `server/llm/qwen.py` 调用当前语言模型。
+- 讲义页右侧的四个书签由 `server/templates/index.html` 和 `server/static/workbench.css` 定义，`server/static/workbench.js` 管理复核、AI 评估、课堂安排及版本的展开状态。切换讲义时收起书签，复核项中的「安排」由 `server/static/handoff.js` 打开课堂安排书签。
+- 「AI 评估」书签中的「AI 评估原稿」由 `server/templates/index.html` 和 `server/static/reviews.js` 提供。`POST /api/lectures/<lecture_id>/ai-evaluation` 由 `server/app.py` 调用 `server/lecture/ai_evaluation.py` 组织原稿、教学目标、引用节选和生成时的学情依据，并使用 `server/llm/qwen.py` 调用当前语言模型。
 - `server/schema.sql` 的 `lecture_ai_evaluations` 保存每份讲义最新一次有效的 AI 评估，随讲义删除。`GET /api/lectures/<lecture_id>/review` 随复核数据返回评估结果。`GET /api/lecture-evaluations/export` 用 `ai_evaluations` 和 `evaluations` 分别导出 AI 评估与已有人工记录。

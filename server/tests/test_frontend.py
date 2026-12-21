@@ -30,6 +30,9 @@ class FrontendTests(unittest.TestCase):
     def test_a_delayed_evaluation_save_does_not_update_the_next_lecture(self):
         self.run_case('lectureEvaluationStaysWithItsLecture')
 
+    def test_lecture_bookmarks_are_exclusive_and_close_on_lecture_change(self):
+        self.run_case('lectureBookmarksRevealOnlyOneSection')
+
     def test_lesson_page_ticks_whole_chapters_and_saves_when_generating(self):
         self.run_case('lessonPageTicksWholeChaptersAndSavesWhenGenerating')
 

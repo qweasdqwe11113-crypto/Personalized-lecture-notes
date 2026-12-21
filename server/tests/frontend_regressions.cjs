@@ -676,6 +676,45 @@ async function reopenedLectureShowsItsNewestVersion() {
   assert.equal(posts[0].base_revision, 2, '完成复核 marks the version on the page');
 }
 
+async function lectureBookmarksRevealOnlyOneSection() {
+  const e = environment(async () => ({}));
+  const classes = new Set(), events = new Map();
+  e.context.students = [];
+  e.context.queueMicrotask = queueMicrotask;
+  e.context.addEventListener = (name, handler) => events.set(name, handler);
+  e.context.document.body = new Element('body');
+  e.context.document.body.classList.contains = () => false;
+  e.$('page-workbench').classList = {
+    contains: name => classes.has(name),
+    toggle: (name, active) => active ? classes.add(name) : classes.delete(name),
+  };
+  const panel = e.$('handoff-panel');
+  panel.hidden = true;
+  e.load('workbench.js');
+  assert.equal(panel.hidden, true);
+
+  const names = ['review', 'evaluation', 'plan', 'version'];
+  const check = selected => {
+    assert.equal(panel.hidden, !selected);
+    for (const name of names) {
+      assert.equal(e.$(`handoff-${name}-section`).hidden, name !== selected);
+      assert.equal(e.$(`handoff-bookmark-${name}`)['aria-expanded'], String(name === selected));
+    }
+  };
+  for (const name of names) {
+    e.$(`handoff-bookmark-${name}`).click();
+    check(name);
+  }
+  e.$('handoff-bookmark-version').click();
+  check(null);
+  e.context.openHandoff('plan');
+  check('plan');
+  e.context.lastResult = {id: 7};
+  events.get('lecture-version-changed')();
+  await flush();
+  check(null);
+}
+
 async function lectureEvaluationStaysWithItsLecture() {
   const report = {automatic: [], teacher_review: [], citation_locations: [], version: 'v'};
   const bundle = {original: {revision_number: 0, content: '原稿', status: 'unreviewed'},
@@ -1183,6 +1222,7 @@ async function splittersKeepLimits() {
 
 const cases = {splittersKeepLimits, jobsPanelClearsAfterLastTask, agentSwitchesSaveAndRevert, agentTraceListsEveryStep, gradingShowsWhatTheAgentDid, reopenedLectureShowsItsNewestVersion, reviewItemsTickOneAtATime, lectureEvaluationStaysWithItsLecture, lessonPageTicksWholeChaptersAndSavesWhenGenerating, lessonAudienceFollowsTheLectureTarget, newLessonStartsWithRecommendedPoints, pageChangeDoesNotReplayEntryAnimations, anchoredChoiceCoversOnlyPassages, quickStartSendsTheConfirmedPoints, scopeChoiceKeptByServer, tourCardPlacement, knowledgeReviewMergesAndConfirms, duplicatesOpenAfterTheCheckAndSendEachDecision, studentEditKeepsItsBaseRevision, classTargetFollowsScope, richMarkdown, submissionCarriesPipelineChoices, markdownOrder, markdownFenceContent, automaticLengthRemainsOptional, imagePreviewOrder, uploadPreviewOrder, refreshingImagesKeepsLiveSelection, acceptedJobSurvivesHistoryFailure, backgroundCompletionPreservesPage, retrievalChoiceTravelsOnlyWhenChanged, learnerAgentPicksJoinTheSelection};
 cases.teacherStopsWritingLecture = teacherStopsWritingLecture;
+cases.lectureBookmarksRevealOnlyOneSection = lectureBookmarksRevealOnlyOneSection;
 (async () => {
   const name = process.argv[2]; assert.ok(cases[name], 'choose a regression case');
   await cases[name](); console.log(name + ': OK');

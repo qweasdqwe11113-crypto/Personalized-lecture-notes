@@ -94,7 +94,7 @@
       if (lastResult.context?.personalization_mode === 'none') detail = '无画像对照讲义，没有分层安排';
       else if (plan.length) {
         detail = planLines(plan);
-        action = ['安排', () => { const box = $('result-plan'); box.open = true; box.scrollIntoView({block: 'nearest'}); box.querySelector('summary')?.focus({preventScroll: true}); }];
+        action = ['安排', () => { window.openHandoff('plan'); $('handoff-bookmark-plan').focus({preventScroll: true}); }];
       }
     }
     return tickRow(item.code, title, detail, action, tone);

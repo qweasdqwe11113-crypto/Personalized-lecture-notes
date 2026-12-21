@@ -121,7 +121,6 @@
      <div id="export-menu" class="menu menu-export" popover role="group" aria-label="下载与打印"><label class="menu-label" for="download-format">下载格式</label><select id="download-format" disabled><option value="md">Markdown (.md)</option><option value="txt">纯文本 (.txt)</option><option value="html">网页 (.html)</option><option value="docx">Word 文档 (.docx)</option></select><button id="download" type="button" class="secondary" disabled>下载原稿 Markdown</button><button id="print-lecture" class="secondary" type="button" disabled>打印 / PDF</button></div>
      <button type="button" class="secondary icon-button menu-button" id="review-menu-button" popovertarget="review-menu" aria-label="更多操作" title="更多操作"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#ellipsis"></use></svg></button>
      <div id="review-menu" class="menu" popover role="group" aria-label="更多操作"><button id="adjust-section" type="button" class="secondary" title="展开、简化或更换例题，预览后另存版本。" disabled>按章节调整</button><button id="compare-profile" type="button" class="secondary" disabled>画像对照</button><button id="compare-lectures" type="button" class="secondary" disabled>讲义比较</button><button id="delete-lecture" type="button" class="secondary delete-entry" disabled>删除讲义…</button></div>
-     <button type="button" class="secondary handoff-toggle" id="handoff-toggle" aria-controls="handoff-panel" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#clipboard-check"></use></svg>复核</button>
      <button type="button" class="secondary" id="regenerate" title="按下方设置另写一份新讲义，当前讲义及其修订都会保留"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span id="regenerate-label">按新设置再写一份</span></button>
     </div>
    </header>
@@ -255,16 +254,26 @@
   </div>
   </div>
   </div>
-   <aside class="handoff" id="handoff-panel" aria-label="复核" data-stage="todo">
+   <nav class="handoff-bookmarks" aria-label="讲义书签">
+    <button type="button" id="handoff-bookmark-review" aria-controls="handoff-review-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#clipboard-check"></use></svg>复核</button>
+    <button type="button" id="handoff-bookmark-evaluation" aria-controls="handoff-evaluation-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>AI 评估</button>
+    <button type="button" id="handoff-bookmark-plan" aria-controls="handoff-plan-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#list-checks"></use></svg>课堂安排</button>
+    <button type="button" id="handoff-bookmark-version" aria-controls="handoff-version-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#history"></use></svg>版本</button>
+   </nav>
+   <aside class="handoff" id="handoff-panel" aria-label="讲义书签内容" data-stage="todo" hidden>
+    <button type="button" class="icon-button" id="close-handoff" aria-label="收起书签内容"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button>
+    <section id="handoff-review-section" aria-labelledby="handoff-heading" hidden>
     <div class="handoff-head">
      <div class="handoff-title"><span class="handoff-eyebrow" id="handoff-eyebrow">最后一步</span><h2 id="handoff-heading">逐项核对</h2></div>
      <div class="handoff-ring" id="handoff-ring" role="img" aria-label="已核对 0 项"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring-track" cx="18" cy="18" r="15.9155"></circle><circle class="ring-fill" cx="18" cy="18" r="15.9155"></circle><path class="ring-check" d="M12 18.5l4 4 8-9"></path></svg><span class="handoff-count" id="handoff-count" aria-hidden="true"></span></div>
-     <button type="button" class="icon-button" id="close-handoff" aria-label="关闭复核栏"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button>
     </div>
     <p class="handoff-intro" id="handoff-intro">已自动检查结构、篇幅和引用标记。请逐项核对，核对完一项勾选一项。</p>
     <ul class="handoff-checks" id="handoff-checks"></ul>
     <div class="handoff-review"><button id="mark-reviewed" type="button" class="primary" disabled>完成复核</button><button id="tick-all" type="button" class="link-button handoff-tick-all" hidden>全部勾选</button><button id="edit-lecture" type="button" class="secondary" disabled>编辑正文</button></div>
     <div id="review-error" class="error" role="alert" hidden></div>
+    </section>
+    <section id="handoff-evaluation-section" aria-labelledby="handoff-evaluation-heading" hidden>
+    <h2 id="handoff-evaluation-heading">AI 评估</h2>
     <section id="lecture-evaluation" class="lecture-evaluation" aria-label="讲义 AI 评估" hidden>
      <button id="run-lecture-evaluation" type="button" class="secondary">AI 评估原稿</button>
      <p class="helper">使用当前语言模型评估原稿、教学目标、引用资料和学情，结果供教师复核。</p>
@@ -275,13 +284,21 @@
      </details>
      <a href="/api/lecture-evaluations/export" class="link-button" download>导出全部评测（JSON）</a>
     </section>
-    <details id="result-plan" class="result-plan" hidden><summary>建议的课堂安排</summary><div id="result-plan-content"></div></details>
+    </section>
+    <section id="handoff-plan-section" aria-labelledby="handoff-plan-heading" hidden>
+    <h2 id="handoff-plan-heading">课堂安排</h2>
+    <div id="result-plan" class="result-plan" hidden><div id="result-plan-content"></div></div>
+    <p class="helper">这份讲义没有单独记录的课堂安排。</p>
+    </section>
+    <section id="handoff-version-section" aria-labelledby="handoff-version-heading" hidden>
+    <h2 id="handoff-version-heading">版本</h2>
     <div id="version-controls" class="version-controls" hidden><label for="lecture-version">阅读版本</label><select id="lecture-version"></select></div>
     <div class="handoff-foot">
      <p id="result-origin" class="helper"></p>
      <p id="input-trace-note" class="input-trace-note dev-only" hidden></p>
      <button id="view-input" type="button" class="link-button dev-only" disabled>查看本次生成的输入</button>
     </div>
+    </section>
    </aside>
  </section>
  <section class="workspace-page" id="page-quizzes" hidden>
