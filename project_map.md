@@ -1,6 +1,6 @@
 # 项目模块关联图
 
-更新日期：2026-12-07
+更新日期：2026-12-21
 
 知页以 Flask 提供本地网页与 API，桌面客户端负责启动本机服务和数据库。源码启动入口见 [README](README.md)。
 
@@ -18,3 +18,8 @@
 
 - 「记录 → 讲义记录」由 `server/templates/index.html` 提供面板，`server/static/jobs.js` 在该标签页定时请求 `GET /api/jobs?active=1`。接口在 `server/app.py` 注册，由 `server/lecture/jobs.py` 从 `generation_jobs` 读取全部运行中和排队中的任务。空结果会清空并隐藏面板，`server/static/pages.css` 重排剩余栏目。
 - `GET /api/jobs` 仍返回最近 12 条任务。生成历史由 `server/static/traces.js` 通过 `GET /api/generation-runs` 读取，独立于后台任务面板。
+
+## 讲义评测
+
+- 讲义复核栏中的「讲义评测」由 `server/templates/index.html` 和 `server/static/reviews.js` 提供。`GET /api/lectures/<lecture_id>/review` 同时返回已有评测。`PUT /api/lectures/<lecture_id>/evaluation` 保存原稿的可用性、问题、学情备注和教师修改用时，可关联修订版。
+- 接口由 `server/app.py` 注册，`server/lecture/reviews.py` 写入 `server/schema.sql` 定义的 `lecture_evaluations`。每份讲义有一条可更新的评测，随讲义删除。`GET /api/lecture-evaluations/export` 导出评测和生成参数摘要的 JSON。

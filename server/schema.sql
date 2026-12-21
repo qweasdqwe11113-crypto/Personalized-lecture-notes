@@ -174,6 +174,17 @@ CREATE TABLE IF NOT EXISTS lecture_revisions (
  UNIQUE(lecture_id,revision_number)
 );
 
+CREATE TABLE IF NOT EXISTS lecture_evaluations (
+ lecture_id bigint PRIMARY KEY REFERENCES lectures(id) ON DELETE CASCADE,
+ revised_version integer CHECK (revised_version > 0),
+ usability text NOT NULL CHECK (usability IN ('ready','minor','major','unusable')),
+ issues text NOT NULL,
+ adaptation text NOT NULL,
+ editing_minutes integer CHECK (editing_minutes BETWEEN 0 AND 1440),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ FOREIGN KEY (lecture_id, revised_version) REFERENCES lecture_revisions(lecture_id,revision_number) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS generation_jobs (
  id text PRIMARY KEY,
  run_id bigint NOT NULL UNIQUE REFERENCES generation_runs(id),

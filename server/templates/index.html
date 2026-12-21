@@ -265,6 +265,30 @@
     <ul class="handoff-checks" id="handoff-checks"></ul>
     <div class="handoff-review"><button id="mark-reviewed" type="button" class="primary" disabled>完成复核</button><button id="tick-all" type="button" class="link-button handoff-tick-all" hidden>全部勾选</button><button id="edit-lecture" type="button" class="secondary" disabled>编辑正文</button></div>
     <div id="review-error" class="error" role="alert" hidden></div>
+    <details id="lecture-evaluation" class="result-plan" hidden>
+     <summary>讲义评测</summary>
+     <form id="lecture-evaluation-form">
+      <p class="helper">评测模型原稿。若已修改，可关联改好的版本。请避免填写学生姓名。</p>
+      <fieldset id="lecture-evaluation-fields">
+       <label for="lecture-evaluation-usability">原稿可用性</label>
+       <select id="lecture-evaluation-usability" required>
+        <option value="">请选择</option><option value="ready">可直接使用</option><option value="minor">小改可用</option>
+        <option value="major">需大改</option><option value="unusable">不可用</option>
+       </select>
+       <label for="lecture-evaluation-issues">关键问题</label>
+       <textarea id="lecture-evaluation-issues" rows="2" maxlength="2000" placeholder="写下原稿位置和需要改的问题"></textarea>
+       <label for="lecture-evaluation-adaptation">学情适配</label>
+       <textarea id="lecture-evaluation-adaptation" rows="2" maxlength="2000" placeholder="哪处讲解回应了错因，或填写未体现"></textarea>
+       <label for="lecture-evaluation-revision">改后的版本</label>
+       <select id="lecture-evaluation-revision"></select>
+       <label for="lecture-evaluation-minutes">教师修改用时（分钟）</label>
+       <input id="lecture-evaluation-minutes" type="number" min="0" max="1440" step="1" placeholder="选填，不含模型等待时间">
+       <button type="submit" class="secondary">保存评测</button>
+      </fieldset>
+      <p id="lecture-evaluation-status" class="helper" role="status"></p>
+      <a href="/api/lecture-evaluations/export" class="link-button" download>导出全部评测（JSON）</a>
+     </form>
+    </details>
     <details id="result-plan" class="result-plan" hidden><summary>建议的课堂安排</summary><div id="result-plan-content"></div></details>
     <div id="version-controls" class="version-controls" hidden><label for="lecture-version">阅读版本</label><select id="lecture-version"></select></div>
     <div class="handoff-foot">

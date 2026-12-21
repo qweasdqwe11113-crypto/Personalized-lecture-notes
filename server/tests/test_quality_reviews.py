@@ -80,6 +80,38 @@ class ReviewIntegrationTests(ProfileDatabaseFixture):
     def post_issue(self,data=None):
         return self.client.post(f'/api/lectures/{self.lecture_id}/issues',json=data or self.issue())
 
+    def test_evaluation_records_the_original_and_optionally_links_a_revision(self):
+        endpoint = f'/api/lectures/{self.lecture_id}/evaluation'
+        self.assertIsNone(self.bundle()['evaluation'])
+        saved_revision = self.post_revision().json['saved_revision']
+        payload = dict(usability='minor', issues=' 第 2 行需补运算依据。 ', adaptation='对准移项错因',
+                       editing_minutes=0, revised_version=saved_revision, expected_updated_at=None)
+        for invalid, status in (({'revised_version': 0}, 400), ({'revised_version': 999}, 404),
+                                ({'editing_minutes': True}, 400), ({'usability': []}, 400)):
+            self.assertEqual(self.client.put(endpoint, json={**payload, **invalid}).status_code, status)
+        created = self.client.put(endpoint, json=payload)
+        self.assertEqual(created.status_code, 200)
+        record = created.json['evaluation']
+        self.assertEqual((record['issues'], record['editing_minutes'], record['revised_version']),
+                         ('第 2 行需补运算依据。', 0, saved_revision))
+        self.assertEqual(self.bundle()['evaluation'], record)
+        self.assertEqual(self.client.put(endpoint, json=payload).status_code, 409)
+
+        updated = self.client.put(endpoint, json={**payload, 'expected_updated_at': record['updated_at'],
+                                                  'usability': 'major', 'revised_version': None})
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(self.bundle()['evaluation'], updated.json['evaluation'])
+        export = self.client.get('/api/lecture-evaluations/export')
+        self.assertIn('attachment', export.headers['Content-Disposition'])
+        self.assertEqual(export.json['version'], 1)
+        entry, = export.json['evaluations']
+        self.assertEqual((entry['lecture_id'], entry['original_version'], entry['usability'], entry['model']),
+                         (self.lecture_id, 0, 'major', 'fixture-only'))
+        self.assertNotIn('student_id', entry)
+        self.assertNotIn('content', entry)
+        self.assertEqual(self.client.post(f'/api/lectures/{self.lecture_id}/delete').status_code, 200)
+        self.assertEqual(self.client.get('/api/lecture-evaluations/export').json['evaluations'], [])
+
     def test_read_checks_never_rewrite_old_content_or_citation_check(self):
         with self.fixture_db() as c:
             before = c.execute('SELECT * FROM lectures WHERE id=%s',(self.lecture_id,)).fetchone()
