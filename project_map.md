@@ -22,5 +22,5 @@
 
 ## 讲义评测
 
-- 讲义复核栏中的「讲义评测」由 `server/templates/index.html` 和 `server/static/reviews.js` 提供。`GET /api/lectures/<lecture_id>/review` 同时返回已有评测。`PUT /api/lectures/<lecture_id>/evaluation` 保存原稿的可用性、问题、学情备注和教师修改用时，可关联修订版。
-- 接口由 `server/app.py` 注册，`server/lecture/reviews.py` 写入 `server/schema.sql` 定义的 `lecture_evaluations`。每份讲义有一条可更新的评测，随讲义删除。`GET /api/lecture-evaluations/export` 导出评测和生成参数摘要的 JSON。
+- 讲义复核栏的「AI 评估原稿」由 `server/templates/index.html` 和 `server/static/reviews.js` 提供。`POST /api/lectures/<lecture_id>/ai-evaluation` 由 `server/app.py` 调用 `server/lecture/ai_evaluation.py` 组织原稿、教学目标、引用节选和生成时的学情依据，并使用 `server/llm/qwen.py` 调用当前语言模型。
+- `server/schema.sql` 的 `lecture_ai_evaluations` 保存每份讲义最新一次有效的 AI 评估，随讲义删除。`GET /api/lectures/<lecture_id>/review` 随复核数据返回评估结果。`GET /api/lecture-evaluations/export` 用 `ai_evaluations` 和 `evaluations` 分别导出 AI 评估与已有人工记录。

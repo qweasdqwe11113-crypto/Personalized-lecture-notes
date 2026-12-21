@@ -151,69 +151,55 @@ function showReviewVersion(number){
 }
 $('lecture-version').onchange=()=>showReviewVersion(Number($('lecture-version').value));
 
-let evaluationLecture = null, evaluationStamp = null, evaluationSession = 0;
+const evaluatingLectures=new Set();
+const evaluationLabels={ready:'可直接使用',minor:'小改可用',major:'需大改',unusable:'暂不可用'};
+const evaluationFields={accuracy:'内容正确性',coverage:'目标覆盖',citations:'引用支持',
+  adaptation:'学情适配',improvements:'优先修改'};
+
+function evaluationStatus(message){
+  const status=$('lecture-evaluation-status');
+  status.textContent=message;
+  status.hidden=!message;
+}
+
 function resetLectureEvaluation(){
-  evaluationSession++;
-  evaluationLecture=null;
-  $('lecture-evaluation').open=false;
   $('lecture-evaluation').hidden=true;
+  $('lecture-evaluation-report').open=false;
+  evaluationStatus('');
 }
 
 function drawLectureEvaluation(){
-  const firstDraw=evaluationLecture!==reviewLecture.id;
-  const record=lectureReviewData.evaluation;
-  const revision=$('lecture-evaluation-revision');
-  const selected=firstDraw?String(record?.revised_version??''):revision.value;
-  const options=lectureReviewData.revisions.map(row=>{
-    const option=el('option','R'+row.revision_number);
-    option.value=String(row.revision_number);
-    return option;
-  });
-  const blank=el('option','未关联修订版');
-  blank.value='';
-  revision.replaceChildren(blank,...options);
-  revision.value=selected;
-  if(firstDraw){
-    evaluationLecture=reviewLecture.id;
-    evaluationStamp=record?.updated_at??null;
-    $('lecture-evaluation-usability').value=record?.usability??'';
-    $('lecture-evaluation-issues').value=record?.issues??'';
-    $('lecture-evaluation-adaptation').value=record?.adaptation??'';
-    $('lecture-evaluation-minutes').value=record?.editing_minutes??'';
-    $('lecture-evaluation-status').textContent=record?'已保存评测。':'';
-    $('lecture-evaluation-fields').disabled=false;
+  const record=lectureReviewData.ai_evaluation;
+  const button=$('run-lecture-evaluation');
+  button.disabled=evaluatingLectures.has(reviewLecture.id);
+  button.textContent=button.disabled?'正在评估原稿…':record?'重新评估原稿':'AI 评估原稿';
+  $('lecture-evaluation-report').hidden=!record;
+  if(record){
+    $('lecture-evaluation-summary').textContent='AI 判断 · '+evaluationLabels[record.report.usability];
+    const items=Object.entries(evaluationFields).flatMap(([key,label])=>[el('dt',label),el('dd',record.report[key])]);
+    items.push(el('dt','评估模型'),el('dd',record.evaluator_model));
+    $('lecture-evaluation-content').replaceChildren(...items);
   }
   $('lecture-evaluation').hidden=false;
 }
 
-$('lecture-evaluation-form').onsubmit=async event=>{
-  event.preventDefault();
-  const fields=$('lecture-evaluation-fields');
-  if(!lectureReviewData||fields.disabled)return;
-  const session=evaluationSession;
-  const status=$('lecture-evaluation-status');
-  const revision=$('lecture-evaluation-revision').value;
-  const minutes=$('lecture-evaluation-minutes').value;
-  const data={
-    expected_updated_at:evaluationStamp,
-    usability:$('lecture-evaluation-usability').value,
-    issues:$('lecture-evaluation-issues').value,
-    adaptation:$('lecture-evaluation-adaptation').value,
-    revised_version:revision===''?null:Number(revision),
-    editing_minutes:minutes===''?null:Number(minutes),
-  };
-  fields.disabled=true;
-  status.textContent='正在保存评测…';
+$('run-lecture-evaluation').onclick=async()=>{
+  const id=reviewLecture?.id;
+  if(!lectureReviewData||evaluatingLectures.has(id))return;
+  evaluatingLectures.add(id);
+  drawLectureEvaluation();
+  evaluationStatus('');
   try{
-    const result=await api(`/api/lectures/${reviewLecture.id}/evaluation`,{...post(data),method:'PUT'});
-    if(session!==evaluationSession)return;
-    lectureReviewData.evaluation=result.evaluation;
-    evaluationStamp=result.evaluation.updated_at;
-    status.textContent='已保存评测。';
+    const result=await api(`/api/lectures/${id}/ai-evaluation`,{method:'POST'});
+    if(reviewLecture?.id!==id||!lectureReviewData)return;
+    lectureReviewData.ai_evaluation=result.ai_evaluation;
+    $('lecture-evaluation-report').open=true;
+    evaluationStatus('已保存 AI 评估。');
   }catch(err){
-    if(session===evaluationSession)status.textContent=err.message;
+    if(reviewLecture?.id===id&&lectureReviewData)evaluationStatus(err.message);
   }finally{
-    if(session===evaluationSession)fields.disabled=false;
+    evaluatingLectures.delete(id);
+    if(reviewLecture?.id===id&&lectureReviewData)drawLectureEvaluation();
   }
 };
 
@@ -298,7 +284,7 @@ $('revision-form').onsubmit=async e=>{
 };
 
 function displaySectionRevision(lecture,bundle){
-  if(evaluationLecture!==lecture.id)resetLectureEvaluation();
+  if(reviewLecture?.id!==lecture.id)resetLectureEvaluation();
   reviewSession++;reviewLecture=lecture;lectureReviewData=bundle;
   selectedRevision=bundle.saved_revision;showReviewVersion(selectedRevision);
 }

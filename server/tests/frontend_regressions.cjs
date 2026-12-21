@@ -679,12 +679,12 @@ async function reopenedLectureShowsItsNewestVersion() {
 async function lectureEvaluationStaysWithItsLecture() {
   const report = {automatic: [], teacher_review: [], citation_locations: [], version: 'v'};
   const bundle = {original: {revision_number: 0, content: '原稿', status: 'unreviewed'},
-    issues: [], revisions: [], evaluation: null};
+    issues: [], revisions: [], ai_evaluation: null};
   const request = deferred();
   const calls = [];
   const e = environment(async (url, options) => {
     if (!options) return bundle;
-    calls.push([url, options.method, JSON.parse(options.body)]);
+    calls.push([url, options.method]);
     return request.promise;
   });
   e.context.updateDownloadLabel = () => {};
@@ -692,20 +692,23 @@ async function lectureEvaluationStaysWithItsLecture() {
   const lecture = id => ({id, quality_report: report, context: {materials: []}});
   await e.context.loadLectureReview(lecture(5));
   assert.equal(e.$('lecture-evaluation').hidden, false);
-  e.$('lecture-evaluation-usability').value = 'minor';
-  e.$('lecture-evaluation-minutes').value = '0';
-  const saved = e.$('lecture-evaluation-form').onsubmit({preventDefault() {}});
-  assert.equal(e.$('lecture-evaluation-fields').disabled, true);
+  const button = e.$('run-lecture-evaluation');
+  const saved = button.onclick();
+  assert.equal(button.disabled, true);
+  await button.onclick();
   await e.context.loadLectureReview(lecture(6));
-  request.resolve({evaluation: {usability: 'minor', updated_at: 'saved'}});
+  const record = {report: {usability: 'minor', accuracy: '核对第二段推导'}, evaluator_model: 'fixture-only'};
+  request.resolve({ai_evaluation: record});
   await saved;
-  assert.deepEqual(calls, [['/api/lectures/5/evaluation', 'PUT', {
-    expected_updated_at: null, usability: 'minor', issues: '', adaptation: '',
-    revised_version: null, editing_minutes: 0,
-  }]]);
-  assert.equal(e.$('lecture-evaluation-usability').value, '');
+  assert.deepEqual(calls, [['/api/lectures/5/ai-evaluation', 'POST']]);
+  assert.equal(e.$('lecture-evaluation-report').hidden, true);
   assert.equal(e.$('lecture-evaluation-status').textContent, '');
-  assert.equal(e.$('lecture-evaluation-fields').disabled, false);
+  assert.equal(button.disabled, false);
+  await button.onclick();
+  assert.equal(e.$('lecture-evaluation-report').hidden, false);
+  assert.equal(e.$('lecture-evaluation-report').open, true);
+  assert.equal(e.$('lecture-evaluation-summary').textContent, 'AI 判断 · 小改可用');
+  assert.equal(e.$('lecture-evaluation-content').children[1].textContent, '核对第二段推导');
 }
 
 async function reviewItemsTickOneAtATime() {
