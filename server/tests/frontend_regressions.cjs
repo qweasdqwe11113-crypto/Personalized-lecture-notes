@@ -693,7 +693,7 @@ async function lectureBookmarksRevealOnlyOneSection() {
   e.load('workbench.js');
   assert.equal(panel.hidden, true);
 
-  const names = ['review', 'evaluation', 'plan', 'version'];
+  const names = ['lessons', 'review', 'evaluation', 'plan', 'version'];
   const check = selected => {
     assert.equal(panel.hidden, !selected);
     for (const name of names) {
@@ -701,6 +701,12 @@ async function lectureBookmarksRevealOnlyOneSection() {
       assert.equal(e.$(`handoff-bookmark-${name}`)['aria-expanded'], String(name === selected));
     }
   };
+  e.$('handoff-bookmark-lessons').click();
+  events.get('lecture-version-changed')();
+  await flush();
+  check('lessons');
+  e.$('handoff-bookmark-lessons').click();
+  check(null);
   for (const name of names) {
     e.$(`handoff-bookmark-${name}`).click();
     check(name);
@@ -1187,37 +1193,37 @@ async function splittersKeepLimits() {
   const {SPLITS, dragWidth, keyWidth, fitWidth, readWidth, keepWidth, mounted} = context.window.zhiyeSplitters;
   assert.equal(mounted.length, 0, 'nothing is placed without a page to measure');
   const split = name => SPLITS.find(item => item.name === name);
-  const lessons = split('lessons'), handoff = split('handoff');
-  // Dragging: the lesson column grows to the right until the lecture keeps its narrowest width.
-  assert.equal(dragWidth(lessons, 256, 60, 700), 316);
-  assert.equal(dragWidth(lessons, 256, 500, 600), 256 + 600 - lessons.rest, 'the lecture is never squeezed below its minimum');
-  assert.equal(dragWidth(lessons, 256, 5000, 5000), lessons.max);
-  assert.equal(dragWidth(lessons, 256, -500, 700), lessons.min);
-  // The review column is on the right: it grows as the line moves left.
+  const resources = split('resources'), handoff = split('handoff');
+  // Dragging: a left column grows to the right until the adjacent column reaches its minimum.
+  assert.equal(dragWidth(resources, 320, 60, 700), 380);
+  assert.equal(dragWidth(resources, 320, 500, 600), 320 + 600 - resources.rest);
+  assert.equal(dragWidth(resources, 320, 5000, 5000), resources.max);
+  assert.equal(dragWidth(resources, 320, -500, 700), resources.min);
+  // The shared bookmark panel grows as the line moves left.
   assert.equal(dragWidth(handoff, 296, -100, 700), 396);
   assert.equal(dragWidth(handoff, 296, 100, 700), handoff.min);
   // Keys move the line itself, a larger step with Shift; Home and End go to the limits.
-  assert.equal(keyWidth(lessons, 256, 'ArrowRight', false, 700), 272);
-  assert.equal(keyWidth(lessons, 256, 'ArrowLeft', true, 700), 200);
+  assert.equal(keyWidth(resources, 320, 'ArrowRight', false, 700), 336);
+  assert.equal(keyWidth(resources, 320, 'ArrowLeft', true, 700), resources.min);
   assert.equal(keyWidth(handoff, 296, 'ArrowLeft', false, 700), 312);
   assert.equal(keyWidth(handoff, 296, 'ArrowRight', true, 700), handoff.min);
-  assert.equal(keyWidth(lessons, 300, 'Home', false, 700), lessons.min);
-  assert.equal(keyWidth(lessons, 300, 'End', false, 560), 300 + 560 - lessons.rest);
-  assert.equal(keyWidth(lessons, 300, 'Tab', false, 700), null);
+  assert.equal(keyWidth(resources, 320, 'Home', false, 700), resources.min);
+  assert.equal(keyWidth(resources, 320, 'End', false, 560), 320 + 560 - resources.rest);
+  assert.equal(keyWidth(resources, 320, 'Tab', false, 700), null);
   // A kept width gives way in a narrow window and comes back in a wide one.
-  assert.equal(fitWidth(lessons, 440, 440, 255), 215);
-  assert.equal(fitWidth(lessons, 440, 215, 900), 440);
-  assert.equal(fitWidth(lessons, 440, 440, 100), lessons.min);
+  assert.equal(fitWidth(handoff, 440, 440, 340), 300);
+  assert.equal(fitWidth(handoff, 440, 300, 900), 440);
+  assert.equal(fitWidth(handoff, 440, 440, 100), handoff.min);
   // Kept in storage per line, read back within the limits; a double click forgets it.
-  keepWidth(lessons, 320);
-  assert.equal(store.get('zhiye-split-lessons'), '320');
-  assert.equal(readWidth(lessons), 320);
-  store.set('zhiye-split-lessons', '9999');
-  assert.equal(readWidth(lessons), lessons.max);
-  store.set('zhiye-split-lessons', 'wide');
-  assert.equal(readWidth(lessons), null);
-  keepWidth(lessons, null);
-  assert.equal(store.has('zhiye-split-lessons'), false);
+  keepWidth(handoff, 320);
+  assert.equal(store.get('zhiye-split-handoff'), '320');
+  assert.equal(readWidth(handoff), 320);
+  store.set('zhiye-split-handoff', '9999');
+  assert.equal(readWidth(handoff), handoff.max);
+  store.set('zhiye-split-handoff', 'wide');
+  assert.equal(readWidth(handoff), null);
+  keepWidth(handoff, null);
+  assert.equal(store.has('zhiye-split-handoff'), false);
   // Every line names a column that is in the page, and the page's CSS follows its width.
   const page = fs.readFileSync(path.join(__dirname, '../templates/index.html'), 'utf8');
   assert.match(page, /src="\/static\/splitters\.js"/);

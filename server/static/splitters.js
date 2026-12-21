@@ -12,10 +12,8 @@
   const SPLITS = [
     {name: 'side', container: 'body', column: '#sidebar', neighbor: '#main', edge: 'end', variable: '--side-open', host: 'root',
      min: 160, max: 300, rest: 640, collapse: 120, label: '调整导航栏宽度'},
-    {name: 'lessons', container: '#page-workbench', column: '#list-pane', neighbor: '#page-workbench > .doc', edge: 'end',
-     variable: '--pane-w', min: 200, max: 440, rest: 480, label: '调整备课列表宽度'},
     {name: 'handoff', container: '#page-workbench', column: '#handoff-panel', neighbor: '#page-workbench > .doc', edge: 'start',
-     variable: '--panel-w', min: 260, max: 520, rest: 480, label: '调整复核栏宽度'},
+     variable: '--panel-w', min: 260, max: 520, rest: 480, label: '调整右侧书签面板宽度'},
     {name: 'quiz', container: '#page-quizzes .quiz-layout', column: '.quiz-settings', neighbor: '.quiz-main', edge: 'end', variable: '--split-w',
      min: 280, max: 640, rest: 420, label: '调整出题设置栏宽度'},
     {name: 'grading', container: '#page-grading .grading-layout', column: '.grading-entry', neighbor: '.grading-main', edge: 'end', variable: '--split-w',

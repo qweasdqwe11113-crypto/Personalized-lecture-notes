@@ -94,20 +94,9 @@
   </div>
  </section>
  <section class="workspace-page" id="page-workbench" aria-labelledby="page-title" data-tab="lecture" hidden>
-<aside class="list-pane" id="list-pane" aria-label="备课与讲义">
- <div class="pane-body">
-  <div class="pane-title"><h2 id="pane-lessons-title">备课</h2><button type="button" class="text-button" id="pane-new" popovertarget="pane-new-menu"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新建</button></div>
-  <div id="pane-new-menu" class="menu new-menu" popover role="group" aria-label="新建备课"><a class="menu-item" href="#lesson/new"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span><strong>新建备课</strong><small>勾选讲哪些内容，选好讲给谁</small></span></a><button type="button" class="menu-item" data-setting-dialog="quick-start-dialog" aria-haspopup="dialog" aria-controls="quick-start-dialog"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span><strong>一键备课</strong><small>写下本课重点，自动找出知识点</small></span></button></div>
-  <div id="pane-lessons" class="pane-list" aria-labelledby="pane-lessons-title"></div>
-  <div class="pane-title pane-title-lectures"><h2 id="pane-lectures-title">这节课的讲义</h2><button type="button" class="text-button" id="pane-new-lecture" title="打开这节课的备课，再生成一份讲义"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新讲义</button></div>
-  <div id="pane-lectures" class="pane-list" aria-labelledby="pane-lectures-title"></div>
- </div>
-</aside>
-<button type="button" class="pane-scrim" id="pane-scrim" aria-label="收起备课列表" tabindex="-1"></button>
   <div class="doc">
   <div class="doc-top">
    <header class="doc-bar">
-    <button type="button" class="icon-button pane-toggle" id="pane-toggle" aria-controls="list-pane" aria-expanded="false" aria-label="备课列表"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#panel-left-open"></use></svg></button>
     <h2 class="doc-title" id="result-label">讲义</h2>
     <span id="result-status" class="status-chip" hidden></span>
     <div class="doc-tabs" id="doc-tabs" role="tablist" aria-label="本课产出">
@@ -254,14 +243,22 @@
   </div>
   </div>
   </div>
-   <nav class="handoff-bookmarks" aria-label="讲义书签">
+   <nav class="handoff-bookmarks" aria-label="备课书签">
+    <button type="button" id="handoff-bookmark-lessons" aria-controls="handoff-lessons-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg>备课列表</button>
     <button type="button" id="handoff-bookmark-review" aria-controls="handoff-review-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#clipboard-check"></use></svg>复核</button>
     <button type="button" id="handoff-bookmark-evaluation" aria-controls="handoff-evaluation-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg>AI 评估</button>
     <button type="button" id="handoff-bookmark-plan" aria-controls="handoff-plan-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#list-checks"></use></svg>课堂安排</button>
     <button type="button" id="handoff-bookmark-version" aria-controls="handoff-version-section" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#history"></use></svg>版本</button>
    </nav>
-   <aside class="handoff" id="handoff-panel" aria-label="讲义书签内容" data-stage="todo" hidden>
+   <aside class="handoff" id="handoff-panel" aria-label="备课书签内容" data-stage="todo" hidden>
     <button type="button" class="icon-button" id="close-handoff" aria-label="收起书签内容"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#x"></use></svg></button>
+    <section id="handoff-lessons-section" aria-label="备课与讲义" hidden>
+     <div class="pane-title"><h2 id="pane-lessons-title">备课</h2><button type="button" class="text-button" id="pane-new" popovertarget="pane-new-menu"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新建</button></div>
+     <div id="pane-new-menu" class="menu new-menu" popover role="group" aria-label="新建备课"><a class="menu-item" href="#lesson/new"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#notebook-pen"></use></svg><span><strong>新建备课</strong><small>勾选讲哪些内容，选好讲给谁</small></span></a><button type="button" class="menu-item" data-setting-dialog="quick-start-dialog" aria-haspopup="dialog" aria-controls="quick-start-dialog"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#sparkles"></use></svg><span><strong>一键备课</strong><small>写下本课重点，自动找出知识点</small></span></button></div>
+     <div id="pane-lessons" class="pane-list" aria-labelledby="pane-lessons-title"></div>
+     <div class="pane-title pane-title-lectures"><h2 id="pane-lectures-title">这节课的讲义</h2><button type="button" class="text-button" id="pane-new-lecture" title="打开这节课的备课，再生成一份讲义"><svg class="icon" aria-hidden="true"><use href="/static/vendor/lucide/icons.svg#plus"></use></svg>新讲义</button></div>
+     <div id="pane-lectures" class="pane-list" aria-labelledby="pane-lectures-title"></div>
+    </section>
     <section id="handoff-review-section" aria-labelledby="handoff-heading" hidden>
     <div class="handoff-head">
      <div class="handoff-title"><span class="handoff-eyebrow" id="handoff-eyebrow">最后一步</span><h2 id="handoff-heading">逐项核对</h2></div>

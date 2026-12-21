@@ -22,6 +22,6 @@
 
 ## 讲义书签与评测
 
-- 讲义页右侧的四个书签由 `server/templates/index.html` 和 `server/static/workbench.css` 定义，`server/static/workbench.js` 管理复核、AI 评估、课堂安排及版本的展开状态。切换讲义时收起书签，复核项中的「安排」由 `server/static/handoff.js` 打开课堂安排书签。
+- 备课页右侧的书签由 `server/templates/index.html` 和 `server/static/workbench.css` 定义，`server/static/workbench.js` 管理备课列表、复核、AI 评估、课堂安排及版本的展开状态。没有打开讲义时显示「备课列表」。`server/static/lecture-list.js` 管理书签里的备课及讲义列表，并在选择条目时收起面板。复核项中的「安排」由 `server/static/handoff.js` 打开课堂安排书签。
 - 「AI 评估」书签中的「AI 评估原稿」由 `server/templates/index.html` 和 `server/static/reviews.js` 提供。`POST /api/lectures/<lecture_id>/ai-evaluation` 由 `server/app.py` 调用 `server/lecture/ai_evaluation.py` 组织原稿、教学目标、引用节选和生成时的学情依据，并使用 `server/llm/qwen.py` 调用当前语言模型。新版报告保留各维度摘要，并附按优先级排序的修改清单。后端核验清单引文与原稿行号，复核接口和 JSON 导出返回同一报告。旧报告仍展示摘要。
 - `server/schema.sql` 的 `lecture_ai_evaluations` 保存每份讲义最新一次有效的 AI 评估，随讲义删除。`GET /api/lectures/<lecture_id>/review` 随复核数据返回评估结果。`GET /api/lecture-evaluations/export` 用 `ai_evaluations` 和 `evaluations` 分别导出 AI 评估与已有人工记录。

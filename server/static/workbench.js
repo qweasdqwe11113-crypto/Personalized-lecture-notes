@@ -110,7 +110,7 @@
   let drawerReturn = null;
   const drawerOpen = () => page.classList.contains('settings-open');
   function openDrawer(opener) {
-    closeHandoff(); setPane(false);
+    closeHandoff();
     page.classList.add('settings-open');
     edit.setAttribute('aria-expanded', 'true');
     drawerReturn = opener;
@@ -149,10 +149,11 @@
   $('rewrite-dialog-confirm').onclick = () => { closeRewrite(); if (!busy) submit(); };
   $('rewrite-dialog-settings').onclick = () => { closeRewrite(); openDrawer($('regenerate')); };
 
-  // ---- The lecture bookmarks and the lesson list ----
-  const bookmarks = ['review', 'evaluation', 'plan', 'version'];
+  // ---- The workbench bookmarks ----
+  const bookmarks = ['lessons', 'review', 'evaluation', 'plan', 'version'];
   let openBookmark = null;
   function setHandoff(name) {
+    if (openBookmark === 'lessons' && name !== 'lessons') $('pane-new-menu').hidePopover?.();
     openBookmark = name;
     page.classList.toggle('handoff-open', Boolean(name));
     const panel = $('handoff-panel');
@@ -171,7 +172,7 @@
     if (restore) $(`handoff-bookmark-${previous}`).focus({preventScroll: true});
   }
   function openHandoff(name) {
-    closeDrawer(false); setPane(false);
+    closeDrawer(false);
     setHandoff(name);
   }
   for (const bookmark of bookmarks) {
@@ -180,25 +181,13 @@
   $('close-handoff').onclick = () => closeHandoff(true);
   Object.assign(window, {closeHandoff, openHandoff});
 
-  const paneToggle = $('pane-toggle');
-  function setPane(open) {
-    if (open === document.body.classList.contains('pane-open')) return;
-    document.body.classList.toggle('pane-open', open);
-    paneToggle.setAttribute('aria-expanded', String(open));
-    if (open) ($('pane-lessons').querySelector('[aria-current="true"]') || $('pane-new')).focus({preventScroll: true});
-  }
-  paneToggle.onclick = () => { closeHandoff(); closeDrawer(false); setPane(!document.body.classList.contains('pane-open')); };
-  $('pane-scrim').onclick = () => setPane(false);
-  window.closePane = () => setPane(false);
-
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || document.querySelector('dialog[open], .menu:popover-open')) return;
     if (drawerOpen()) closeDrawer();
     else if (page.classList.contains('handoff-open')) closeHandoff(true);
-    else if (document.body.classList.contains('pane-open')) { setPane(false); paneToggle.focus({preventScroll: true}); }
   });
   window.addEventListener('hashchange', () => {
-    closeDrawer(false); closeHandoff(); setPane(false);
+    closeDrawer(false); closeHandoff();
     if (document.body.dataset.page === 'workbench') drawOutputs(true);
   });
 
@@ -216,7 +205,7 @@
       baseline = lastResult ? settingsKey() : null;
       selectTab('lecture');
     }
-    if (!lastResult) { closeDrawer(false); closeHandoff(); }
+    if (!lastResult) closeDrawer(false);
     drawOutputs();
   }
   // The event comes before the page has finished changing (app.js), so look one step later.
